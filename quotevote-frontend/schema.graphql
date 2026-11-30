@@ -138,6 +138,16 @@ type User {
   _votesId: String
   favorited: Int
   admin: Boolean
+
+  """
+  Staff role (#616). Shown to the user themselves and to admins, otherwise null.
+  """
+  isModerator: Boolean
+
+  """
+  Staff role (#616). Shown to the user themselves and to admins, otherwise null.
+  """
+  isInviteApprover: Boolean
   upvotes: Int
   downvotes: Int
   contributorBadge: Boolean
@@ -698,9 +708,6 @@ type Query {
   """ Status of server """
   status: String
 
-  """ Get Solid connection status """
-  solidConnectionStatus: SolidConnectionStatus!
-
   """ This will give the public news feed """
   activities(offset: Int, limit: Int, searchKey: String, startDateRange: String, endDateRange: String, user_id: String, activityEvent: JSON): Activities
 
@@ -751,6 +758,9 @@ type Query {
 
   """ Get user reports """
   getUserReports(userId: String!, status: String): [UserReport]
+
+  """ Staff decisions, newest first (admin only) """
+  staffActions(limit: Int, offset: Int): [StaffAction]
 
   """ Get users reported as bots (admin only) """
   getBotReportedUsers(sortBy: String, limit: Int): [User]
@@ -816,24 +826,6 @@ type Query {
 }
 
 type Mutation {
-  """ Start Solid connection authorization flow """
-  solidStartConnect(issuer: String!): SolidConnectResult
-
-  """ Finish Solid connection authentication """
-  solidFinishConnect(code: String!, state: String!, redirectUri: String!): SolidConnectResult
-
-  """ Disconnect from Solid pod """
-  solidDisconnect: Boolean
-
-  """ Pull portable state from Solid pod """
-  solidPullPortableState: PortableState
-
-  """ Push portable state to Solid pod """
-  solidPushPortableState(input: PortableStateInput!): Boolean
-
-  """ Append activity event to Solid pod """
-  solidAppendActivityEvent(input: ActivityEventInput!): Boolean
-
   """ Create a new post """
   addPost(post: PostInput!): Post
 
@@ -966,6 +958,10 @@ type Mutation {
   """ Disable a user account (admin only) """
   disableUser(userId: String!): User
 
+  """ Set a user's staff roles: admin, moderator, inviteApprover (admin only) 
+  """
+  setUserRoles(userId: String!, roles: [String!]!): User
+
   """ Enable a user account (admin only) """
   enableUser(userId: String!): User
 
@@ -1033,37 +1029,6 @@ type Creator {
   created: Date
 }
 
-type SolidConnectionStatus {
-  connected: Boolean
-  webId: String
-  issuer: String
-  lastSyncAt: String
-}
-
-type SolidConnectResult {
-  authorizationUrl: String
-  success: Boolean
-  webId: String
-  issuer: String
-  message: String
-}
-
-type PortableState {
-  version: String
-  collections: [JSON]
-}
-
-input PortableStateInput {
-  version: String
-  collections: [JSON]
-}
-
-input ActivityEventInput {
-  type: String!
-  payload: JSON!
-  timestamp: String
-}
-
 input RosterInput {
   buddyId: String!
 }
@@ -1071,4 +1036,23 @@ input RosterInput {
 input TypingInput {
   messageRoomId: String!
   isTyping: Boolean!
+}
+
+""" A staff decision: who did what, to whom, and when (#616) """
+type StaffAction {
+  _id: String!
+
+  """ role_granted, role_revoked, invite_approved, invite_declined, invite_reset, user_disabled, user_enabled or content_removed 
+  """
+  action: String!
+  actorId: String!
+  actor: User
+  targetId: String
+
+  """ The user acted on, when the target is a user """
+  target: User
+
+  """ Extra context, such as the role granted or revoked """
+  detail: String
+  createdAt: DateTime
 }
