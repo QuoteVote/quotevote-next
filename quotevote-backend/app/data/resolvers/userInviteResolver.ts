@@ -70,6 +70,13 @@ const MAX_UNUSED_INVITES = 20;
 /** Contact form submissions per address and per visitor per hour. */
 const CONTACTS_PER_EMAIL_PER_HOUR = 1;
 const CONTACTS_PER_IP_PER_HOUR = 5;
+/**
+ * Access requests per address and per visitor per hour. Each request emails the
+ * address, so both are capped. The per-visitor cap leaves room for a class or an
+ * office requesting access from one network.
+ */
+const ACCESS_REQUESTS_PER_EMAIL_PER_HOUR = 3;
+const ACCESS_REQUESTS_PER_IP_PER_HOUR = 30;
 const HOUR_MS = 60 * 60 * 1000;
 
 const badInput = (message: string): GraphQLError =>
@@ -550,12 +557,28 @@ export const userInviteResolver = {
       args: { requestUserAccessInput: Common.RequestUserAccessInput },
       context: GraphQLContext
     ): Promise<Common.User> => {
-      const email = args.requestUserAccessInput?.email?.trim().toLowerCase();
-      if (!email) {
+      if (!args.requestUserAccessInput?.email?.trim()) {
         throw new GraphQLError('Email is required', {
           extensions: { code: 'BAD_USER_INPUT' },
         });
       }
+      // Public and it sends an email, so check the address and the limits before
+      // anything is saved or sent.
+      const email = validEmail(args.requestUserAccessInput.email);
+      if (context.req?.ip) {
+        await enforceRateLimit(
+          context.prisma,
+          `ip:${context.req.ip}`,
+          'requestUserAccess',
+          ACCESS_REQUESTS_PER_IP_PER_HOUR
+        );
+      }
+      await enforceRateLimit(
+        context.prisma,
+        `email:${email}`,
+        'requestUserAccess',
+        ACCESS_REQUESTS_PER_EMAIL_PER_HOUR
+      );
 
       const existingUser = await context.prisma.user.findFirst({
         where: { email },
