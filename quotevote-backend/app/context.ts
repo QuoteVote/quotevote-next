@@ -119,7 +119,10 @@ export async function createHttpContext(
   const pubsub = options?.pubsub ?? defaultPubsub;
 
   const token = req.headers.authorization?.split(' ')[1];
-  const user = token ? await loadUserFromToken(token, prisma) : null;
+  const tokenUser = token ? await loadUserFromToken(token, prisma) : null;
+  // A disabled account counts as signed out straight away, not only when its access
+  // token ends. Sign-in, renewal and live updates already refuse it (#748).
+  const user = tokenUser?.accountStatus === 'disabled' ? null : tokenUser;
 
   // Generate requestId from header or crypto
   const requestId = (req.headers['x-request-id'] as string | undefined) ?? crypto.randomUUID();
