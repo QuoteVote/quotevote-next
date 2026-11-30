@@ -92,6 +92,7 @@ enum ReportReason {
 enum TermsAcceptanceSource {
   direct_registration
   invite_completion
+  reacceptance
 }
 
 // What a staff member did (#616), recorded in StaffAction.

@@ -44,7 +44,7 @@ const PUBLIC_QUERIES: readonly string[] = [
  * Handles aliases, named fragment spreads (with cycle guard), inline fragments,
  * and multiple operations.
  */
-function extractRootFieldNames(doc: ReturnType<typeof parse>): string[] {
+export function extractRootFieldNames(doc: ReturnType<typeof parse>): string[] {
   const fragments = new Map<string, FragmentDefinitionNode>();
   for (const def of doc.definitions) {
     if (def.kind === Kind.FRAGMENT_DEFINITION) fragments.set(def.name.value, def);

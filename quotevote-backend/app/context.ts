@@ -17,6 +17,7 @@ import { pubsub as defaultPubsub } from './data/utils/pubsub';
 import { requireAuth } from './data/utils/requireAuth';
 import * as auth from './data/utils/authentication';
 import { toPublicUser, type PrismaUserRecord } from './data/utils/userPrismaMapper';
+import { enforceTermsAcceptance } from './data/utils/termsAcceptance';
 import type * as Common from './types/common';
 
 /**
@@ -119,7 +120,10 @@ export async function createHttpContext(
   const pubsub = options?.pubsub ?? defaultPubsub;
 
   const token = req.headers.authorization?.split(' ')[1];
-  const user = token ? await loadUserFromToken(token, prisma) : null;
+  const tokenUser = token ? await loadUserFromToken(token, prisma) : null;
+  // A disabled account counts as signed out straight away, not only when its access
+  // token ends. Sign-in, renewal and live updates already refuse it (#748).
+  const user = tokenUser?.accountStatus === 'disabled' ? null : tokenUser;
 
   // Generate requestId from header or crypto
   const requestId = (req.headers['x-request-id'] as string | undefined) ?? crypto.randomUUID();
@@ -133,6 +137,10 @@ export async function createHttpContext(
       extensions: { code: 'UNAUTHENTICATED' },
     });
   }
+
+  // From a material Terms change's effective date, a member who hasn't accepted it can
+  // only accept or check where they stand (#723).
+  await enforceTermsAcceptance(prisma, user?._id?.toString(), queries);
 
   return {
     prisma,

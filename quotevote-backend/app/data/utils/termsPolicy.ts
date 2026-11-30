@@ -28,3 +28,28 @@ export const CURRENT_TERMS_HASH =
 export function isCurrentTermsVersion(version: unknown): version is string {
   return typeof version === 'string' && version === CURRENT_TERMS_VERSION;
 }
+
+/** Terms every member must have accepted from a set date (#723). */
+export interface TermsReacceptance {
+  /** The oldest Terms version that still counts. Acceptances of it or later pass. */
+  version: string;
+  /** When it takes effect. Nothing changes before this. */
+  effectiveFrom: Date;
+}
+
+/**
+ * Re-acceptance for material Terms changes (#723). Null means members are not asked
+ * again, so an editorial change can bump CURRENT_TERMS_VERSION without prompting anyone.
+ *
+ * For a material change: publish the new Terms, bump CURRENT_TERMS_VERSION, then set
+ * this to that version and an effective date at least 30 days after the notice.
+ */
+export const TERMS_REACCEPTANCE: TermsReacceptance | null = null;
+
+/** The re-acceptance in force at `now`, or null when members aren't being asked. */
+export function activeTermsReacceptance(
+  policy: TermsReacceptance | null = TERMS_REACCEPTANCE,
+  now: Date = new Date()
+): TermsReacceptance | null {
+  return policy && now.getTime() >= policy.effectiveFrom.getTime() ? policy : null;
+}
