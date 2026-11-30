@@ -6,6 +6,9 @@ type Query {
   " Status of server "
   status: String
 
+  " Where the signed-in member stands with the Terms of Service (#723) "
+  termsStatus: TermsStatus
+
   " This will give the public news feed "
   activities(offset: Int, limit: Int, searchKey: String, startDateRange: String, endDateRange: String, user_id: String, activityEvent: JSON): Activities
 

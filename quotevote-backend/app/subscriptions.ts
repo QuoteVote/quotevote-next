@@ -13,6 +13,7 @@ import {
 // node module resolution can't read, so the declarations are named directly.
 import type { useServer as UseServer } from 'graphql-ws/dist/use/ws';
 import { createWsContext, tokenFromConnectionParams } from './context';
+import { enforceTermsAcceptance } from './data/utils/termsAcceptance';
 import { watchSession } from './data/utils/wsSession';
 import { requireAuth } from './data/utils/requireAuth';
 import type { WsGraphQLContext } from './types/graphql';
@@ -102,6 +103,13 @@ export function createSubscriptionServer(
           }
           const token = tokenFromConnectionParams(connectionParams);
           const userId = contextValue.userId ?? contextValue.user._id?.toString();
+          // No live updates until the member accepts a material Terms change (#723).
+          try {
+            await enforceTermsAcceptance(contextValue.prisma, userId, [payload.query]);
+          } catch (error) {
+            if (error instanceof GraphQLError) return [error];
+            throw error;
+          }
           if (token && userId) {
             const prisma = contextValue.prisma;
             watchSession(ctx.extra.socket, {

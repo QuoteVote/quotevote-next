@@ -17,6 +17,7 @@ import { pubsub as defaultPubsub } from './data/utils/pubsub';
 import { requireAuth } from './data/utils/requireAuth';
 import * as auth from './data/utils/authentication';
 import { toPublicUser, type PrismaUserRecord } from './data/utils/userPrismaMapper';
+import { enforceTermsAcceptance } from './data/utils/termsAcceptance';
 import type * as Common from './types/common';
 
 /**
@@ -136,6 +137,10 @@ export async function createHttpContext(
       extensions: { code: 'UNAUTHENTICATED' },
     });
   }
+
+  // From a material Terms change's effective date, a member who hasn't accepted it can
+  // only accept or check where they stand (#723).
+  await enforceTermsAcceptance(prisma, user?._id?.toString(), queries);
 
   return {
     prisma,

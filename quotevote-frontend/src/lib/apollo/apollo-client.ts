@@ -22,6 +22,7 @@ import { SESSION_CHANGE_EVENT, getRefreshToken, getToken, removeToken } from "@/
 import { endSession } from "@/lib/auth/endSession";
 import { needsRenewal, renewSession } from "@/lib/auth/session";
 import { triggerAuthGate } from "@/lib/auth-gate";
+import { TERMS_ACCEPTANCE_REQUIRED, triggerTermsGate } from "@/lib/terms-gate";
 import { useAppStore } from "@/store/useAppStore";
 
 /**
@@ -230,6 +231,13 @@ function createErrorLink() {
     if (CombinedGraphQLErrors.is(error)) {
       for (const err of error.errors) {
         const code = (err.extensions?.code as string) ?? "";
+
+        // A material Terms change the member hasn't accepted yet (#723): ask them, once,
+        // instead of showing the refusal for every request on the page.
+        if (code === TERMS_ACCEPTANCE_REQUIRED) {
+          triggerTermsGate();
+          return undefined;
+        }
 
         if (code === "UNAUTHENTICATED") {
           if (typeof window === "undefined") return undefined;

@@ -708,6 +708,9 @@ type Query {
   """ Status of server """
   status: String
 
+  """ Where the signed-in member stands with the Terms of Service (#723) """
+  termsStatus: TermsStatus
+
   """ This will give the public news feed """
   activities(offset: Int, limit: Int, searchKey: String, startDateRange: String, endDateRange: String, user_id: String, activityEvent: JSON): Activities
 
@@ -826,6 +829,10 @@ type Query {
 }
 
 type Mutation {
+  """ Accept the current Terms of Service; termsVersion must be the current version (#723) 
+  """
+  acceptTerms(termsVersion: String!): TermsStatus
+
   """ Create a new post """
   addPost(post: PostInput!): Post
 
@@ -1027,6 +1034,19 @@ type Creator {
   profileImageUrl: String
   score: Int
   created: Date
+}
+
+""" Where a member stands with the Terms of Service (#723) """
+type TermsStatus {
+  currentVersion: String!
+
+  """ The version members must have accepted, once a re-acceptance is set """
+  requiredVersion: String
+  effectiveFrom: DateTime
+
+  """ False only while a re-acceptance is in force and the member hasn't accepted it 
+  """
+  accepted: Boolean!
 }
 
 input RosterInput {
