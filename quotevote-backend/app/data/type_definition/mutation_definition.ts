@@ -1,5 +1,8 @@
 export const Mutation = `type Mutation {
 
+  " Accept the current Terms of Service; termsVersion must be the current version (#723) "
+  acceptTerms(termsVersion: String!): TermsStatus
+
   " Start Solid connection authorization flow "
   solidStartConnect(issuer: String!): SolidConnectResult
 

@@ -22,6 +22,16 @@ export const CommonDefinitions = `
     created: Date
   }
 
+  " Where a member stands with the Terms of Service (#723) "
+  type TermsStatus {
+    currentVersion: String!
+    " The version members must have accepted, once a re-acceptance is set "
+    requiredVersion: String
+    effectiveFrom: DateTime
+    " False only while a re-acceptance is in force and the member hasn't accepted it "
+    accepted: Boolean!
+  }
+
   type SolidConnectionStatus {
     connected: Boolean
     webId: String

@@ -5,6 +5,7 @@ import { JSONScalar, DateScalar, DateTimeScalar, ObjectIdScalar } from './types'
 // Import all resolvers
 import { solidResolvers } from './resolvers/solidResolvers';
 import { postsResolver } from './resolvers/postsResolver';
+import { termsResolver } from './resolvers/termsResolver';
 import { featuredPostsResolver } from './resolvers/featuredPostsResolver';
 import { userResolver } from './resolvers/userResolver';
 import { userInviteResolver } from './resolvers/userInviteResolver';
@@ -39,6 +40,7 @@ export const schema = makeExecutableSchema({
     },
     solidResolvers,
     postsResolver,
+    termsResolver,
     featuredPostsResolver,
     userResolver,
     userInviteResolver,

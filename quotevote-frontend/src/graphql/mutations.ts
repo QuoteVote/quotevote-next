@@ -660,3 +660,13 @@ export const UPDATE_USER_AVATAR = gql`
     }
   }
 `
+
+/** Accept the current Terms of Service after a material change (#723). */
+export const ACCEPT_TERMS = gql`
+  mutation acceptTerms($termsVersion: String!) {
+    acceptTerms(termsVersion: $termsVersion) {
+      currentVersion
+      accepted
+    }
+  }
+`

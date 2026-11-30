@@ -6,6 +6,9 @@ type Query {
   " Status of server "
   status: String
 
+  " Where the signed-in member stands with the Terms of Service (#723) "
+  termsStatus: TermsStatus
+
   " Get Solid connection status "
   solidConnectionStatus: SolidConnectionStatus!
 
