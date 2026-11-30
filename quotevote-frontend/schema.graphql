@@ -711,9 +711,6 @@ type Query {
   """ Where the signed-in member stands with the Terms of Service (#723) """
   termsStatus: TermsStatus
 
-  """ Get Solid connection status """
-  solidConnectionStatus: SolidConnectionStatus!
-
   """ This will give the public news feed """
   activities(offset: Int, limit: Int, searchKey: String, startDateRange: String, endDateRange: String, user_id: String, activityEvent: JSON): Activities
 
@@ -835,24 +832,6 @@ type Mutation {
   """ Accept the current Terms of Service; termsVersion must be the current version (#723) 
   """
   acceptTerms(termsVersion: String!): TermsStatus
-
-  """ Start Solid connection authorization flow """
-  solidStartConnect(issuer: String!): SolidConnectResult
-
-  """ Finish Solid connection authentication """
-  solidFinishConnect(code: String!, state: String!, redirectUri: String!): SolidConnectResult
-
-  """ Disconnect from Solid pod """
-  solidDisconnect: Boolean
-
-  """ Pull portable state from Solid pod """
-  solidPullPortableState: PortableState
-
-  """ Push portable state to Solid pod """
-  solidPushPortableState(input: PortableStateInput!): Boolean
-
-  """ Append activity event to Solid pod """
-  solidAppendActivityEvent(input: ActivityEventInput!): Boolean
 
   """ Create a new post """
   addPost(post: PostInput!): Post
@@ -1068,37 +1047,6 @@ type TermsStatus {
   """ False only while a re-acceptance is in force and the member hasn't accepted it 
   """
   accepted: Boolean!
-}
-
-type SolidConnectionStatus {
-  connected: Boolean
-  webId: String
-  issuer: String
-  lastSyncAt: String
-}
-
-type SolidConnectResult {
-  authorizationUrl: String
-  success: Boolean
-  webId: String
-  issuer: String
-  message: String
-}
-
-type PortableState {
-  version: String
-  collections: [JSON]
-}
-
-input PortableStateInput {
-  version: String
-  collections: [JSON]
-}
-
-input ActivityEventInput {
-  type: String!
-  payload: JSON!
-  timestamp: String
 }
 
 input RosterInput {

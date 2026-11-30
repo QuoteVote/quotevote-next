@@ -3,7 +3,6 @@ import { typeDefs } from './type_definition';
 import { JSONScalar, DateScalar, DateTimeScalar, ObjectIdScalar } from './types';
 
 // Import all resolvers
-import { solidResolvers } from './resolvers/solidResolvers';
 import { postsResolver } from './resolvers/postsResolver';
 import { termsResolver } from './resolvers/termsResolver';
 import { featuredPostsResolver } from './resolvers/featuredPostsResolver';
@@ -38,7 +37,6 @@ export const schema = makeExecutableSchema({
         status: () => 'Active',
       },
     },
-    solidResolvers,
     postsResolver,
     termsResolver,
     featuredPostsResolver,

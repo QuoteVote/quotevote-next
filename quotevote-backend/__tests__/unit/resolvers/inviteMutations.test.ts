@@ -395,3 +395,43 @@ describe('sendInvestorMail', () => {
     expect(sendMail).toHaveBeenCalledTimes(5);
   });
 });
+
+describe('requestUserAccess limits (#748)', () => {
+  const request = (context: Context, email: string) =>
+    userInviteResolver.Mutation.requestUserAccess(
+      null,
+      { requestUserAccessInput: { email } },
+      context as never
+    );
+
+  it('refuses an invalid email before saving or sending anything', async () => {
+    const context = createContext(null);
+    await expect(request(context, 'not-an-email')).rejects.toMatchObject({
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+    expect(context.prisma.user.findFirst).not.toHaveBeenCalled();
+    expect(context.prisma.user.create).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it('accepts three requests per address an hour, from any visitor', async () => {
+    for (let i = 0; i < 3; i += 1) {
+      await request(createContext(null, `198.51.100.${i}`), 'Pending@Example.com');
+    }
+    const context = createContext(null, '198.51.100.9');
+    await expect(request(context, 'pending@example.com')).rejects.toMatchObject({
+      extensions: { code: 'TOO_MANY_REQUESTS' },
+    });
+    expect(context.prisma.user.findFirst).not.toHaveBeenCalled();
+    expect(sendMail).toHaveBeenCalledTimes(3);
+  });
+
+  it('accepts thirty requests per visitor an hour', async () => {
+    const context = createContext(null);
+    for (let i = 0; i < 30; i += 1) await request(context, `student${i}@example.com`);
+    await expect(request(context, 'student30@example.com')).rejects.toMatchObject({
+      extensions: { code: 'TOO_MANY_REQUESTS' },
+    });
+    expect(sendMail).toHaveBeenCalledTimes(30);
+  });
+});

@@ -2,6 +2,7 @@ process.env.JWT_SECRET = 'test_secret';
 process.env.NODE_ENV = 'test';
 
 import { GraphQLError } from 'graphql';
+import { createRateLimitStore } from '../../helpers/rateLimitStore';
 import { Prisma } from '@prisma/client';
 import { userInviteResolver } from '~/data/resolvers/userInviteResolver';
 import * as auth from '~/data/utils/authentication';
@@ -70,6 +71,7 @@ function mockContext(overrides: Partial<GraphQLContext> = {}): GraphQLContext {
         updateMany: jest.fn(),
       },
       staffAction: { create: jest.fn().mockResolvedValue({ id: 'log' }) },
+      $runCommandRaw: createRateLimitStore().$runCommandRaw,
     },
     user: { _id: userId, admin: true },
     ...overrides,
