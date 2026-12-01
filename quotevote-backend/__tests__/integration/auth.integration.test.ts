@@ -1,5 +1,6 @@
 import request from 'supertest';
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import * as auth from '../../app/data/utils/authentication';
 import { prisma } from '../../app/lib/prisma';
 import { CURRENT_TERMS_VERSION } from '../../app/data/utils/termsPolicy';
@@ -93,11 +94,18 @@ describe('Auth Integration (Mocked DB)', () => {
 
   describe('POST /auth/refresh', () => {
     it('should refresh token', async () => {
+      // The refresh token carries the fingerprint of the password it was issued for (#748).
+      (jwt.verify as jest.Mock).mockImplementationOnce(() => ({
+        userId: 'mockId',
+        type: 'refresh',
+        pwd: auth.passwordFingerprint('stored-hash'),
+      }));
       (prisma.user.findUnique as jest.Mock).mockResolvedValue({
         id: 'mockId',
         username: 'test',
         email: 'test@test.com',
         accountStatus: 'active',
+        password: 'stored-hash',
       });
 
       const res = await request(app).post('/auth/refresh').send({ refreshToken: 'valid_refresh' });

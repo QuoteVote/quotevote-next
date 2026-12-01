@@ -439,9 +439,13 @@ describe('Authentication Utils', () => {
   describe('generateRefreshToken', () => {
     it('should generate a refresh token', () => {
       const payload = { userId: '123', username: 'test', email: 'test@test.com' };
-      const token = auth.generateRefreshToken(payload);
+      const token = auth.generateRefreshToken(payload, 'stored-hash');
       expect(jwt.sign).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: '123', type: 'refresh' }),
+        expect.objectContaining({
+          userId: '123',
+          type: 'refresh',
+          pwd: auth.passwordFingerprint('stored-hash'),
+        }),
         expect.any(String),
         expect.objectContaining({ expiresIn: '7d' })
       );
@@ -471,7 +475,11 @@ describe('Authentication Utils', () => {
   describe('refresh (continued)', () => {
     it('should refresh token successfully', async () => {
       req.body = { refreshToken: 'valid_refresh' };
-      (jwt.verify as jest.Mock).mockReturnValue({ userId: '123', type: 'refresh' });
+      (jwt.verify as jest.Mock).mockReturnValue({
+        userId: '123',
+        type: 'refresh',
+        pwd: auth.passwordFingerprint('stored-hash'),
+      });
 
       const mockUser = {
         id: '123',
@@ -479,6 +487,7 @@ describe('Authentication Utils', () => {
         email: 'test@test.com',
         isAdmin: false,
         accountStatus: 'active',
+        password: 'stored-hash',
       };
       (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
 
@@ -490,6 +499,45 @@ describe('Authentication Utils', () => {
           refreshToken: 'valid_refresh',
         })
       );
+    });
+
+    it('refuses a refresh token issued before the password changed (#748)', async () => {
+      req.body = { refreshToken: 'old_refresh' };
+      (jwt.verify as jest.Mock).mockReturnValue({
+        userId: '123',
+        type: 'refresh',
+        pwd: auth.passwordFingerprint('old-hash'),
+      });
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: '123',
+        username: 'test',
+        email: 'test@test.com',
+        isAdmin: false,
+        accountStatus: 'active',
+        password: 'new-hash',
+      });
+
+      await auth.refresh(req as Request, res as Response);
+
+      expect(status).toHaveBeenCalledWith(401);
+      expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'token' }));
+    });
+
+    it('refuses a refresh token without a password fingerprint (#748)', async () => {
+      req.body = { refreshToken: 'older_refresh' };
+      (jwt.verify as jest.Mock).mockReturnValue({ userId: '123', type: 'refresh' });
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: '123',
+        username: 'test',
+        email: 'test@test.com',
+        isAdmin: false,
+        accountStatus: 'active',
+        password: 'stored-hash',
+      });
+
+      await auth.refresh(req as Request, res as Response);
+
+      expect(status).toHaveBeenCalledWith(401);
     });
 
     it('should return 401 for invalid token type', async () => {

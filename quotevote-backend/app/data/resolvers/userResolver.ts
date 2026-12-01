@@ -147,6 +147,55 @@ const PASSWORD_PATTERN = /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/;
 
 const INVALID_RESET_LINK = 'This password reset link is invalid or has already been used.';
 
+/** Same limit the address checks use elsewhere. */
+const MAX_EMAIL_LENGTH = 254;
+
+/** Wrong current passwords allowed per member per hour before changes pause (#748). */
+const CURRENT_PASSWORD_CHECKS_PER_HOUR = 10;
+
+/**
+ * Refuses the change unless `currentPassword` matches the stored hash. Attempts are
+ * limited per member, so a stolen session can't guess the password here.
+ */
+async function confirmCurrentPassword(
+  context: GraphQLContext,
+  userId: string,
+  storedHash: string | null | undefined,
+  currentPassword: string | null | undefined
+): Promise<void> {
+  if (!currentPassword) {
+    throw new GraphQLError('Enter your current password to change your email or password', {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+  }
+  await enforceRateLimit(
+    context.prisma,
+    `user:${userId}`,
+    'confirmCurrentPassword',
+    CURRENT_PASSWORD_CHECKS_PER_HOUR,
+    HOUR_IN_MS
+  );
+  if (!storedHash || !(await bcrypt.compare(currentPassword, storedHash))) {
+    throw new GraphQLError('Current password is incorrect', {
+      extensions: { code: 'BAD_USER_INPUT' },
+    });
+  }
+}
+
+/** BAD_USER_INPUT unless the password meets the shared rule. */
+function assertPasswordPolicy(password: string): void {
+  if (
+    password.length < PASSWORD_MIN_LENGTH ||
+    password.length > PASSWORD_MAX_LENGTH ||
+    !PASSWORD_PATTERN.test(password)
+  ) {
+    throw new GraphQLError(
+      'Password must be 8 to 128 characters and include an uppercase letter, a lowercase letter and a number.',
+      { extensions: { code: 'BAD_USER_INPUT' } }
+    );
+  }
+}
+
 function invalidResetLink(): GraphQLError {
   return new GraphQLError(INVALID_RESET_LINK, { extensions: { code: 'UNAUTHENTICATED' } });
 }
@@ -203,6 +252,7 @@ type UpdateUserInput = {
   username?: string | null;
   email?: string | null;
   password?: string | null;
+  currentPassword?: string | null;
   avatar?: string | null;
   bio?: string | null;
   contributorBadge?: boolean | null;
@@ -579,16 +629,7 @@ export const userResolver = {
       const password = args.password ?? '';
       if (!token) throw invalidResetLink();
 
-      if (
-        password.length < PASSWORD_MIN_LENGTH ||
-        password.length > PASSWORD_MAX_LENGTH ||
-        !PASSWORD_PATTERN.test(password)
-      ) {
-        throw new GraphQLError(
-          'Password must be 8 to 128 characters and include an uppercase letter, a lowercase letter and a number.',
-          { extensions: { code: 'BAD_USER_INPUT' } }
-        );
-      }
+      assertPasswordPolicy(password);
 
       let payload: ReturnType<typeof verifyPasswordResetToken>;
       try {
@@ -688,7 +729,7 @@ export const userResolver = {
       // Unfinished invite accounts (status 1/4, no password) must use completeSignup.
       const targetBeforeUpdate = await context.prisma.user.findUnique({
         where: { id: targetId },
-        select: { id: true, password: true, status: true },
+        select: { id: true, email: true, password: true, status: true },
       });
       if (
         targetBeforeUpdate &&
@@ -744,6 +785,11 @@ export const userResolver = {
             extensions: { code: 'BAD_USER_INPUT' },
           });
         }
+        if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
+          throw new GraphQLError('Please enter a valid email address', {
+            extensions: { code: 'BAD_USER_INPUT' },
+          });
+        }
 
         const existingEmail = await context.prisma.user.findFirst({
           where: {
@@ -762,8 +808,23 @@ export const userResolver = {
       }
 
       if (input.password) {
+        assertPasswordPolicy(input.password);
         const salt = await bcrypt.genSalt(10);
         updates.password = await bcrypt.hash(input.password, salt);
+      }
+
+      // A stolen session alone can't take the account over: changing the email or the
+      // password needs the current password (#748). A new password also ends sign-ins
+      // made before it, because refresh tokens carry the password's fingerprint.
+      const changesEmail =
+        typeof updates.email === 'string' && updates.email !== targetBeforeUpdate?.email;
+      if (changesEmail || updates.password !== undefined) {
+        await confirmCurrentPassword(
+          context,
+          actorId,
+          targetBeforeUpdate?.password,
+          input.currentPassword
+        );
       }
 
       // The avatar only changes through updateUserAvatar, which validates it (#705).
