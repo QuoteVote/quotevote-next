@@ -55,10 +55,10 @@ export const PostType: GraphQLObjectType<PostShape, GraphQLContext> = new GraphQ
     deleted: { type: GraphQLBoolean },
     upvotes: { type: GraphQLInt },
     downvotes: { type: GraphQLInt },
-    reportedBy: {
-      type: new GraphQLList(GraphQLString),
-      resolve: (p) => p.reportedBy ?? [],
-    },
+    // Resolved in postsResolver: moderators and admins see every reporter, anyone else
+    // only themselves (#748).
+    reportedBy: { type: new GraphQLList(GraphQLString) },
+    reportCount: { type: GraphQLInt, description: 'How many members reported the post' },
     approvedBy: {
       type: new GraphQLList(GraphQLString),
       resolve: (p) => p.approvedBy ?? [],

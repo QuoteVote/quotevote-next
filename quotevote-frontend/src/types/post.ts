@@ -82,7 +82,10 @@ export interface Post {
   downvotes?: number | null
   approvedBy?: string[] | null
   rejectedBy?: string[] | null
+  /** Moderators and admins see every reporter; anyone else only themselves (#748). */
   reportedBy?: string[] | null
+  /** How many members reported the post. */
+  reportCount?: number | null
   bookmarkedBy?: string[] | null
   enable_voting?: boolean | null
   creator?: PostCreator | null
