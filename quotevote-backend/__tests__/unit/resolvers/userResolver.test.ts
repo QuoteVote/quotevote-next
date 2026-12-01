@@ -9,6 +9,7 @@ import { loadUserReputation } from '~/data/resolvers/utils/reputation';
 jest.mock('bcryptjs', () => ({
   genSalt: jest.fn().mockResolvedValue('salt'),
   hash: jest.fn().mockResolvedValue('hashed-password'),
+  compare: jest.fn(),
 }));
 
 jest.mock('~/data/utils/pubsub', () => ({
@@ -320,12 +321,15 @@ describe('userResolver', () => {
         username: 'alice',
       });
 
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
       await userResolver.Mutation.updateUser(
         null,
-        { user: { _id: actorId, password: 'NewPassword1' } },
+        { user: { _id: actorId, password: 'NewPassword1', currentPassword: 'OldPassword1' } },
         ctx
       );
 
+      expect(bcrypt.compare).toHaveBeenCalledWith('OldPassword1', 'already-set');
       expect(bcrypt.genSalt).toHaveBeenCalledWith(10);
       expect(bcrypt.hash).toHaveBeenCalledWith('NewPassword1', 'salt');
       expect(ctx.prisma.user.update).toHaveBeenCalledWith(
@@ -334,6 +338,149 @@ describe('userResolver', () => {
           data: { password: 'hashed-password' },
         })
       );
+    });
+
+    describe('email and password changes need the current password (#748)', () => {
+      const completedAccount = {
+        id: actorId,
+        email: 'alice@example.com',
+        password: 'stored-hash',
+        status: null,
+      };
+
+      function accountContext(): GraphQLContext {
+        const ctx = mockContext();
+        (ctx.prisma.user.findUnique as jest.Mock).mockResolvedValue(completedAccount);
+        (ctx.prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+        (ctx.prisma.user.update as jest.Mock).mockResolvedValue({ id: actorId, username: 'alice' });
+        return ctx;
+      }
+
+      it('refuses a new password without the current one', async () => {
+        const ctx = accountContext();
+
+        await expect(
+          userResolver.Mutation.updateUser(
+            null,
+            { user: { _id: actorId, password: 'NewPassword1' } },
+            ctx
+          )
+        ).rejects.toMatchObject({
+          message: 'Enter your current password to change your email or password',
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+        expect(ctx.prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses a wrong current password', async () => {
+        const ctx = accountContext();
+        (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+
+        await expect(
+          userResolver.Mutation.updateUser(
+            null,
+            { user: { _id: actorId, password: 'NewPassword1', currentPassword: 'Guess1234' } },
+            ctx
+          )
+        ).rejects.toMatchObject({
+          message: 'Current password is incorrect',
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+        expect(ctx.prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses a weak new password before checking the current one', async () => {
+        const ctx = accountContext();
+
+        for (const weak of ['short1A', 'alllowercase1', 'NoDigitsHere', 'A1'.padEnd(129, 'a')]) {
+          await expect(
+            userResolver.Mutation.updateUser(
+              null,
+              { user: { _id: actorId, password: weak, currentPassword: 'OldPassword1' } },
+              ctx
+            )
+          ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
+        }
+        expect(bcrypt.compare).not.toHaveBeenCalled();
+        expect(ctx.prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('refuses a new email without the right current password', async () => {
+        const ctx = accountContext();
+
+        await expect(
+          userResolver.Mutation.updateUser(
+            null,
+            { user: { _id: actorId, email: 'new@example.com' } },
+            ctx
+          )
+        ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
+
+        (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+        await expect(
+          userResolver.Mutation.updateUser(
+            null,
+            { user: { _id: actorId, email: 'new@example.com', currentPassword: 'Guess1234' } },
+            ctx
+          )
+        ).rejects.toThrow('Current password is incorrect');
+        expect(ctx.prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('saves a new email with the right current password', async () => {
+        const ctx = accountContext();
+        (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+
+        await userResolver.Mutation.updateUser(
+          null,
+          { user: { _id: actorId, email: ' New@Example.com ', currentPassword: 'OldPassword1' } },
+          ctx
+        );
+
+        expect((ctx.prisma.user.update as jest.Mock).mock.calls[0][0].data).toEqual({
+          email: 'new@example.com',
+        });
+      });
+
+      it('refuses an email that is not an address', async () => {
+        const ctx = accountContext();
+
+        await expect(
+          userResolver.Mutation.updateUser(
+            null,
+            { user: { _id: actorId, email: 'not-an-email', currentPassword: 'OldPassword1' } },
+            ctx
+          )
+        ).rejects.toThrow('Please enter a valid email address');
+        expect(ctx.prisma.user.update).not.toHaveBeenCalled();
+      });
+
+      it('saves the unchanged email without asking for the password', async () => {
+        const ctx = accountContext();
+
+        await userResolver.Mutation.updateUser(
+          null,
+          { user: { _id: actorId, email: 'Alice@example.com', bio: 'Hi' } },
+          ctx
+        );
+
+        expect(bcrypt.compare).not.toHaveBeenCalled();
+        expect(ctx.prisma.user.update).toHaveBeenCalled();
+      });
+
+      it('pauses changes after too many current password checks', async () => {
+        const ctx = accountContext();
+        (ctx.prisma.$runCommandRaw as jest.Mock).mockResolvedValue({ value: { count: 11 } });
+
+        await expect(
+          userResolver.Mutation.updateUser(
+            null,
+            { user: { _id: actorId, password: 'NewPassword1', currentPassword: 'Guess1234' } },
+            ctx
+          )
+        ).rejects.toMatchObject({ extensions: { code: 'TOO_MANY_REQUESTS' } });
+        expect(bcrypt.compare).not.toHaveBeenCalled();
+      });
     });
 
     it('ignores avatar, which only changes through updateUserAvatar', async () => {

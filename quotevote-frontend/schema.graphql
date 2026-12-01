@@ -684,6 +684,7 @@ input UserInput {
   username: String
   email: String
   password: String
+  currentPassword: String
   quotes: [String]
   avatar: String
   bio: String

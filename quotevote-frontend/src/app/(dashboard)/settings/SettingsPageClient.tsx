@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect, useSyncExternalStore } from 'react'
 import Link from 'next/link'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as z from 'zod'
 import { useMutation } from '@apollo/client/react'
@@ -23,6 +23,8 @@ import type { UpdateUserResponse } from '@/types/test'
 
 const settingsSchema = z.object({
   email: z.string().trim().email('Please enter a valid email'),
+  // Asked for only when the email changes (#748).
+  currentPassword: z.string(),
 })
 
 type SettingsFormValues = z.infer<typeof settingsSchema>
@@ -56,8 +58,8 @@ export default function SettingsPageClient() {
 
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
-    defaultValues: { email },
-    values: { email },
+    defaultValues: { email, currentPassword: '' },
+    values: { email, currentPassword: '' },
     resetOptions: { keepDirtyValues: true, keepErrors: true },
   })
 
@@ -78,6 +80,13 @@ export default function SettingsPageClient() {
     setLocalBrutalism(next)
   }, [toggleNeoBrutalism])
 
+  // Changing the email needs the current password, so a session alone can't (#748).
+  // Only once the member edits it, so the field doesn't flash while the account loads.
+  const typedEmail = useWatch({ control: form.control, name: 'email' }) ?? ''
+  const emailChanged =
+    !!form.formState.dirtyFields.email &&
+    typedEmail.trim().toLowerCase() !== email.trim().toLowerCase()
+
   const themeDirty = localDarkMode !== originalDarkMode
   const isFormDirty = form.formState.isDirty || themeDirty
 
@@ -86,7 +95,18 @@ export default function SettingsPageClient() {
       _id: userId,
       themePreference: localDarkMode ? 'dark' : 'light',
     }
-    if (form.formState.dirtyFields.email) userInput.email = values.email
+    if (emailChanged) {
+      if (!values.currentPassword) {
+        form.setError(
+          'currentPassword',
+          { message: 'Enter your current password to change your email' },
+          { shouldFocus: true }
+        )
+        return
+      }
+      userInput.email = values.email
+      userInput.currentPassword = values.currentPassword
+    }
 
     try {
       const result = await updateUser({
@@ -104,11 +124,13 @@ export default function SettingsPageClient() {
         })
         setOriginalDarkMode(localDarkMode)
         toast.success('Settings saved')
-        form.reset({ email: updated.email ?? values.email })
+        form.reset({ email: updated.email ?? values.email, currentPassword: '' })
       }
     } catch (err) {
       const message = replaceGqlError(err instanceof Error ? err.message : 'Failed to save settings')
-      if (/email/i.test(message)) {
+      if (/current password/i.test(message)) {
+        form.setError('currentPassword', { message }, { shouldFocus: true })
+      } else if (/email/i.test(message)) {
         form.setError('email', { message }, { shouldFocus: true })
       } else {
         toast.error(message)
@@ -195,6 +217,19 @@ export default function SettingsPageClient() {
                   error={errors.email?.message}
                   {...form.register('email')}
                 />
+                {emailChanged && (
+                  <div className="pt-3.5">
+                    <AccessField
+                      id="settings-current-password"
+                      type="password"
+                      label="Current password"
+                      autoComplete="current-password"
+                      hint={errors.currentPassword ? undefined : 'Needed to change your email'}
+                      error={errors.currentPassword?.message}
+                      {...form.register('currentPassword')}
+                    />
+                  </div>
+                )}
               </div>
               <div className={cn(row, 'flex-wrap border-b-0')}>
                 <div className="min-w-[200px] flex-1">

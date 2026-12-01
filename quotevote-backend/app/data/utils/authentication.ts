@@ -293,7 +293,7 @@ export const addCreatorToUser = async (
   };
 
   const accessToken = jwt.sign(payload, safeSecret, { expiresIn });
-  const refreshToken = generateRefreshToken(payload);
+  const refreshToken = generateRefreshToken(payload, user.password);
 
   if (tokenOnly) {
     return accessToken;
@@ -371,18 +371,44 @@ export const authenticate = async (req: Request, res: Response): Promise<Respons
   ) as Promise<Response | void>;
 };
 
+/** Refresh tokens last 7 days. */
+export const REFRESH_TOKEN_TYPE = 'refresh' as const;
+
+interface RefreshTokenPayload {
+  userId: string;
+  type: typeof REFRESH_TOKEN_TYPE;
+  /** Fingerprint of the password hash it was issued against (#748). */
+  pwd?: string;
+}
+
 /**
- * Generates a long-lived refresh token.
+ * Generates a long-lived refresh token, tied to the account's current password: a new
+ * password changes the hash, so refresh tokens issued before it stop working (#748).
  * @param payload The JWT payload.
+ * @param passwordHash The account's stored password hash.
  * @returns The signed refresh token.
  */
-export const generateRefreshToken = (payload: JWTPayload): string => {
-  // Refresh tokens typically don't have sensitive info beyond ID
-  const refreshPayload = {
+export const generateRefreshToken = (
+  payload: JWTPayload,
+  passwordHash: string | null | undefined
+): string => {
+  const refreshPayload: RefreshTokenPayload = {
     userId: payload.userId,
-    type: 'refresh',
+    type: REFRESH_TOKEN_TYPE,
+    pwd: passwordFingerprint(passwordHash),
   };
   return jwt.sign(refreshPayload, safeSecret, { expiresIn: '7d' });
+};
+
+/** True while the account's password is still the one the refresh token was issued for. */
+export const isRefreshTokenCurrent = (
+  payload: Pick<RefreshTokenPayload, 'pwd'>,
+  passwordHash: string | null | undefined
+): boolean => {
+  if (typeof payload.pwd !== 'string') return false;
+  const expected = Buffer.from(passwordFingerprint(passwordHash));
+  const actual = Buffer.from(payload.pwd);
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 };
 
 /**
@@ -399,9 +425,9 @@ export const refresh = async (req: Request, res: Response): Promise<Response | v
   }
 
   try {
-    const decoded = jwt.verify(refreshToken, safeSecret) as { userId: string; type: string };
+    const decoded = jwt.verify(refreshToken, safeSecret) as RefreshTokenPayload;
 
-    if (decoded.type !== 'refresh') {
+    if (decoded.type !== REFRESH_TOKEN_TYPE) {
       return res.status(401).json({ message: 'Invalid refresh token type.' });
     }
 
@@ -413,10 +439,16 @@ export const refresh = async (req: Request, res: Response): Promise<Response | v
         username: true,
         isAdmin: true,
         accountStatus: true,
+        password: true,
       },
     });
     if (!user || user.accountStatus === 'disabled') {
       return res.status(401).json({ message: 'User not found or account disabled.' });
+    }
+    // A new password ends sign-ins made before it, including ones issued before
+    // refresh tokens carried the password fingerprint (#748).
+    if (!isRefreshTokenCurrent(decoded, user.password)) {
+      return res.status(401).json({ message: 'Invalid or expired refresh token.' });
     }
 
     const payload: JWTPayload = {
@@ -458,7 +490,7 @@ export const verifyToken = async (authToken: string): Promise<JWTPayload> => {
     if (
       decoded.type === INVITE_SIGNUP_TOKEN_TYPE ||
       decoded.type === PASSWORD_RESET_TOKEN_TYPE ||
-      decoded.type === 'refresh' ||
+      decoded.type === REFRESH_TOKEN_TYPE ||
       decoded.purpose === INVITE_SIGNUP_TOKEN_PURPOSE
     ) {
       throw new GraphQLError('Token issued cannot be used in this endpoint.', {

@@ -8,6 +8,8 @@ export const UserInput = new GraphQLInputObjectType({
     username: { type: GraphQLString },
     email: { type: GraphQLString },
     password: { type: GraphQLString },
+    /** Required to change the email or the password (#748). */
+    currentPassword: { type: GraphQLString },
     quotes: { type: new GraphQLList(GraphQLString) },
     avatar: { type: GraphQLString },
     bio: { type: GraphQLString },
