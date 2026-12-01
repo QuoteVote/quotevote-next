@@ -165,7 +165,7 @@ export default function Post({
     ],
   });
 
-  const [reportPost] = useMutation<{ reportPost: { _id: string; reportedBy: string[] } }>(
+  const [reportPost] = useMutation<{ reportPost: { _id: string; reportCount: number | null } }>(
     REPORT_POST,
     {
       refetchQueries: [
@@ -416,7 +416,7 @@ export default function Post({
     if (!ensureAuth()) return;
     try {
       const res = await reportPost({ variables: { postId: _id, userId: user._id } });
-      toast.success(`Post reported (${res.data?.reportPost?.reportedBy?.length || 1} total)`);
+      toast.success(`Post reported (${res.data?.reportPost?.reportCount || 1} total)`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Unknown error");
     }

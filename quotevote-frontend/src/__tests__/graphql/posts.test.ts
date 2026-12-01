@@ -229,9 +229,10 @@ describe('Post GraphQL Mutations', () => {
       expect(REPORT_POST.definitions).toBeDefined()
     })
 
-    it('returns reportedBy field', () => {
+    it('returns the report count, not who reported (#748)', () => {
       const mutationString = REPORT_POST.loc?.source.body || ''
-      expect(mutationString).toContain('reportedBy')
+      expect(mutationString).toContain('reportCount')
+      expect(mutationString).not.toContain('reportedBy')
     })
   })
 

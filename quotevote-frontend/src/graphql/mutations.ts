@@ -339,7 +339,7 @@ export const REPORT_POST = gql`
   mutation reportPost($postId: String!, $userId: String!) {
     reportPost(postId: $postId, userId: $userId) {
       _id
-      reportedBy
+      reportCount
     }
   }
 `

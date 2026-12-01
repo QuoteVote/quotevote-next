@@ -247,6 +247,9 @@ type Post {
   upvotes: Int
   downvotes: Int
   reportedBy: [String]
+
+  """How many members reported the post"""
+  reportCount: Int
   approvedBy: [String]
   rejectedBy: [String]
   votedBy: [String]
