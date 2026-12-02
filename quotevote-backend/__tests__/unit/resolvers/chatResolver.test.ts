@@ -175,6 +175,23 @@ describe('chatResolver Prisma queries', () => {
     expect(rooms[1].lastMessage).toBeNull();
   });
 
+  it('leaves out a direct room whose members are all the viewer (#848)', async () => {
+    const context = createContext();
+    context.userId = me;
+    context.prisma.messageRoom.findMany.mockResolvedValue([
+      room({ id: dmId, userIds: [me, bobId], lastActivity: day(2) }),
+      // An older room with only the viewer in it, once or twice.
+      room({ id: quietDmId, userIds: [me, me], lastActivity: day(3) }),
+      room({ id: postRoomId, userIds: [me], lastActivity: day(1) }),
+    ]);
+    context.prisma.user.findMany.mockResolvedValue([bob]);
+
+    const rooms = await chatResolver.Query.messageRooms({}, {}, context as never);
+
+    expect(rooms.map((r) => r._id)).toEqual([dmId]);
+    expect(rooms[0]).toMatchObject({ title: 'Bob' });
+  });
+
   it('lists rooms with the fields the chat list shows, newest message first', async () => {
     const context = createContext();
     context.userId = me;
