@@ -4,6 +4,7 @@
 import sendGridEmail, {
   SENDGRID_TEMPLATE_IDS,
   EmailData,
+  redactEmailAddresses,
 } from '../../app/data/utils/send-grid-mail';
 
 // jest.mock() replaces real modules with test doubles
@@ -98,13 +99,10 @@ describe('send-grid-mail', () => {
         expect(sgMail.setApiKey).toHaveBeenCalledWith('test-api-key-123');
         expect(sgMail.send).toHaveBeenCalledTimes(1);
 
-        expect(logger.info).toHaveBeenCalledWith(
-          'Email sent successfully',
-          expect.objectContaining({
-            to: 'test@example.com',
-            subject: 'Test Email',
-          })
-        );
+        expect(logger.info).toHaveBeenCalledWith('Email sent successfully', {
+          email: 'custom',
+          subject: 'Test Email',
+        });
       });
 
       it('should send a template-based email with dynamic data', async () => {
@@ -297,20 +295,17 @@ describe('send-grid-mail', () => {
           'Error sending email',
           expect.objectContaining({
             error: 'Invalid API key',
-            to: 'invalid@example.com',
           })
         );
 
         expect(logger.error).toHaveBeenCalledWith(
           'SendGrid API Error',
           expect.objectContaining({
-            error: expect.objectContaining({
-              errors: expect.arrayContaining([
-                expect.objectContaining({
-                  message: 'The provided authorization grant is invalid',
-                }),
-              ]),
-            }),
+            errors: expect.arrayContaining([
+              expect.objectContaining({
+                message: 'The provided authorization grant is invalid',
+              }),
+            ]),
           })
         );
       });
@@ -407,13 +402,11 @@ describe('send-grid-mail', () => {
         const mockSend = sgMail.send as jest.MockedFunction<typeof sgMail.send>;
         mockSend.mockResolvedValue([{}, {}] as never);
         await sendGridEmail(emailData);
-        expect(logger.debug).toHaveBeenCalledWith(
-          'sendGridEmail',
-          expect.objectContaining({
-            to: 'test@example.com',
-            subject: 'Debug Test',
-          })
-        );
+        expect(logger.debug).toHaveBeenCalledWith('sendGridEmail', {
+          email: 'custom',
+          subject: 'Debug Test',
+          hasTemplateId: false,
+        });
       });
 
       it('should hit the else branch for other SendGrid error messages', async () => {
@@ -434,6 +427,107 @@ describe('send-grid-mail', () => {
           expect.any(Object)
         );
       });
+    });
+  });
+  // #854: the logs say which email it was and what happened, never who it went to.
+  describe('no email addresses in the logs (#854)', () => {
+    const RECIPIENT = 'member.private@example.com';
+    const mockSend = () => sgMail.send as jest.MockedFunction<typeof sgMail.send>;
+
+    /** Everything written to the log in this test, as one string. */
+    const loggedText = (): string =>
+      JSON.stringify(
+        [logger.debug, logger.info, logger.warn, logger.error].flatMap(
+          (fn) => (fn as jest.Mock).mock.calls
+        )
+      );
+
+    it('logs a sent email by its template, without the recipient', async () => {
+      mockSend().mockResolvedValue([{}, {}] as never);
+
+      await sendGridEmail({
+        to: RECIPIENT,
+        templateId: SENDGRID_TEMPLATE_IDS.PASSWORD_RESET,
+        dynamicTemplateData: { reset_url: 'https://beta.quote.vote/auths/password-reset?token=x' },
+      });
+
+      expect(logger.info).toHaveBeenCalledWith('Email sent successfully', {
+        email: 'PASSWORD_RESET',
+      });
+      expect(logger.debug).toHaveBeenCalledWith('sendGridEmail', {
+        email: 'PASSWORD_RESET',
+        hasTemplateId: true,
+      });
+      expect(loggedText()).not.toContain(RECIPIENT);
+      expect(loggedText()).not.toContain('token=x');
+    });
+
+    it('logs a provider error with the email type, code and message, and redacts any address in it', async () => {
+      mockSend().mockRejectedValue({
+        message: `Bad Request for ${RECIPIENT}`,
+        code: 400,
+        stack: `Error: Bad Request for ${RECIPIENT}\n    at send`,
+        response: {
+          body: {
+            errors: [
+              {
+                message: `The to address ${RECIPIENT} is not valid.`,
+                field: 'personalizations.0.to.0.email',
+                help: null,
+              },
+            ],
+          },
+        },
+      });
+
+      const result = await sendGridEmail({
+        to: RECIPIENT,
+        subject: 'Your invitation to Quote is approved',
+        templateId: SENDGRID_TEMPLATE_IDS.INVITATION_APPROVE,
+      });
+
+      expect(result).toMatchObject({ success: false, error: 'Bad Request for [email]' });
+      expect(logger.error).toHaveBeenCalledWith(
+        'Error sending email',
+        expect.objectContaining({
+          email: 'INVITATION_APPROVE',
+          subject: 'Your invitation to Quote is approved',
+          error: 'Bad Request for [email]',
+          code: 400,
+        })
+      );
+      expect(logger.error).toHaveBeenCalledWith('SendGrid API Error', {
+        email: 'INVITATION_APPROVE',
+        subject: 'Your invitation to Quote is approved',
+        errors: [
+          {
+            message: 'The to address [email] is not valid.',
+            field: 'personalizations.0.to.0.email',
+            help: null,
+          },
+        ],
+      });
+      expect(loggedText()).not.toContain(RECIPIENT);
+    });
+
+    it('logs an unexpected error without the recipient', async () => {
+      mockSend().mockRejectedValue(null);
+
+      await sendGridEmail({ to: RECIPIENT, subject: 'Hello' });
+
+      expect(logger.error).toHaveBeenCalledWith(
+        'Unexpected error sending email',
+        expect.objectContaining({ email: 'custom', subject: 'Hello' })
+      );
+      expect(loggedText()).not.toContain(RECIPIENT);
+    });
+  });
+
+  describe('redactEmailAddresses', () => {
+    it('replaces every address and leaves the rest', () => {
+      expect(
+        redactEmailAddresses('to a.b+c@example.co.uk and <x@y.io>, not @handle or user@localhost')
+      ).toBe('to [email] and <[email]>, not @handle or user@localhost');
     });
   });
 });
