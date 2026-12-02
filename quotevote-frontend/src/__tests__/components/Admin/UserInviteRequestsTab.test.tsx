@@ -17,14 +17,20 @@ const invites: InviteRequest[] = Array.from({ length: 12 }, (_, i) => ({
 const rows = () => screen.getAllByRole("row").slice(1);
 
 describe("UserInviteRequestsTab", () => {
-  it("shows the counts and the first page sorted by email", () => {
+  it("shows the counts and the first page, newest request first", () => {
     render(<UserInviteRequestsTab data={invites} onRefresh={jest.fn()} />);
     expect(screen.getByRole("heading", { name: "Invitation Requests" })).toBeInTheDocument();
-    expect(screen.getByText("Pending 1")).toBeInTheDocument();
-    expect(screen.getByText("Accepted 10")).toBeInTheDocument();
-    expect(screen.getByText("Declined 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "All 12" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Pending 1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Accepted 10" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Declined 1" })).toBeInTheDocument();
     expect(rows()).toHaveLength(10);
-    expect(rows()[0]).toHaveTextContent("person00@example.org");
+    expect(rows()[0]).toHaveTextContent("Oct 12, 2026");
+    expect(rows()[9]).toHaveTextContent("Oct 3, 2026");
+    expect(screen.getByRole("columnheader", { name: /joined/i })).toHaveAttribute(
+      "aria-sort",
+      "descending"
+    );
     expect(screen.getByRole("navigation", { name: "Invitation pages" })).toHaveTextContent(
       "Showing 1–10 of 12"
     );
@@ -60,9 +66,61 @@ describe("UserInviteRequestsTab", () => {
     await user.click(joined);
     expect(joined.closest("th")).toHaveAttribute("aria-sort", "ascending");
     expect(rows()[0]).toHaveTextContent("Oct 1, 2026");
+
+    const email = screen.getByRole("button", { name: /^email/i });
+    await user.click(email);
+    expect(email.closest("th")).toHaveAttribute("aria-sort", "ascending");
+    expect(rows()[0]).toHaveTextContent("person00@example.org");
+
+    // Coming back to the date starts from the newest again.
     await user.click(joined);
     expect(joined.closest("th")).toHaveAttribute("aria-sort", "descending");
     expect(rows()[0]).toHaveTextContent("Oct 12, 2026");
+  });
+
+  it("filters by status, with search on top, and back to all", async () => {
+    const user = userEvent.setup();
+    render(<UserInviteRequestsTab data={invites} onRefresh={jest.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Pending 1" }));
+    expect(screen.getByRole("button", { name: "Pending 1" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "All 12" })).toHaveAttribute("aria-pressed", "false");
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent("person00@example.org");
+
+    await user.click(screen.getByRole("button", { name: "Accepted 10" }));
+    expect(rows()).toHaveLength(10);
+    expect(screen.getByRole("navigation", { name: "Invitation pages" })).toHaveTextContent(
+      "Showing 1–10 of 10"
+    );
+    await user.type(screen.getByLabelText("Search by email"), "person01");
+    expect(screen.getByText("No accepted requests match “person01”.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "All 12" }));
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toHaveTextContent("person01@example.org");
+  });
+
+  it("goes back to the first page when the filter changes", async () => {
+    const user = userEvent.setup();
+    render(<UserInviteRequestsTab data={invites} onRefresh={jest.fn()} />);
+    await user.click(screen.getByRole("button", { name: /next/i }));
+    await user.click(screen.getByRole("button", { name: "Accepted 10" }));
+    expect(screen.getByRole("navigation", { name: "Invitation pages" })).toHaveTextContent(
+      "Showing 1–10 of 10"
+    );
+  });
+
+  it("says when a status has no requests", async () => {
+    const user = userEvent.setup();
+    render(
+      <UserInviteRequestsTab data={invites.filter((i) => i.status !== "2")} onRefresh={jest.fn()} />
+    );
+    await user.click(screen.getByRole("button", { name: "Declined 0" }));
+    expect(screen.getByText("No declined requests.")).toBeInTheDocument();
   });
 
   it("asks before declining, and sends the decline only after confirming", async () => {
@@ -77,6 +135,7 @@ describe("UserInviteRequestsTab", () => {
     };
     render(<UserInviteRequestsTab data={invites} onRefresh={onRefresh} />, { mocks: [decline] });
 
+    await user.click(screen.getByRole("button", { name: "Pending 1" }));
     const row = within(rows()[0]!);
     await user.click(row.getByRole("button", { name: "Decline" }));
     const confirm = await screen.findByRole("alertdialog");
