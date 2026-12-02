@@ -171,6 +171,9 @@ export interface UserInviteRequestsTabProps {
 
 export type InviteSortKey = 'email' | 'joined' | 'status'
 
+/** Which requests the Invites tab shows: all of them, or one status. */
+export type InviteRequestFilter = 'all' | 'pending' | 'accepted' | 'declined'
+
 export interface InviteSortState {
   key: InviteSortKey
   ascending: boolean

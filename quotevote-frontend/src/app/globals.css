@@ -3275,6 +3275,14 @@ p { line-height: 1.625; }
   font-weight: 600;
   white-space: nowrap;
 }
+.qv-inv-cnt-chip { cursor: pointer; color: var(--auth-ink); }
+.qv-inv-cnt-chip:hover { border-color: var(--inv-search-line); }
+.qv-inv-cnt-chip[aria-pressed="true"] {
+  background: var(--inv-count-on);
+  color: var(--inv-count-on-ink);
+  border-color: var(--inv-count-on-ink);
+}
+.qv-inv-cnt-chip:focus-visible { outline: 2px solid var(--auth-focus-line); outline-offset: 2px; }
 .neo-brutalism .qv-inv-cnt-chip { border-radius: 4px; }
 .qv-inv-search {
   display: flex;
