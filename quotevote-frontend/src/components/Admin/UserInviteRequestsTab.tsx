@@ -9,6 +9,7 @@ import { parseApiDate } from "@/lib/utils/apiDate";
 import { countRequests, formatInviteDate, requestStatus } from "@/lib/utils/inviteStatus";
 import type {
   InviteRequest,
+  InviteRequestFilter,
   InviteSortKey,
   InviteSortState,
   UserInviteRequestsTabProps,
@@ -17,13 +18,29 @@ import type {
 const PAGE_SIZE = 10;
 const STATUS_ORDER: Record<string, number> = { pending: 0, accepted: 1, declined: 2, unknown: 3 };
 
+/** When the request was made, for sorting. Requests with no date sort as the oldest. */
+const requestedAt = (invite: InviteRequest): number => parseApiDate(invite.joined)?.getTime() ?? 0;
+
 function compare(a: InviteRequest, b: InviteRequest, key: InviteSortKey): number {
   if (key === "email") return a.email.localeCompare(b.email);
-  if (key === "joined") {
-    return (parseApiDate(a.joined)?.getTime() ?? 0) - (parseApiDate(b.joined)?.getTime() ?? 0);
-  }
-  return STATUS_ORDER[requestStatus(a.status)] - STATUS_ORDER[requestStatus(b.status)];
+  if (key === "joined") return requestedAt(a) - requestedAt(b);
+  // Within a status, newest first.
+  return (
+    STATUS_ORDER[requestStatus(a.status)] - STATUS_ORDER[requestStatus(b.status)] ||
+    requestedAt(b) - requestedAt(a)
+  );
 }
+
+/** Newest requests first until the admin picks another order. */
+const DEFAULT_SORT: InviteSortState = { key: "joined", ascending: false };
+
+/** The status filters, with the colour of each status dot. */
+const FILTERS: { key: InviteRequestFilter; label: string; dot?: string }[] = [
+  { key: "all", label: "All" },
+  { key: "pending", label: "Pending", dot: "#e3a008" },
+  { key: "accepted", label: "Accepted", dot: "#52b274" },
+  { key: "declined", label: "Declined", dot: "#ff6060" },
+];
 
 const COLUMNS: { key: InviteSortKey; label: string }[] = [
   { key: "email", label: "Email" },
@@ -31,19 +48,29 @@ const COLUMNS: { key: InviteSortKey; label: string }[] = [
   { key: "status", label: "Status" },
 ];
 
-/** The control panel's Invites tab: counts, search, a sortable table and paging. */
+/**
+ * The control panel's Invites tab: status filters with counts, search, a sortable table
+ * (newest first by default) and paging.
+ */
 export default function UserInviteRequestsTab({ data, onRefresh }: UserInviteRequestsTabProps) {
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<InviteSortState>({ key: "email", ascending: true });
+  const [filter, setFilter] = useState<InviteRequestFilter>("all");
+  const [sort, setSort] = useState<InviteSortState>(DEFAULT_SORT);
   const [page, setPage] = useState(0);
   const counts = countRequests(data);
+  const countFor = (key: InviteRequestFilter): number =>
+    key === "all" ? data.length : counts[key];
 
   const rows = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const filtered = needle ? data.filter((i) => i.email.toLowerCase().includes(needle)) : data;
+    const filtered = data.filter(
+      (i) =>
+        (filter === "all" || requestStatus(i.status) === filter) &&
+        (!needle || i.email.toLowerCase().includes(needle))
+    );
     const sorted = [...filtered].sort((a, b) => compare(a, b, sort.key));
     return sort.ascending ? sorted : sorted.reverse();
-  }, [data, query, sort]);
+  }, [data, query, filter, sort]);
 
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -52,9 +79,20 @@ export default function UserInviteRequestsTab({ data, onRefresh }: UserInviteReq
   const shownTo = start + visible.length;
 
   const toggleSort = (key: InviteSortKey) => {
-    setSort((s) => (s.key === key ? { key, ascending: !s.ascending } : { key, ascending: true }));
+    // A date column starts with the newest; the others start from the top (A to Z, pending first).
+    setSort((s) =>
+      s.key === key ? { key, ascending: !s.ascending } : { key, ascending: key !== "joined" }
+    );
     setPage(0);
   };
+
+  const chooseFilter = (key: InviteRequestFilter) => {
+    setFilter(key);
+    setPage(0);
+  };
+
+  const filterLabel = FILTERS.find((f) => f.key === filter)?.label.toLowerCase() ?? "";
+  const searchText = query.trim();
 
   return (
     <div className="qv-auth flex flex-col gap-[18px]">
@@ -67,31 +105,25 @@ export default function UserInviteRequestsTab({ data, onRefresh }: UserInviteReq
             Invitation Requests
           </h1>
         </div>
-        <div className="flex flex-wrap gap-2" aria-label="Request counts">
-          <span className="qv-inv-cnt-chip">
-            <span
-              className="qv-inv-dot"
-              style={{ ["--light" as string]: "#e3a008" }}
-              aria-hidden="true"
-            />
-            Pending {counts.pending}
-          </span>
-          <span className="qv-inv-cnt-chip">
-            <span
-              className="qv-inv-dot"
-              style={{ ["--light" as string]: "#52b274" }}
-              aria-hidden="true"
-            />
-            Accepted {counts.accepted}
-          </span>
-          <span className="qv-inv-cnt-chip">
-            <span
-              className="qv-inv-dot"
-              style={{ ["--light" as string]: "#ff6060" }}
-              aria-hidden="true"
-            />
-            Declined {counts.declined}
-          </span>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by status">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className="qv-inv-cnt-chip"
+              aria-pressed={filter === f.key}
+              onClick={() => chooseFilter(f.key)}
+            >
+              {f.dot && (
+                <span
+                  className="qv-inv-dot"
+                  style={{ ["--light" as string]: f.dot }}
+                  aria-hidden="true"
+                />
+              )}
+              {f.label} {countFor(f.key)}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -160,7 +192,9 @@ export default function UserInviteRequestsTab({ data, onRefresh }: UserInviteReq
                 {visible.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="qv-auth-muted text-center font-semibold">
-                      No requests match “{query.trim()}”.
+                      {searchText
+                        ? `No ${filter === "all" ? "" : `${filterLabel} `}requests match “${searchText}”.`
+                        : `No ${filterLabel} requests.`}
                     </td>
                   </tr>
                 ) : (
