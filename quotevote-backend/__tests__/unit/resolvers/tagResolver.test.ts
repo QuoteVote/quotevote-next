@@ -274,6 +274,22 @@ describe('tagResolver', () => {
       ).rejects.toThrow(/Invalid tag privacy/);
     });
 
+    it.each(['private', 'restricted'] as const)(
+      'refuses a %s tag without creating anything (#837)',
+      async (privacy) => {
+        const ctx = mockContext(creatorId);
+
+        await expect(
+          tagResolver.Mutation.createTag(null, { tag: { ...validTagInput, privacy } }, ctx)
+        ).rejects.toMatchObject({
+          message: 'Only public tags can be created',
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+        expect(ctx.prisma.tag.create).not.toHaveBeenCalled();
+        expect(mockCheckRateLimit).not.toHaveBeenCalled();
+      }
+    );
+
     it('rejects creating a tag as another user', async () => {
       const ctx = mockContext(creatorId);
 
@@ -412,6 +428,44 @@ describe('tagResolver', () => {
         created: createdAt,
         updatedAt: undefined,
       });
+    });
+  });
+
+  describe('Tag member lists (#837)', () => {
+    const memberId = '507f1f77bcf86cd799439014';
+    const tag = {
+      _id: tagId,
+      creatorId,
+      adminIds: [adminId],
+      allowedUserIds: [adminId, memberId],
+      privacy: 'public' as const,
+      title: 'Technology',
+      created: new Date('2026-01-01T00:00:00.000Z'),
+    };
+
+    it('gives a tag admin both lists', () => {
+      const ctx = mockContext(adminId);
+
+      expect(tagResolver.Tag.allowedUserIds(tag, {}, ctx)).toEqual([adminId, memberId]);
+      expect(tagResolver.Tag.adminIds(tag, {}, ctx)).toEqual([adminId]);
+    });
+
+    it.each([
+      ['a guest', null],
+      ['a member who is not a tag admin', memberId],
+    ])('gives %s empty lists', (_who, userId) => {
+      const ctx = mockContext(userId);
+
+      expect(tagResolver.Tag.allowedUserIds(tag, {}, ctx)).toEqual([]);
+      expect(tagResolver.Tag.adminIds(tag, {}, ctx)).toEqual([]);
+    });
+
+    it('gives empty lists for a legacy tag with no admins', () => {
+      const ctx = mockContext(adminId);
+      const legacy = { ...tag, adminIds: undefined, allowedUserIds: undefined };
+
+      expect(tagResolver.Tag.allowedUserIds(legacy, {}, ctx)).toEqual([]);
+      expect(tagResolver.Tag.adminIds(legacy, {}, ctx)).toEqual([]);
     });
   });
 });
