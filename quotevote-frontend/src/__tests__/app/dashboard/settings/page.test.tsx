@@ -76,6 +76,7 @@ const saveEmailMock = {
         _id: 'user-1',
         themePreference: 'light',
         email: 'new@example.com',
+        currentPassword: 'Old-password-1',
       },
     },
   },
@@ -189,20 +190,26 @@ describe('Settings Page (#536: account and app preferences only)', () => {
     const passwordMock = {
       request: {
         query: UPDATE_USER,
-        variables: { user: { _id: 'user-1', password: 'brand-new-pass' } },
+        variables: {
+          user: { _id: 'user-1', password: 'Brand-new-pass1', currentPassword: 'Old-password-1' },
+        },
       },
       result: { data: { updateUser: saveEmailMock.result.data.updateUser } },
     }
     render(<SettingsPageClient />, { mocks: [getUserMock, passwordMock] })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
-    fireEvent.change(await screen.findByLabelText('New password'), {
-      target: { value: 'brand-new-pass' },
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Current password'), {
+      target: { value: 'Old-password-1' },
     })
-    fireEvent.change(screen.getByLabelText('Confirm new password'), {
-      target: { value: 'brand-new-pass' },
+    fireEvent.change(within(dialog).getByLabelText('New password'), {
+      target: { value: 'Brand-new-pass1' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Change password' }))
+    fireEvent.change(within(dialog).getByLabelText('Confirm new password'), {
+      target: { value: 'Brand-new-pass1' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change password' }))
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -213,9 +220,51 @@ describe('Settings Page (#536: account and app preferences only)', () => {
     expect(useAppStore.getState().user.data?.email).toBe('test@example.com')
   })
 
+  it('asks for the current password only once the email changes (#748)', () => {
+    render(<SettingsPageClient />, { mocks: [getUserMock] })
+    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
+    expect(screen.getByLabelText('Current password')).toHaveAttribute(
+      'autocomplete',
+      'current-password'
+    )
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'Test@Example.com' } })
+    expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
+  })
+
+  it('does not save a new email without the current password (#748)', async () => {
+    render(<SettingsPageClient />, { mocks: [getUserMock] })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    expect(
+      await screen.findByText('Enter your current password to change your email')
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true')
+    expect(useAppStore.getState().user.data?.email).toBe('test@example.com')
+  })
+
+  it('shows a wrong current password on that field (#748)', async () => {
+    const wrongPasswordMock = {
+      request: saveEmailMock.request,
+      result: { errors: [{ message: 'Current password is incorrect' }] },
+    }
+    render(<SettingsPageClient />, { mocks: [getUserMock, wrongPasswordMock] })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
+    fireEvent.change(screen.getByLabelText('Current password'), {
+      target: { value: 'Old-password-1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
+    expect(await screen.findByText('Current password is incorrect')).toBeInTheDocument()
+    expect(screen.getByLabelText('Current password')).toHaveAttribute('aria-invalid', 'true')
+    expect(useAppStore.getState().user.data?.email).toBe('test@example.com')
+  })
+
   it('saves only the account fields', async () => {
     render(<SettingsPageClient />, { mocks: [getUserMock, saveEmailMock, getUserMock] })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
+    fireEvent.change(screen.getByLabelText('Current password'), {
+      target: { value: 'Old-password-1' },
+    })
     fireEvent.click(screen.getByRole('button', { name: /save changes/i }))
     await waitFor(() => {
       expect(useAppStore.getState().user.data?.email).toBe('new@example.com')

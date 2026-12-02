@@ -210,7 +210,32 @@ function matchesHashtagBoundary(title: string, text: string, tag: string): boole
   return pattern.test(title) || pattern.test(text);
 }
 
+/** A post as the field resolvers below receive it. */
+type PostParent = { reported?: number | null; reportedBy?: string[] | null };
+
+/**
+ * Who reported a post is for moderators and admins (#748). Anyone else sees only
+ * whether they reported it themselves, so reporters can't be singled out.
+ */
+function visibleReporters(post: PostParent, context: GraphQLContext): string[] {
+  const reporters = Array.isArray(post.reportedBy) ? post.reportedBy : [];
+  if (hasRole(context.user, 'moderator')) return reporters;
+  const viewerId = context.user?._id?.toString();
+  return viewerId && reporters.includes(viewerId) ? [viewerId] : [];
+}
+
+/** How many members reported a post. Older posts may only have one of the two fields. */
+function reportCount(post: PostParent): number {
+  const listed = Array.isArray(post.reportedBy) ? post.reportedBy.length : 0;
+  return Math.max(post.reported ?? 0, listed);
+}
+
 export const postsResolver = {
+  Post: {
+    reportedBy: (post: PostParent, _args: unknown, context: GraphQLContext): string[] =>
+      visibleReporters(post, context),
+    reportCount: (post: PostParent): number => reportCount(post),
+  },
   Query: {
     posts: async (
       _parent: unknown,

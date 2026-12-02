@@ -46,6 +46,9 @@ interface InteractionSectionProps {
   onCountChange?: (count: number) => void
 }
 
+/** How often a visitor's discussion refreshes, since live updates need a sign-in. */
+const GUEST_DISCUSSION_REFRESH_MS = 30_000
+
 export default function PostDetailPage(): React.ReactNode {
   const params = useParams<{ postId: string }>()
   const postId = params?.postId
@@ -220,18 +223,23 @@ function InteractionSection({
   const postTitle = post?.title
   const postUrl = post?.url ? toAppPostUrl(post.url) : undefined
 
+  // Live updates need a sign-in, so visitors don't open one; they'd only be refused
+  // and see "Live updates paused". Their discussion refreshes on a timer instead.
+  const signedIn = useAppStore((s) => Boolean(s.user.data?._id))
+
   const { data: messagesData, refetch: refetchMessages } = useQuery<RoomMessagesData>(
     GET_ROOM_MESSAGES,
     {
       variables: { messageRoomId },
       skip: !messageRoomId,
       fetchPolicy: 'cache-and-network',
+      pollInterval: signedIn ? 0 : GUEST_DISCUSSION_REFRESH_MS,
     }
   )
 
   useSubscription(NEW_MESSAGE_SUBSCRIPTION, {
     variables: { messageRoomId },
-    skip: !messageRoomId,
+    skip: !messageRoomId || !signedIn,
     onData: () => {
       if (wsDisconnected) setWsDisconnected(false)
       refetchMessages()
@@ -344,7 +352,8 @@ function InteractionSection({
         </div>
       ) : null}
 
-      {wsDisconnected && (
+      {/* Only members have live updates to lose, including one who signs out mid-visit. */}
+      {signedIn && wsDisconnected && (
         <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200/50 dark:border-amber-800/30 text-amber-700 dark:text-amber-400 text-xs">
           <WifiOff className="size-3.5 shrink-0" />
           <span>Live updates paused. Reconnecting...</span>
