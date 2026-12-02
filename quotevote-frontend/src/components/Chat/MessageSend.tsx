@@ -13,39 +13,41 @@ import { useUserBlock } from "@/hooks/useUserBlock";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
 import { MESSAGE_MAX_LENGTH } from "@/lib/constants/messages";
 import { MessageLengthCounter } from "./MessageLengthCounter";
-import type { MessageSendProps, ChatUser, SelectedRoomState } from "@/types/chat";
+import type { MessageSendProps, ChatUser } from "@/types/chat";
 
-export default function MessageSend({ messageRoomId, type, title, componentId }: MessageSendProps) {
+/** What each side is told when a block stops a direct chat (#850). */
+const BLOCKED_BY_ME = "You have blocked this user";
+const BLOCKED_ME = "You have been blocked by this user";
+
+/** The server refuses a message in a direct chat when either member blocks the other. */
+const isBlockError = (message: string): boolean =>
+  message.includes("blocked") || message.includes("Cannot send message");
+
+export default function MessageSend({
+  messageRoomId,
+  type,
+  title,
+  componentId,
+  otherUserId,
+}: MessageSendProps) {
   const user = useAppStore((state) => state.user.data);
   const chatUser = user as ChatUser | undefined;
   const setChatSubmitting = useAppStore((state) => state.setChatSubmitting);
   const setSelectedChatRoom = useAppStore((state) => state.setSelectedChatRoom);
-  const selectedRoom = useAppStore((state) => state.chat.selectedRoom) as
-    | SelectedRoomState
-    | string
-    | null;
   const ensureAuth = useGuestGuard();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
 
-  // Determine blocking status: who blocked whom (only for USER type rooms)
-  const normalizedSelectedRoom =
-    typeof selectedRoom === "string" || !selectedRoom ? null : selectedRoom.room || selectedRoom;
-
-  const otherUserId =
-    type === "USER" && normalizedSelectedRoom && chatUser?._id
-      ? normalizedSelectedRoom.users
-          ?.find(
-            (id: string | { toString(): string }) => id?.toString() !== chatUser._id?.toString()
-          )
-          ?.toString()
-      : undefined;
-
-  const { blockedByMe, blockedMe } = useUserBlock(otherUserId);
-  const blockingStatus = blockedByMe ? "blocker" : blockedMe ? "blocked" : null;
-
-  const isBlocked = blockingStatus !== null;
+  // Who blocked whom in a direct chat. MessageBox passes the other member from the open
+  // room; the store only holds the room id (#850).
+  const {
+    blockedByMe,
+    blockedMe,
+    refetch: refetchBlockStatus,
+  } = useUserBlock(type === "USER" ? otherUserId : null);
+  const blockedNotice = blockedByMe ? BLOCKED_BY_ME : blockedMe ? BLOCKED_ME : null;
+  const isBlocked = blockedNotice !== null;
 
   // Typing indicator - only if room exists
   const { handleTyping, stopTyping } = useTypingIndicator(messageRoomId || "");
@@ -72,16 +74,15 @@ export default function MessageSend({ messageRoomId, type, title, componentId }:
       };
     };
   }>(SEND_MESSAGE, {
+    // This box says what went wrong itself, so the app-wide error toast stays quiet (#850).
+    context: { quietErrors: true },
     onError: (err) => {
-      // Check if error is due to blocking
       const errorMessage = err.message || "Failed to send message";
-      if (errorMessage.includes("blocked") || errorMessage.includes("Cannot send message")) {
-        const isBlocker = blockingStatus === "blocker";
-        const message = isBlocker
-          ? "You have blocked this user. You cannot send messages to them."
-          : "You have been blocked by this user. You cannot send messages.";
-
-        toast(message);
+      if (isBlockError(errorMessage)) {
+        // The block happened after the chat was opened: read who blocked whom, so the box
+        // switches to the notice, and say it once.
+        void refetchBlockStatus();
+        toast("You can't send messages in this chat.");
       } else {
         toast.error(errorMessage);
       }
@@ -144,15 +145,7 @@ export default function MessageSend({ messageRoomId, type, title, componentId }:
     if (!ensureAuth()) return;
     if (!text.trim()) return;
 
-    if (isBlocked) {
-      const isBlocker = blockingStatus === "blocker";
-      const message = isBlocker
-        ? "You have blocked this user. You cannot send messages to them."
-        : "You have been blocked by this user. You cannot send messages.";
-
-      toast(message);
-      return;
-    }
+    if (isBlocked) return;
 
     stopTyping();
     setChatSubmitting(true);
@@ -220,11 +213,7 @@ export default function MessageSend({ messageRoomId, type, title, componentId }:
     }
   };
 
-  const placeholder = isBlocked
-    ? blockingStatus === "blocker"
-      ? "You have blocked this user"
-      : "You cannot send messages to this user"
-    : "Type a message...";
+  const placeholder = blockedNotice ?? "Type a message...";
 
   return (
     <div className="qv-compose-msg" data-testid="message-send">

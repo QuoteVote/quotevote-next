@@ -174,6 +174,8 @@ export interface UseUserBlockReturn {
   block: () => Promise<void>
   /** Unblock the other user */
   unblock: () => Promise<void>
+  /** Read the block status again, e.g. after the server refuses a message because of a block */
+  refetch: () => Promise<unknown>
   /** Block status is loading */
   loading: boolean
 }

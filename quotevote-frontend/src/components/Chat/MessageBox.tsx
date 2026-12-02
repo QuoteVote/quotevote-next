@@ -25,6 +25,25 @@ import {
 import type { ChatRoom, StagedChatRoom } from "@/types/chat";
 import type { GetBuddyListData } from "@/types/buddylist";
 
+/** The other member of a direct chat, or null for a discussion or a room still loading. */
+function otherMemberId(room: ChatRoom | null, currentUserId: string | undefined): string | null {
+  const users = room?.users ?? [];
+  if (room?.messageType !== "USER" || users.length !== 2 || !currentUserId) return null;
+  return (
+    users
+      .map((id) => {
+        if (!id) return null;
+        try {
+          return id.toString();
+        } catch {
+          return null;
+        }
+      })
+      .filter((id): id is string => Boolean(id))
+      .find((id) => id !== currentUserId) ?? null
+  );
+}
+
 interface HeaderProps {
   room: ChatRoom | null;
   stagedProfileUsername?: string | null;
@@ -48,21 +67,7 @@ function Header({ room, stagedProfileUsername }: HeaderProps) {
   const messageType = room?.messageType ?? "USER";
   const users = room?.users ?? [];
 
-  const currentUserIdForHeader = currentUser?._id?.toString();
-  const otherUserId =
-    messageType === "USER" && users.length === 2 && currentUserIdForHeader
-      ? (users
-          .map((id) => {
-            if (!id) return null;
-            try {
-              return id.toString();
-            } catch {
-              return null;
-            }
-          })
-          .filter(Boolean)
-          .find((id) => id !== currentUserIdForHeader) ?? null)
-      : null;
+  const otherUserId = otherMemberId(room, currentUser?._id?.toString());
 
   const otherUsernameFromBuddies = otherUserId
     ? (buddyListData?.getBuddyList.find((b) => b.user._id?.toString() === otherUserId)?.user
@@ -210,6 +215,7 @@ interface MessageBoxProps {
 function MessageBox({ roomOverride }: MessageBoxProps) {
   const ensureAuth = useGuestGuard();
   const selectedRoomId = useAppStore((state) => state.chat.selectedRoom);
+  const currentUserId = useAppStore((state) => state.user.data?._id)?.toString();
   const isStagedRoom = selectedRoomId !== null && typeof selectedRoomId === "object";
   const stagedProfileUsername = isStagedRoom
     ? ((selectedRoomId as StagedChatRoom).username ?? null)
@@ -273,6 +279,7 @@ function MessageBox({ roomOverride }: MessageBoxProps) {
           type={messageType ?? "USER"}
           title={title}
           componentId={stagedRecipientId}
+          otherUserId={otherMemberId(room, currentUserId)}
         />
       </div>
     </div>
