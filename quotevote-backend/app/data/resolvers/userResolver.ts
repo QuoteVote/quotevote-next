@@ -262,16 +262,42 @@ export const userResolver = {
   Query: {
     user: async (
       _parent: unknown,
-      args: { username: string },
+      args: { user_id?: string | null; username?: string | null; creatorId?: string | null },
       context: GraphQLContext
     ): Promise<Common.User | null> => {
       // `user` is a public (unauthenticated) query — select only public-profile
       // fields so this can't be used to harvest email addresses or other
       // sensitive data, and match searchUser's active-account filter.
-      const user = await context.prisma.user.findFirst({
-        where: { username: args.username?.trim() },
-        select: { ...PUBLIC_USER_SELECT, accountStatus: true },
-      });
+      // Keep the legacy ID argument order deterministic: user_id takes precedence
+      // over creatorId, and either ID takes precedence over username.
+      const select = { ...PUBLIC_USER_SELECT, accountStatus: true };
+      let user;
+
+      if (args.user_id != null) {
+        if (!isObjectId(args.user_id)) {
+          throw new GraphQLError('Invalid user_id', {
+            extensions: { code: 'BAD_USER_INPUT' },
+          });
+        }
+        user = await context.prisma.user.findUnique({ where: { id: args.user_id }, select });
+      } else if (args.creatorId != null) {
+        if (!isObjectId(args.creatorId)) {
+          throw new GraphQLError('Invalid creatorId', {
+            extensions: { code: 'BAD_USER_INPUT' },
+          });
+        }
+        // creatorId is a legacy alias for the User document's Mongo _id.
+        user = await context.prisma.user.findUnique({ where: { id: args.creatorId }, select });
+      } else if (args.username != null) {
+        user = await context.prisma.user.findFirst({
+          where: { username: args.username.trim() },
+          select,
+        });
+      } else {
+        throw new GraphQLError('Provide user_id, creatorId, or username', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
 
       if (!user || isDisabled(user)) return null;
       return toPublicUser(user as PrismaUserRecord);
