@@ -63,6 +63,20 @@ function isTagPrivacy(value: string): value is Common.TagPrivacy {
   return TAG_PRIVACY_VALUES.has(value as Common.TagPrivacy);
 }
 
+/**
+ * Only the tag's own admins see who its members and admins are (#837). Private and
+ * restricted tags aren't a feature yet, so nobody else needs these lists.
+ */
+function tagMemberList(
+  tag: Common.Tag,
+  list: string[] | undefined,
+  context: GraphQLContext
+): string[] {
+  const viewerId = context.user?._id?.toString();
+  if (!viewerId || !(tag.adminIds ?? []).includes(viewerId)) return [];
+  return list ?? [];
+}
+
 export const tagResolver = {
   Query: {
     tag: async (
@@ -141,6 +155,13 @@ export const tagResolver = {
           extensions: { code: 'BAD_USER_INPUT' },
         });
       }
+      // Private and restricted tags are only enforced in the UI so far, so they can't be
+      // created until the server enforces them (#837).
+      if (input.privacy !== 'public') {
+        throw new GraphQLError('Only public tags can be created', {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
 
       // Prefer the session user; reject spoofed creators (hardening vs legacy).
       if (input.creatorId && isObjectId(input.creatorId) && input.creatorId !== actorId) {
@@ -204,5 +225,12 @@ export const tagResolver = {
 
       return toCommonTag(created);
     },
+  },
+
+  Tag: {
+    allowedUserIds: (tag: Common.Tag, _args: unknown, context: GraphQLContext): string[] =>
+      tagMemberList(tag, tag.allowedUserIds, context),
+    adminIds: (tag: Common.Tag, _args: unknown, context: GraphQLContext): string[] =>
+      tagMemberList(tag, tag.adminIds, context),
   },
 };
