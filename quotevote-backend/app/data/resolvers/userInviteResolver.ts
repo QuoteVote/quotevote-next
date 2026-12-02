@@ -39,7 +39,7 @@ import { requireRole } from '~/data/utils/requireRole';
 import { recordStaffAction } from '~/data/utils/staffActions';
 import type * as Common from '~/types/common';
 import type { GraphQLContext } from '~/types/graphql';
-import { findUsernameOwner, normalizeUsername } from '~/data/utils/usernames';
+import { findUsernameOwner, isValidUsername, normalizeUsername } from '~/data/utils/usernames';
 
 const OBJECT_ID_PATTERN = /^[a-fA-F0-9]{24}$/;
 
@@ -851,7 +851,7 @@ export const userInviteResolver = {
         });
       }
 
-      if (username.length < 3 || username.length > 20 || !/^[a-zA-Z0-9_]+$/.test(username)) {
+      if (!isValidUsername(username)) {
         throw new GraphQLError('Invalid username', {
           extensions: { code: 'BAD_USER_INPUT' },
         });
