@@ -10,7 +10,7 @@ import type { UserBlockStatusData, UseUserBlockReturn } from "@/types/hooks";
  * The status query is skipped when userId is missing.
  */
 export const useUserBlock = (userId?: string | null): UseUserBlockReturn => {
-  const { data, loading } = useQuery<UserBlockStatusData>(GET_USER_BLOCK_STATUS, {
+  const { data, loading, refetch } = useQuery<UserBlockStatusData>(GET_USER_BLOCK_STATUS, {
     variables: { userId: userId ?? "" },
     skip: !userId,
   });
@@ -39,6 +39,7 @@ export const useUserBlock = (userId?: string | null): UseUserBlockReturn => {
     blockedMe: data?.userBlockStatus?.blockedMe ?? false,
     block,
     unblock,
+    refetch: () => (userId ? refetch() : Promise.resolve()),
     loading,
   };
 };

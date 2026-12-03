@@ -24,6 +24,20 @@ import type { Prisma } from '@prisma/client';
 import type * as Common from '~/types/common';
 
 /**
+ * Accounts that haven't finished signup (#849). An access request or an invite creates the
+ * account with the email address as its username and no password; signup sets both. Legacy
+ * left the password field out, so an unset field counts the same as null.
+ */
+export const UNFINISHED_SIGNUP_WHERE = {
+  OR: [{ password: null }, { password: { isSet: false } }],
+} as const satisfies Prisma.UserWhereInput;
+
+/** Accounts that finished signup: the only ones other members see. */
+export const FINISHED_SIGNUP_WHERE = {
+  password: { isSet: true, not: null },
+} as const satisfies Prisma.UserWhereInput;
+
+/**
  * Public profile fields — mirrors the Mongoose .select() whitelist.
  * Omits createdAt/updatedAt so legacy user docs without timestamps still load,
  * and omits password/email so nested GraphQL user fields stay non-sensitive.

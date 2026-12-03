@@ -288,7 +288,9 @@ function createErrorLink() {
           return undefined;
         }
 
-        if (typeof window !== "undefined") {
+        // An operation that shows its own message sets `quietErrors`, so the same error
+        // isn't shown twice (#850).
+        if (typeof window !== "undefined" && !operation.getContext().quietErrors) {
           const message = err.message || "An error occurred";
           if (code !== "NOT_FOUND") {
             toast.error(message);
