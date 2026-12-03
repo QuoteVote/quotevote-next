@@ -76,7 +76,7 @@ export default function TermsPage() {
         <p className="leading-7">{"Quote.Vote respects copyright holders and seeks to comply with applicable copyright law, including the Digital Millennium Copyright Act (DMCA)."}</p>
         <h3 className="pt-3 text-lg font-semibold">{"Designated copyright agent"}</h3>
         <p className="leading-7">{"Copyright notices and counter-notifications must be sent to our designated agent:"}</p>
-        <p className="leading-7">{"[DMCA AGENT NAME OR TITLE], Quote Dot Vote, PBC (also operating as Quote.Vote), 251 Little Falls Drive, Wilmington, New Castle County, Delaware 19808, [PHONE NUMBER], "}<a href="mailto:[DMCA EMAIL]" className="underline underline-offset-2">{"[DMCA EMAIL]"}</a></p>
+        <p className="leading-7">{"Louis Girifalco, Quote Dot Vote, PBC (also operating as Quote.Vote), 3 River Road, Wilmington, DE 19809, (330) 356-8474, "}<a href="mailto:admin@Quote.Vote" className="underline underline-offset-2">{"admin@Quote.Vote"}</a></p>
         <p className="leading-7">{"Notices sent to any other address may not be processed."}</p>
         <h3 className="pt-3 text-lg font-semibold">{"Reporting alleged infringement"}</h3>
         <p className="leading-7">{"If you believe that material available through Quote.Vote infringes a copyright you own or are authorized to enforce, you may send a written notification containing:"}</p>
