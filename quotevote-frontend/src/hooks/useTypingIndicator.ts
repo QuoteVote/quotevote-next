@@ -10,7 +10,11 @@ import type { UseTypingIndicatorReturn, TypingMutationVariables } from '@/types/
  * @param messageRoomId - The message room ID
  */
 export const useTypingIndicator = (messageRoomId: string): UseTypingIndicatorReturn => {
-    const [updateTyping] = useMutation<unknown, TypingMutationVariables>(UPDATE_TYPING)
+    // Typing updates run in the background, so a refused one (e.g. in a blocked chat) shows
+    // no error toast (#850).
+    const [updateTyping] = useMutation<unknown, TypingMutationVariables>(UPDATE_TYPING, {
+        context: { quietErrors: true },
+    })
     const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
     const isTypingRef = useRef<boolean>(false)
 
