@@ -1,7 +1,7 @@
 import { chatResolver } from '~/data/resolvers/chatResolver';
 import { MESSAGE_ROOM_SELECT } from '~/data/resolvers/utils/chatRooms';
 import { MESSAGE_RECORD_SELECT } from '~/data/resolvers/utils/commentsQuotes';
-import { PUBLIC_USER_SELECT } from '~/data/utils/userPrismaMapper';
+import { PUBLIC_USER_SELECT, UNFINISHED_SIGNUP_WHERE } from '~/data/utils/userPrismaMapper';
 
 const MESSAGE_OID = '64b000000000000000000001';
 const date = new Date('2026-01-01T00:00:00.000Z');
@@ -43,6 +43,15 @@ const createContext = () => ({
   user: { _id: 'user-1', username: 'alice', name: 'Alice' },
 });
 
+/**
+ * The members the user lookups find. Accounts that haven't finished signup are asked for
+ * separately (#849); none of these are, so that lookup finds nobody.
+ */
+const usersAre = (context: ReturnType<typeof createContext>, users: unknown[]) =>
+  context.prisma.user.findMany.mockImplementation(async (args: { where?: { OR?: unknown } }) =>
+    args?.where?.OR ? [] : users
+  );
+
 const me = '60d5ec49ad414d7a8d5464a0';
 const bobId = '60d5ec49ad414d7a8d5464a1';
 const carolId = '60d5ec49ad414d7a8d5464a2';
@@ -75,7 +84,7 @@ describe('chatResolver Prisma queries', () => {
     context.prisma.messageRoom.findFirst.mockResolvedValue(
       room({ id: dmId, userIds: [me, bobId] })
     );
-    context.prisma.user.findMany.mockResolvedValue([bob]);
+    usersAre(context, [bob]);
 
     const result = await chatResolver.Query.messageRoom(
       {},
@@ -149,7 +158,7 @@ describe('chatResolver Prisma queries', () => {
           : []
       )
     );
-    context.prisma.user.findMany.mockResolvedValue([bob, carol]);
+    usersAre(context, [bob, carol]);
 
     const rooms = await chatResolver.Query.messageRooms({}, {}, context as never);
 
@@ -173,6 +182,23 @@ describe('chatResolver Prisma queries', () => {
     });
     // A deleted newest message shows no preview.
     expect(rooms[1].lastMessage).toBeNull();
+  });
+
+  it('leaves out a direct room whose members are all the viewer (#848)', async () => {
+    const context = createContext();
+    context.userId = me;
+    context.prisma.messageRoom.findMany.mockResolvedValue([
+      room({ id: dmId, userIds: [me, bobId], lastActivity: day(2) }),
+      // An older room with only the viewer in it, once or twice.
+      room({ id: quietDmId, userIds: [me, me], lastActivity: day(3) }),
+      room({ id: postRoomId, userIds: [me], lastActivity: day(1) }),
+    ]);
+    usersAre(context, [bob]);
+
+    const rooms = await chatResolver.Query.messageRooms({}, {}, context as never);
+
+    expect(rooms.map((r) => r._id)).toEqual([dmId]);
+    expect(rooms[0]).toMatchObject({ title: 'Bob' });
   });
 
   it('lists rooms with the fields the chat list shows, newest message first', async () => {
@@ -202,7 +228,7 @@ describe('chatResolver Prisma queries', () => {
       { messageRoomId: dmId, _max: { created: day(5) } },
       { messageRoomId: postRoomId, _max: { created: day(4) } },
     ]);
-    context.prisma.user.findMany.mockResolvedValue([bob, carol]);
+    usersAre(context, [bob, carol]);
 
     const rooms = await chatResolver.Query.messageRooms({}, {}, context as never);
 
@@ -236,7 +262,46 @@ describe('chatResolver Prisma queries', () => {
       },
       select: { messageRoomId: true, deleted: true },
     });
-    expect(context.prisma.user.findMany).toHaveBeenCalledTimes(1);
+    // One lookup for the members the list shows, one for unfinished accounts (#849).
+    expect(context.prisma.user.findMany).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves out direct chats with an account that has not finished signup (#849)', async () => {
+    const context = createContext();
+    context.userId = me;
+    context.prisma.messageRoom.findMany.mockResolvedValue([
+      room({ id: dmId, userIds: [me, bobId], lastActivity: day(3) }),
+      room({ id: quietDmId, userIds: [me, carolId], lastActivity: day(2) }),
+      room({ id: postRoomId, userIds: [me, carolId], messageType: 'POST', postId }),
+    ]);
+    context.prisma.post.findMany.mockImplementation(({ select }: { select: object }) =>
+      Promise.resolve(
+        'title' in select
+          ? [{ id: postId, title: 'A post', text: 'Body', userId: carolId, url: '/post/a' }]
+          : [{ id: postId, userId: carolId }]
+      )
+    );
+    context.prisma.comment.findMany.mockResolvedValue([{ postId, deleted: false }]);
+    // Carol is an access request: her username is her email address until she signs up.
+    const unfinishedCarol = { ...carol, username: 'carol@example.com' };
+    context.prisma.user.findMany.mockImplementation(
+      async (args: { where?: { OR?: unknown; id?: { in: string[] } } }) =>
+        args.where?.OR
+          ? (args.where.id?.in ?? []).includes(carolId)
+            ? [{ id: carolId }]
+            : []
+          : [bob, unfinishedCarol]
+    );
+
+    const rooms = await chatResolver.Query.messageRooms({}, {}, context as never);
+
+    // The direct chat with Carol is gone; the post discussion she's in stays.
+    expect(rooms.map((r) => r._id).sort()).toEqual([dmId, postRoomId].sort());
+    expect(JSON.stringify(rooms)).not.toContain('carol@example.com');
+    expect(context.prisma.user.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [bobId, carolId] }, ...UNFINISHED_SIGNUP_WHERE },
+      select: { id: true },
+    });
   });
 
   it('leaves out post rooms the member has no part in', async () => {
@@ -280,7 +345,7 @@ describe('chatResolver Prisma queries', () => {
     context.prisma.messageRoom.findMany.mockResolvedValue([
       room({ id: dmId, userIds: [me, bobId] }),
     ]);
-    context.prisma.user.findMany.mockResolvedValue([bob]);
+    usersAre(context, [bob]);
 
     const rooms = await chatResolver.Query.messageRooms({}, {}, context as never);
 
@@ -515,7 +580,7 @@ describe('chatResolver Prisma queries', () => {
       message('m2', bobId),
       message('m3', 'gone-user'),
     ]);
-    context.prisma.user.findMany.mockResolvedValue([bob]);
+    usersAre(context, [bob]);
 
     const messages = await chatResolver.Query.messages(
       {},
@@ -828,9 +893,7 @@ describe('chatResolver.Query.searchMessages', () => {
       row({ id: ids[1] }),
       row({ id: ids[2] }),
     ]);
-    context.prisma.user.findMany.mockResolvedValue([
-      { id: authorId, username: 'bob', name: 'Bob' },
-    ]);
+    usersAre(context, [{ id: authorId, username: 'bob', name: 'Bob' }]);
 
     const result = await search(context, {
       text: 'hall',
@@ -858,9 +921,7 @@ describe('chatResolver.Query.searchMessages', () => {
       row({ id: ids[1], deleted: true }),
       row({ id: ids[2] }),
     ]);
-    context.prisma.user.findMany.mockResolvedValue([
-      { id: authorId, username: 'bob', name: 'Bob' },
-    ]);
+    usersAre(context, [{ id: authorId, username: 'bob', name: 'Bob' }]);
 
     const result = await search(context, { text: 'hall', limit: 2 });
 
@@ -877,9 +938,7 @@ describe('chatResolver.Query.searchMessages', () => {
       row({ id: ids[0] }),
       row({ id: ids[1], userId: otherAuthorId }),
     ]);
-    context.prisma.user.findMany.mockResolvedValue([
-      { id: authorId, username: 'bob', name: 'Bob' },
-    ]);
+    usersAre(context, [{ id: authorId, username: 'bob', name: 'Bob' }]);
 
     const result = await search(context, { text: 'hall' });
 
@@ -905,9 +964,7 @@ describe('chatResolver.Query.searchMessages', () => {
     const context = createContext();
     context.prisma.messageRoom.findMany.mockResolvedValue([{ id: roomId }]);
     context.prisma.message.findMany.mockResolvedValue([row({ text: `price is 5 ${term} today` })]);
-    context.prisma.user.findMany.mockResolvedValue([
-      { id: authorId, username: 'bob', name: 'Bob' },
-    ]);
+    usersAre(context, [{ id: authorId, username: 'bob', name: 'Bob' }]);
 
     const result = await search(context, { text: term });
 

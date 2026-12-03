@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type * as Common from '~/types/common';
 import { isLive, unique, whenAny } from '~/data/resolvers/utils/batchLoad';
+import { UNFINISHED_SIGNUP_WHERE } from '~/data/utils/userPrismaMapper';
 
 type ChatRoomsPrisma = Pick<PrismaClient, 'user' | 'post' | 'message' | 'comment'>;
 
@@ -99,15 +100,20 @@ export const byLatestMessage = (a: Common.MessageRoom, b: Common.MessageRoom): n
   time(b.lastMessageTime) - time(a.lastMessageTime) || time(b.lastActivity) - time(a.lastActivity);
 
 /**
- * Keep the rooms legacy lists for a member: every direct room, and a post room
- * only when the member wrote the post, sent a message in it, or has a live
+ * Keep the rooms legacy lists for a member: every direct room with another member, and
+ * a post room only when the member wrote the post, sent a message in it, or has a live
  * comment on the post.
  */
 export async function filterListedRooms(
   prisma: ChatRoomsPrisma,
-  rooms: MessageRoomRecord[],
+  allRooms: MessageRoomRecord[],
   viewerId: string
 ): Promise<MessageRoomRecord[]> {
+  // An older direct room whose members are all the viewer would be listed as a chat with
+  // themselves (#848). Its data stays; `pnpm rooms:audit` counts these.
+  const rooms = allRooms.filter(
+    (room) => room.messageType !== 'USER' || room.userIds.some((id) => id !== viewerId)
+  );
   const postRooms = rooms.filter((room) => room.messageType === 'POST' && room.postId);
   if (postRooms.length === 0) return rooms.filter((room) => room.messageType !== 'POST');
 
@@ -153,6 +159,26 @@ export async function loadRoomViews(
   viewerId: string
 ): Promise<Common.MessageRoomView[]> {
   if (rooms.length === 0) return [];
+
+  // A direct chat with an account that hasn't finished signup would show its email
+  // address as the name, so those chats stay out of the list (#849).
+  const unfinished = await whenAny(
+    unique(
+      rooms.filter((room) => room.messageType === 'USER').map((room) => otherMember(room, viewerId))
+    ),
+    (ids) =>
+      prisma.user.findMany({
+        where: { id: { in: ids }, ...UNFINISHED_SIGNUP_WHERE },
+        select: { id: true },
+      })
+  );
+  if (unfinished.length > 0) {
+    const hidden = new Set(unfinished.map((user) => user.id));
+    rooms = rooms.filter(
+      (room) => room.messageType !== 'USER' || !hidden.has(otherMember(room, viewerId) ?? '')
+    );
+    if (rooms.length === 0) return [];
+  }
   const roomIds = rooms.map((room) => room.id);
 
   const [posts, unread, latest] = await Promise.all([

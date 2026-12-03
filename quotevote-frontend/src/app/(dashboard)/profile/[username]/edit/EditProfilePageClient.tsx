@@ -25,9 +25,13 @@ import type { ProfileBackgroundPattern } from "@/types/profile";
 import type { SettingsUserData } from "@/types/settings";
 import type { UpdateUserResponse } from "@/types/test";
 
+/** The signup rule for a username (#849). */
+const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
+
 /**
- * The 4-character minimum applies to a new username only, so people whose
- * existing username is shorter can still save their other details.
+ * A new username follows the signup rule, so it can't be an email address (#849). The rule
+ * applies to a new username only, so people whose existing username doesn't fit it can
+ * still save their other details.
  */
 function buildEditProfileSchema(savedUsername: string) {
   return z.object({
@@ -36,10 +40,10 @@ function buildEditProfileSchema(savedUsername: string) {
       .string()
       .trim()
       .min(1, "Username is required")
-      .max(50, "Username must be under 50 characters")
-      .refine((val) => val === savedUsername || val.length >= 4, {
-        message: "Username must be at least 4 characters",
-      }),
+      .refine(
+        (val) => val.toLowerCase() === savedUsername.toLowerCase() || USERNAME_PATTERN.test(val),
+        { message: "Username must be 3 to 20 letters, digits or underscores" }
+      ),
     bio: z
       .string()
       .max(PROFILE_BIO_MAX_LENGTH, `About must be ${PROFILE_BIO_MAX_LENGTH} characters or fewer`)

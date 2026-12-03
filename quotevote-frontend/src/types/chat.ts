@@ -158,6 +158,11 @@ export interface MessageSendProps {
    * does not yet exist.
    */
   componentId?: string | null;
+  /**
+   * The other member of a direct chat, from the open room (#850). The message box uses it
+   * to show the block notice for the right side.
+   */
+  otherUserId?: string | null;
 }
 
 /**

@@ -281,6 +281,17 @@ describe('Authentication Utils', () => {
       expect(res.json).toHaveBeenCalledWith({ message: 'Username is required.' });
     });
 
+    it('leaves what was typed in the login field out of the log (#854)', async () => {
+      const { logger } = jest.requireMock('~/data/utils/logger') as {
+        logger: Record<string, jest.Mock>;
+      };
+      req.body = { username: 'member.private@example.com', password: 'pwd' };
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue(null);
+      await auth.authenticate(req as Request, res as Response);
+      const logged = JSON.stringify(Object.values(logger).flatMap((fn) => fn.mock.calls));
+      expect(logged).not.toContain('member.private@example.com');
+    });
+
     it('should return 400 if fields missing', async () => {
       req.body = { username: 'test' };
       await auth.authenticate(req as Request, res as Response);

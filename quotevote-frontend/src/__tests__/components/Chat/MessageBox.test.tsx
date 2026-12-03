@@ -62,11 +62,17 @@ jest.mock('@/components/Chat/MessageSend', () => ({
   default: ({
     messageRoomId,
     componentId,
+    otherUserId,
   }: {
     messageRoomId?: string | null
     componentId?: string | null
+    otherUserId?: string | null
   }) => (
-    <div data-testid="message-send" data-component-id={componentId ?? ''}>
+    <div
+      data-testid="message-send"
+      data-component-id={componentId ?? ''}
+      data-other-user-id={otherUserId ?? ''}
+    >
       Message send for room: {messageRoomId || 'none'}
     </div>
   ),
@@ -375,6 +381,15 @@ describe('MessageBox', () => {
     const send = await screen.findByTestId('message-send')
     expect(send).not.toHaveTextContent('room: none')
     expect(send).toHaveAttribute('data-component-id', '')
+  })
+
+  it('gives the message box the other member of a direct chat, for the block notice (#850)', async () => {
+    render(<MessageBox />)
+
+    expect(await screen.findByTestId('message-send')).toHaveAttribute(
+      'data-other-user-id',
+      'user2'
+    )
   })
 
   it('renders MessageItemList and MessageSend components when room is selected', async () => {
