@@ -1,6 +1,6 @@
 # Quote.Vote Frontend
 
-A modern, type-safe frontend application built with Next.js 16, React 19, and TypeScript. This project represents a complete migration from a React 17/Vite codebase to a Next.js 16 App Router architecture.
+A modern, type-safe frontend application built with Next.js 16 (App Router), React 19, and TypeScript.
 
 ## 🚀 Tech Stack
 
@@ -378,22 +378,9 @@ export function MyComponent({ prop1, prop2 }: MyComponentProps) {
 - [Zustand Documentation](https://zustand-demo.pmnd.rs/)
 - [Apollo Client Next.js Guide](https://www.apollographql.com/docs/react/integrations/integrations/)
 
-### Migration Documentation
+### Frontend Rules
 
-For detailed migration rules and guidelines, see [Migration-Rules.md](../docs/Migration-Rules.md).
-
-### Legacy Codebase
-
-This project is a complete migration from the legacy React 17/Vite codebase. The original codebase is available for reference:
-
-- **[Legacy Frontend Repository](https://github.com/QuoteVote/quotevote-monorepo/tree/main/client)** - Original React 17/Vite codebase
-
-When migrating components or features:
-- Reference the legacy codebase for business logic and functionality
-- Adapt the code to Next.js 16 App Router patterns
-- Convert to TypeScript with proper type definitions
-- Update styling to use Tailwind CSS and shadcn/ui components
-- Follow the UI design guidelines from the Figma file
+For the frontend's conventions, testing and pull request rules, see [Migration-Rules.md](../docs/Migration-Rules.md).
 
 ## 🤝 Contributing
 
