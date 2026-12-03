@@ -1,7 +1,7 @@
 /// <reference types="node" />
 /**
  * Switch check for #713: counts message rooms saved with an empty member, and the
- * messages in them. Read-only, and prints counts only (no ids, names or emails).
+ * messages in them. Also counts direct rooms with no other member (#848). Read-only, and prints counts only (no ids, names or emails).
  *
  * Usage: pnpm rooms:audit
  */

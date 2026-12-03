@@ -56,6 +56,15 @@ export const RECORD_COLLECTIONS: Record<string, string> = {
 const FOLLOWS_COLLECTION = 'users';
 const FOLLOWS_FIELD = '_followingId';
 
+/**
+ * Finished accounts (with a password) whose username looks like an email address (#849).
+ * Other members see a username, so these are counted, never listed.
+ */
+const EMAIL_USERNAME_FILTER = {
+  hash_password: { $type: 'string' },
+  username: { $regex: '^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$' },
+};
+
 /** Discussion and direct rooms, checked for conversations split across two rooms. */
 const ROOMS_COLLECTION = 'messagerooms';
 
@@ -219,6 +228,15 @@ async function countFollows(run: RunCommand): Promise<number> {
   return toNumber(firstBatch(result)[0]?.n);
 }
 
+async function countEmailUsernames(run: RunCommand): Promise<number> {
+  const result = await run({
+    aggregate: FOLLOWS_COLLECTION,
+    pipeline: [{ $match: EMAIL_USERNAME_FILTER }, { $count: 'n' }],
+    cursor: {},
+  });
+  return toNumber(firstBatch(result)[0]?.n);
+}
+
 /**
  * Posts with more than one discussion room, and pairs of members with more than one direct
  * room (#790, #791). Each is a conversation split in two. The backend uses the oldest room,
@@ -282,6 +300,9 @@ export async function runDataCheck(options: {
     records[label] = collections[collection]?.count ?? 0;
   }
   records.follows = existing.includes(FOLLOWS_COLLECTION) ? await countFollows(run) : 0;
+  records.emailUsernames = existing.includes(FOLLOWS_COLLECTION)
+    ? await countEmailUsernames(run)
+    : 0;
   Object.assign(
     records,
     existing.includes(ROOMS_COLLECTION)

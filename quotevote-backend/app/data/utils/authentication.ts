@@ -354,7 +354,8 @@ export const login = async (req: Request, res: Response): Promise<Response | voi
  * @returns A promise that resolves to the response.
  */
 export const authenticate = async (req: Request, res: Response): Promise<Response | void> => {
-  logger.info('Performing strict authentication', { username: req.body.username });
+  // No username in the log: members can sign in with their email address (#854).
+  logger.info('Performing strict authentication');
   const { username, password } = req.body;
 
   if (!username) {

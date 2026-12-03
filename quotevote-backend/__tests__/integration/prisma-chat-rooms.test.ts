@@ -22,6 +22,7 @@ import { PrismaClient } from '@prisma/client';
 import { chatResolver } from '~/data/resolvers/chatResolver';
 import { pubsub } from '~/data/utils/pubsub';
 import { runDataCheck } from '~/data/utils/dataCheck';
+import { summarizeBrokenRooms } from '~/data/utils/brokenRooms';
 import type { GraphQLContext } from '~/types/graphql';
 
 const prisma = new PrismaClient();
@@ -213,5 +214,37 @@ describe('the data check counts conversations already split in two (#790, #791)'
 
     expect(report.records.duplicatePostRooms).toBe(1);
     expect(report.records.duplicateDirectRooms).toBe(1);
+  });
+});
+
+describe('direct rooms with no other member (#848)', () => {
+  it('leaves them out of the chat list and counts them in the rooms audit', async () => {
+    await cleanUp();
+    const before = (await summarizeBrokenRooms(prisma)).noOtherMember.rooms;
+    const [a, b] = members.map((id) => ({ $oid: id }));
+    const room = (users: ({ $oid: string } | null)[]) => ({
+      messageType: 'USER',
+      users,
+      created: { $date: new Date().toISOString() },
+      lastActivity: { $date: new Date().toISOString() },
+    });
+    await prisma.$runCommandRaw({
+      insert: 'messagerooms',
+      documents: [
+        room([a, a]),
+        room([a]),
+        room([a, b]),
+        // Counted with the empty-member rooms (#713), not here.
+        room([a, null]),
+      ],
+    });
+
+    const listed = await chatResolver.Query.messageRooms({}, {}, contextFor(members[0]));
+    expect(listed).toHaveLength(1);
+    expect((listed[0].users ?? []).map(String).sort()).toEqual([members[0], members[1]].sort());
+
+    await expect(summarizeBrokenRooms(prisma)).resolves.toMatchObject({
+      noOtherMember: { rooms: before + 2 },
+    });
   });
 });
