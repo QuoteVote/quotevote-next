@@ -742,9 +742,6 @@ type Query {
   """ Posts selected for homepage carousel """
   featuredPosts(offset: Int, limit: Int, searchKey: String, startDateRange: String, endDateRange: String, friendsOnly: Boolean, tagId: String, userId: String, approved: Boolean, deleted: Boolean, interactions: Boolean, sortOrder: String): Posts
 
-  """ This will query a post message room"""
-  postMessageRoom(postId: String!): MessageRoom
-
   """ This will query the list of available users (Admin only) """
   users(limit: Int, offset: Int): [User]
 
@@ -756,9 +753,6 @@ type Query {
 
   """ This will query the user follow info """
   getUserFollowInfo(username: String, filter: String): JSON
-
-  """ Get user reputation information """
-  getUserReputation(userId: String!): UserReputation
 
   """ Get user invites """
   getUserInvites(userId: String!, status: String): [UserInvite]
@@ -824,12 +818,6 @@ type Query {
 
   """ Get typing users in a message room"""
   getTypingUsers(messageRoomId: String!): [TypingIndicator]
-
-  """ Search content by text """
-  searchContent(text: String!): [Content]
-
-  """ Search creators by name """
-  searchCreator(text: String!): [Creator]
 }
 
 type Mutation {
@@ -957,9 +945,6 @@ type Mutation {
   """ Submit a user report """
   reportUser(reportUserInput: ReportUserInput!): JSON
 
-  """ Recalculate user reputation metrics """
-  recalculateReputation(userId: String!): JSON
-
   """ Toggle voting capabilities on a post """
   toggleVoting(postId: String!): Post
 
@@ -981,9 +966,6 @@ type Mutation {
 
   """ Send heartbeat to keep presence active """
   heartbeat: HeartbeatResponse
-
-  """ Clear presence status (on logout) """
-  clearPresence: Boolean
 
   """ Add buddy request """
   addBuddy(userId: String!): BuddyRelationship!
@@ -1019,26 +1001,6 @@ scalar DateTime
 
 """Mongoose ObjectId scalar type"""
 scalar ObjectId
-
-type Content {
-  _id: String
-  creatorId: String
-  domainId: String
-  title: String
-  text: String
-  url: String
-  score: Int
-  created: Date
-  creator: Creator
-}
-
-type Creator {
-  _id: String
-  name: String
-  profileImageUrl: String
-  score: Int
-  created: Date
-}
 
 """ Where a member stands with the Terms of Service (#723) """
 type TermsStatus {
