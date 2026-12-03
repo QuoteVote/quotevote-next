@@ -1,9 +1,26 @@
-import { BROKEN_ROOM_FILTER, summarizeBrokenRooms } from '~/data/utils/brokenRooms';
+import {
+  BROKEN_ROOM_FILTER,
+  NO_OTHER_MEMBER_ROOM_FILTER,
+  summarizeBrokenRooms,
+} from '~/data/utils/brokenRooms';
 
-function mockPrisma(rows: unknown[], groups: unknown[] = []) {
+function mockPrisma(
+  rows: unknown[],
+  groups: unknown[] = [],
+  selfRows: unknown[] = [],
+  selfGroups: unknown[] = []
+) {
   return {
-    messageRoom: { findRaw: jest.fn().mockResolvedValue(rows) },
-    message: { groupBy: jest.fn().mockResolvedValue(groups) },
+    messageRoom: {
+      findRaw: jest.fn(async ({ filter }: { filter: unknown }) =>
+        filter === BROKEN_ROOM_FILTER ? rows : selfRows
+      ),
+    },
+    message: {
+      groupBy: jest.fn(async ({ where }: { where: { messageRoomId: { in: string[] } } }) =>
+        where.messageRoomId.in.some((id) => id.startsWith('self')) ? selfGroups : groups
+      ),
+    },
   };
 }
 
@@ -26,6 +43,7 @@ describe('summarizeBrokenRooms (#713)', () => {
       byType: { USER: 2, unknown: 1 },
       withMessages: 2,
       messages: 3,
+      noOtherMember: { rooms: 0, withMessages: 0, messages: 0 },
     });
     expect(prisma.messageRoom.findRaw).toHaveBeenCalledWith({
       filter: BROKEN_ROOM_FILTER,
@@ -52,7 +70,28 @@ describe('summarizeBrokenRooms (#713)', () => {
       byType: {},
       withMessages: 0,
       messages: 0,
+      noOtherMember: { rooms: 0, withMessages: 0, messages: 0 },
     });
     expect(prisma.message.groupBy).not.toHaveBeenCalled();
+  });
+});
+
+describe('direct rooms with no other member (#848)', () => {
+  it('counts them and the messages in them, apart from rooms with an empty member', async () => {
+    const prisma = mockPrisma(
+      [],
+      [],
+      [{ _id: { $oid: 'self-1' } }, { _id: { $oid: 'self-2' } }],
+      [{ messageRoomId: 'self-1', _count: { _all: 4 } }]
+    );
+
+    await expect(summarizeBrokenRooms(prisma as never)).resolves.toMatchObject({
+      rooms: 0,
+      noOtherMember: { rooms: 2, withMessages: 1, messages: 4 },
+    });
+    expect(prisma.messageRoom.findRaw).toHaveBeenCalledWith({
+      filter: NO_OTHER_MEMBER_ROOM_FILTER,
+      options: { projection: { _id: 1 } },
+    });
   });
 });

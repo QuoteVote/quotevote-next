@@ -100,15 +100,20 @@ export const byLatestMessage = (a: Common.MessageRoom, b: Common.MessageRoom): n
   time(b.lastMessageTime) - time(a.lastMessageTime) || time(b.lastActivity) - time(a.lastActivity);
 
 /**
- * Keep the rooms legacy lists for a member: every direct room, and a post room
- * only when the member wrote the post, sent a message in it, or has a live
+ * Keep the rooms legacy lists for a member: every direct room with another member, and
+ * a post room only when the member wrote the post, sent a message in it, or has a live
  * comment on the post.
  */
 export async function filterListedRooms(
   prisma: ChatRoomsPrisma,
-  rooms: MessageRoomRecord[],
+  allRooms: MessageRoomRecord[],
   viewerId: string
 ): Promise<MessageRoomRecord[]> {
+  // An older direct room whose members are all the viewer would be listed as a chat with
+  // themselves (#848). Its data stays; `pnpm rooms:audit` counts these.
+  const rooms = allRooms.filter(
+    (room) => room.messageType !== 'USER' || room.userIds.some((id) => id !== viewerId)
+  );
   const postRooms = rooms.filter((room) => room.messageType === 'POST' && room.postId);
   if (postRooms.length === 0) return rooms.filter((room) => room.messageType !== 'POST');
 
