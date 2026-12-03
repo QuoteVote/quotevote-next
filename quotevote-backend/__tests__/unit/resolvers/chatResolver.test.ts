@@ -193,7 +193,7 @@ describe('chatResolver Prisma queries', () => {
       room({ id: quietDmId, userIds: [me, me], lastActivity: day(3) }),
       room({ id: postRoomId, userIds: [me], lastActivity: day(1) }),
     ]);
-    context.prisma.user.findMany.mockResolvedValue([bob]);
+    usersAre(context, [bob]);
 
     const rooms = await chatResolver.Query.messageRooms({}, {}, context as never);
 
