@@ -1,6 +1,11 @@
 import { GraphQLError } from 'graphql';
 import { POST_RECORD_SELECT } from '~/data/utils/postPrismaMapper';
-import { postsResolver } from '~/data/resolvers/postsResolver';
+import {
+  HASHTAG_SCAN_BATCH,
+  HASHTAG_SCAN_MAX,
+  MAX_POSTS_LIMIT,
+  postsResolver,
+} from '~/data/resolvers/postsResolver';
 import type { GraphQLContext } from '~/types/graphql';
 
 const userId = '507f1f77bcf86cd799439011';
@@ -249,6 +254,96 @@ describe('postsResolver', () => {
       expect(ctx.prisma.post.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ select: POST_RECORD_SELECT })
       );
+    });
+
+    it.each(['posts', 'topPosts'] as const)(
+      'clamps a %s limit above the cap (#838)',
+      async (query) => {
+        const ctx = mockContext();
+        (ctx.prisma.post.count as jest.Mock).mockResolvedValue(0);
+        (ctx.prisma.post.findMany as jest.Mock).mockResolvedValue([]);
+
+        const result = await postsResolver.Query[query](
+          null,
+          { limit: 100000, offset: -5 },
+          ctx
+        );
+
+        expect(ctx.prisma.post.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ skip: 0, take: MAX_POSTS_LIMIT })
+        );
+        expect(result.pagination).toEqual({ total_count: 0, limit: MAX_POSTS_LIMIT, offset: 0 });
+      }
+    );
+
+    describe('a hashtag search over many posts (#838)', () => {
+      // Every third post has the tag; the rest only share the prefix.
+      const stored = Array.from({ length: HASHTAG_SCAN_MAX + 500 }, (_, i) => ({
+        id: `post-${i}`,
+        userId,
+        tagId,
+        title: i % 3 === 0 ? `#climate ${i}` : `#climatechange ${i}`,
+        text: 'Body',
+        votedBy: [],
+        created: new Date('2026-01-01T00:00:00.000Z'),
+      }));
+
+      function contextOverStoredPosts(): GraphQLContext {
+        const ctx = mockContext();
+        (ctx.prisma.post.findMany as jest.Mock).mockImplementation(
+          ({ skip = 0, take }: { skip?: number; take?: number }) =>
+            Promise.resolve(stored.slice(skip, take === undefined ? undefined : skip + take))
+        );
+        return ctx;
+      }
+
+      it('reads in batches and stops at the scan cap', async () => {
+        const ctx = contextOverStoredPosts();
+
+        const result = await postsResolver.Query.posts(
+          null,
+          { searchKey: '#climate', limit: 10, offset: 0 },
+          ctx
+        );
+
+        const calls = (ctx.prisma.post.findMany as jest.Mock).mock.calls.map(
+          ([args]: [{ skip: number; take: number }]) => args
+        );
+        expect(calls.every(({ take }) => take <= HASHTAG_SCAN_BATCH)).toBe(true);
+        expect(calls.reduce((sum, { take }) => sum + take, 0)).toBe(HASHTAG_SCAN_MAX);
+        expect(result.entities.map((post) => post._id)).toEqual(
+          Array.from({ length: 10 }, (_, i) => `post-${i * 3}`)
+        );
+        expect(result.pagination.total_count).toBe(Math.ceil(HASHTAG_SCAN_MAX / 3));
+      });
+
+      it('returns the right page past the first batch', async () => {
+        const ctx = contextOverStoredPosts();
+
+        const result = await postsResolver.Query.posts(
+          null,
+          { searchKey: '#climate', limit: 5, offset: 100 },
+          ctx
+        );
+
+        expect(result.entities.map((post) => post._id)).toEqual(
+          Array.from({ length: 5 }, (_, i) => `post-${(100 + i) * 3}`)
+        );
+      });
+
+      it('stops reading when the posts run out', async () => {
+        const ctx = mockContext();
+        (ctx.prisma.post.findMany as jest.Mock).mockResolvedValue(stored.slice(0, 30));
+
+        const result = await postsResolver.Query.posts(
+          null,
+          { searchKey: '#climate', limit: 15 },
+          ctx
+        );
+
+        expect(ctx.prisma.post.findMany).toHaveBeenCalledTimes(1);
+        expect(result.pagination.total_count).toBe(10);
+      });
     });
 
     it('uses contains search for plain text and hashtags', async () => {
