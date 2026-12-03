@@ -164,7 +164,9 @@ describe("Edit Profile page (#536)", () => {
     fireEvent.change(screen.getByLabelText("Username"), { target: { value: "ab" } });
     await waitFor(() => expect(save).not.toBeDisabled());
     fireEvent.click(save);
-    expect(await screen.findByText("Username must be at least 4 characters")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Username must be 3 to 20 letters, digits or underscores")
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Username")).toHaveAttribute("aria-invalid", "true");
   });
 
@@ -176,19 +178,39 @@ describe("Edit Profile page (#536)", () => {
     const save = screen.getByRole("button", { name: /save changes/i });
     await waitFor(() => expect(save).not.toBeDisabled());
     fireEvent.click(save);
-    expect(await screen.findByText("Username must be at least 4 characters")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Username must be 3 to 20 letters, digits or underscores")
+    ).toBeInTheDocument();
 
     // The bio response lands now and refreshes the form's saved values.
     await waitFor(() => expect(screen.getByLabelText("About")).toHaveValue("Thoughtful dialogue."));
-    expect(screen.getByText("Username must be at least 4 characters")).toBeInTheDocument();
+    expect(
+      screen.getByText("Username must be 3 to 20 letters, digits or underscores")
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Username")).toHaveValue("ab");
   });
 
-  it("accepts an existing username shorter than 4 characters when it is unchanged", async () => {
-    useAppStore.getState().setUserData({ ...mockUser, username: "bob" });
-    render(<EditProfilePageClient username="bob" />, {
+  it("refuses an email address as a new username (#849)", async () => {
+    render(<EditProfilePageClient username="testuser" />, { mocks: [getUserBioMock] });
+    const save = screen.getByRole("button", { name: /save changes/i });
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "testuser@example.com" },
+    });
+    await waitFor(() => expect(save).not.toBeDisabled());
+    fireEvent.click(save);
+    expect(
+      await screen.findByText("Username must be 3 to 20 letters, digits or underscores")
+    ).toBeInTheDocument();
+  });
+
+  it("accepts an existing username that doesn't fit the rule when it is unchanged", async () => {
+    useAppStore.getState().setUserData({ ...mockUser, username: "bob.smith" });
+    render(<EditProfilePageClient username="bob.smith" />, {
       mocks: [
-        { ...getUserBioMock, request: { query: GET_USER_BIO, variables: { username: "bob" } } },
+        {
+          ...getUserBioMock,
+          request: { query: GET_USER_BIO, variables: { username: "bob.smith" } },
+        },
       ],
     });
     fireEvent.change(screen.getByLabelText("Display name"), { target: { value: "Bobby" } });
@@ -196,7 +218,9 @@ describe("Edit Profile page (#536)", () => {
     await waitFor(() => {
       expect(screen.getByLabelText("Username")).not.toHaveAttribute("aria-invalid", "true");
     });
-    expect(screen.queryByText("Username must be at least 4 characters")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Username must be 3 to 20 letters, digits or underscores")
+    ).not.toBeInTheDocument();
   });
 
   it("previews a banner change and only stores it on Save", async () => {
