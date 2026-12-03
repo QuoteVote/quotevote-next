@@ -18,6 +18,7 @@ import { logger } from '~/data/utils/logger';
 import {
   PUBLIC_USER_SELECT,
   toPublicUser,
+  FINISHED_SIGNUP_WHERE,
   type PrismaUserRecord,
 } from '~/data/utils/userPrismaMapper';
 import { uniqueArrayObjects } from '~/data/resolvers/utils/common';
@@ -27,7 +28,12 @@ import { hasRole, requireRole } from '~/data/utils/requireRole';
 import { recordStaffAction } from '~/data/utils/staffActions';
 import type * as Common from '~/types/common';
 import type { FollowInfoEntry, GraphQLContext } from '~/types/graphql';
-import { findUsernameOwner, normalizeUsername } from '~/data/utils/usernames';
+import {
+  findUsernameOwner,
+  isValidUsername,
+  normalizeUsername,
+  USERNAME_RULE_MESSAGE,
+} from '~/data/utils/usernames';
 
 /** Legacy invite codes: 1 = requested, 4 = approved (not yet signed up). */
 const UNFINISHED_INVITE_STATUSES = new Set([1, 4]);
@@ -270,6 +276,8 @@ export const userResolver = {
       // sensitive data, and match searchUser's active-account filter.
       // Keep the legacy ID argument order deterministic: user_id takes precedence
       // over creatorId, and either ID takes precedence over username.
+      // Accounts that haven't finished signup have their email address as their
+      // username, so they aren't found here (#849).
       const select = { ...PUBLIC_USER_SELECT, accountStatus: true };
       let user;
 
@@ -279,7 +287,10 @@ export const userResolver = {
             extensions: { code: 'BAD_USER_INPUT' },
           });
         }
-        user = await context.prisma.user.findUnique({ where: { id: args.user_id }, select });
+        user = await context.prisma.user.findFirst({
+          where: { id: args.user_id, ...FINISHED_SIGNUP_WHERE },
+          select,
+        });
       } else if (args.creatorId != null) {
         if (!isObjectId(args.creatorId)) {
           throw new GraphQLError('Invalid creatorId', {
@@ -287,10 +298,13 @@ export const userResolver = {
           });
         }
         // creatorId is a legacy alias for the User document's Mongo _id.
-        user = await context.prisma.user.findUnique({ where: { id: args.creatorId }, select });
+        user = await context.prisma.user.findFirst({
+          where: { id: args.creatorId, ...FINISHED_SIGNUP_WHERE },
+          select,
+        });
       } else if (args.username != null) {
         user = await context.prisma.user.findFirst({
-          where: { username: args.username.trim() },
+          where: { username: args.username.trim(), ...FINISHED_SIGNUP_WHERE },
           select,
         });
       } else {
@@ -322,6 +336,8 @@ export const userResolver = {
             { name: { contains: queryName, mode: 'insensitive' } },
             { username: { contains: queryName, mode: 'insensitive' } },
           ],
+          // Unfinished accounts are named by their email address (#849).
+          ...FINISHED_SIGNUP_WHERE,
         },
         select: { ...PUBLIC_USER_SELECT, accountStatus: true },
         // Disabled accounts are dropped below, so read a few extra.
@@ -755,7 +771,7 @@ export const userResolver = {
       // Unfinished invite accounts (status 1/4, no password) must use completeSignup.
       const targetBeforeUpdate = await context.prisma.user.findUnique({
         where: { id: targetId },
-        select: { id: true, email: true, password: true, status: true },
+        select: { id: true, email: true, password: true, status: true, username: true },
       });
       if (
         targetBeforeUpdate &&
@@ -788,20 +804,31 @@ export const userResolver = {
       if (input.username !== undefined && input.username !== null) {
         // Saved in lowercase, like legacy (#748).
         const username = normalizeUsername(input.username);
-        if (username.length < 4 || username.length > 50) {
-          throw new GraphQLError('Username must be between 4 and 50 characters', {
-            extensions: { code: 'BAD_USER_INPUT' },
-          });
-        }
+        // A new username follows the signup rule, so it can't be an email address (#849).
+        // Saving the same one again is fine, so members whose older username doesn't fit
+        // the rule can still save their other details.
+        const unchanged =
+          targetBeforeUpdate?.username != null &&
+          normalizeUsername(targetBeforeUpdate.username) === username;
+        if (!unchanged) {
+          if (!isValidUsername(username)) {
+            throw new GraphQLError(USERNAME_RULE_MESSAGE, {
+              extensions: { code: 'BAD_USER_INPUT' },
+            });
+          }
 
-        const existingUsername = await findUsernameOwner(context.prisma, username, targetId);
+          const existingUsername = await findUsernameOwner(context.prisma, username, targetId);
 
-        if (existingUsername) {
-          throw new GraphQLError('Username already exists!', {
-            extensions: { code: 'BAD_USER_INPUT' },
-          });
+          if (existingUsername) {
+            throw new GraphQLError('Username already exists!', {
+              extensions: { code: 'BAD_USER_INPUT' },
+            });
+          }
+          updates.username = username;
+        } else if (targetBeforeUpdate?.username !== username) {
+          // Still saved in lowercase, as before (#826).
+          updates.username = username;
         }
-        updates.username = username;
       }
 
       if (input.email !== undefined && input.email !== null) {

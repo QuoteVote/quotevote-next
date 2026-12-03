@@ -36,11 +36,6 @@ interface SendGridError extends Error {
   };
 }
 
-/** Type guard to check if an error is a SendGrid error */
-function isSendGridError(error: unknown): error is SendGridError {
-  return typeof error === 'object' && error !== null && 'message' in error;
-}
-
 /** SendGrid personalization object for recipient-specific customization */
 interface Personalization {
   to: Array<{ email: string; name?: string }>;
@@ -86,6 +81,47 @@ export interface EmailResult {
   message?: string;
   error?: string;
   details?: unknown;
+}
+
+/** Type guard to check if an error is a SendGrid error */
+function isSendGridError(error: unknown): error is SendGridError {
+  return typeof error === 'object' && error !== null && 'message' in error;
+}
+
+/**
+ * Email logs never carry an address (#854): not the recipient's, and not one quoted back
+ * in a provider error. The log says which email it was and what happened instead.
+ */
+const EMAIL_ADDRESS = /[^\s<>"'(),;:@]+@[^\s<>"'(),;:@]+\.[^\s<>"'(),;:@]+/g;
+
+export function redactEmailAddresses(text: string): string {
+  return text.replace(EMAIL_ADDRESS, '[email]');
+}
+
+/** The template's name (e.g. `PASSWORD_RESET`), or `custom` for an email without one. */
+function emailKind(emailData: EmailData): string {
+  if (!emailData.templateId) return 'custom';
+  const name = (
+    Object.keys(SENDGRID_TEMPLATE_IDS) as Array<keyof typeof SENDGRID_TEMPLATE_IDS>
+  ).find((key) => SENDGRID_TEMPLATE_IDS[key] === emailData.templateId);
+  return name ?? 'other template';
+}
+
+/** What to log about the email, without who it goes to. */
+function emailLogFields(emailData: EmailData): { email: string; subject?: string } {
+  return {
+    email: emailKind(emailData),
+    ...(emailData.subject ? { subject: redactEmailAddresses(emailData.subject) } : {}),
+  };
+}
+
+/** The provider's error list, with any address in it redacted. */
+function providerErrors(errors: SendGridErrorDetail[] | undefined): SendGridErrorDetail[] {
+  return (errors ?? []).map((detail) => ({
+    message: redactEmailAddresses(String(detail.message ?? '')),
+    field: detail.field ?? null,
+    help: detail.help ?? null,
+  }));
 }
 
 /**
@@ -187,9 +223,7 @@ const sendGridEmail = async (emailData: EmailData): Promise<EmailResult> => {
   };
 
   logger.debug('sendGridEmail', {
-    to: emailData.to,
-    from: emailData.from || `Team Quote.Vote <${fromEmail}>`,
-    subject: emailData.subject,
+    ...emailLogFields(emailData),
     hasTemplateId: !!emailData.templateId,
   });
 
@@ -198,10 +232,7 @@ const sendGridEmail = async (emailData: EmailData): Promise<EmailResult> => {
     // SendGrid's strict type definitions, but the runtime object conforms to the interface
     await sgMail.send(msg as MailDataRequired);
 
-    logger.info('Email sent successfully', {
-      to: emailData.to,
-      subject: emailData.subject,
-    });
+    logger.info('Email sent successfully', emailLogFields(emailData));
 
     return {
       success: true,
@@ -210,8 +241,8 @@ const sendGridEmail = async (emailData: EmailData): Promise<EmailResult> => {
   } catch (error: unknown) {
     if (!isSendGridError(error)) {
       logger.error('Unexpected error sending email', {
-        error: String(error),
-        to: emailData.to,
+        ...emailLogFields(emailData),
+        error: redactEmailAddresses(String(error)),
       });
       return {
         success: false,
@@ -220,35 +251,36 @@ const sendGridEmail = async (emailData: EmailData): Promise<EmailResult> => {
       };
     }
 
+    const message = redactEmailAddresses(String(error.message));
     logger.error('Error sending email', {
-      error: error.message,
-      to: emailData.to,
-      stack: error.stack,
+      ...emailLogFields(emailData),
+      error: message,
+      ...(error.code !== undefined ? { code: error.code } : {}),
+      ...(error.stack ? { stack: redactEmailAddresses(error.stack) } : {}),
     });
 
     if (error.response?.body) {
+      const errors = providerErrors(error.response.body.errors);
       logger.error('SendGrid API Error', {
-        error: error.response.body,
-        to: emailData.to,
+        ...emailLogFields(emailData),
+        errors,
       });
 
-      if (error.response.body.errors) {
-        error.response.body.errors.forEach((sgError: SendGridErrorDetail) => {
-          if (sgError.message.includes('authorization grant is invalid')) {
-            logger.error(
-              'SendGrid API Key Error: Please check your SENDGRID_API_KEY environment variable',
-              {
-                error: sgError.message,
-              }
-            );
-          }
-        });
-      }
+      errors.forEach((sgError) => {
+        if (sgError.message.includes('authorization grant is invalid')) {
+          logger.error(
+            'SendGrid API Key Error: Please check your SENDGRID_API_KEY environment variable',
+            {
+              error: sgError.message,
+            }
+          );
+        }
+      });
     }
 
     return {
       success: false,
-      error: error.message,
+      error: message,
       details: error.response?.body ?? null,
     };
   }

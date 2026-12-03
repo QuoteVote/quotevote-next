@@ -25,6 +25,7 @@ jest.mock('sonner', () => ({
 
 // Mock useQuery and useMutation from Apollo Client
 const mockUseQuery = jest.fn()
+const mockRefetchBlockStatus = jest.fn().mockResolvedValue({})
 const mockMutate = jest.fn()
 let mutationCallbacks: { onCompleted?: (data: unknown) => void; onError?: (error: Error) => void } = {}
 const mockUseMutation = jest.fn((_mutation, options) => {
@@ -113,6 +114,7 @@ describe('MessageSend', () => {
           data: { userBlockStatus: { userId: 'user2', blockedByMe: false, blockedMe: false } },
           loading: false,
           error: undefined,
+          refetch: mockRefetchBlockStatus,
         }
       }
       return { data: undefined, loading: false, error: undefined }
@@ -125,11 +127,7 @@ describe('MessageSend', () => {
           data: mockCurrentUser,
         },
         chat: {
-          selectedRoom: {
-            room: {
-              users: ['user1', 'user2'],
-            },
-          },
+          selectedRoom: 'room1',
         },
         setSnackbar: jest.fn(),
         setChatSubmitting: jest.fn(),
@@ -170,11 +168,7 @@ describe('MessageSend', () => {
       const state = {
         user: { data: mockCurrentUser },
         chat: {
-          selectedRoom: {
-            room: {
-              users: ['user1', 'user2'],
-            },
-          },
+          selectedRoom: 'room1',
         },
         setSnackbar: jest.fn(),
         setChatSubmitting,
@@ -242,11 +236,7 @@ describe('MessageSend', () => {
       const state = {
         user: { data: mockCurrentUser },
         chat: {
-          selectedRoom: {
-            room: {
-              users: ['user1', 'user2'],
-            },
-          },
+          selectedRoom: 'room1',
         },
         setSnackbar: jest.fn(),
         setChatSubmitting,
@@ -272,11 +262,7 @@ describe('MessageSend', () => {
       const state = {
         user: { data: mockCurrentUser },
         chat: {
-          selectedRoom: {
-            room: {
-              users: ['user1', 'user2'],
-            },
-          },
+          selectedRoom: 'room1',
         },
         setSnackbar: jest.fn(),
         setChatSubmitting,
@@ -317,11 +303,7 @@ describe('MessageSend', () => {
       const state = {
         user: { data: mockCurrentUser },
         chat: {
-          selectedRoom: {
-            room: {
-              users: ['user1', 'user2'],
-            },
-          },
+          selectedRoom: 'room1',
         },
         setSnackbar: jest.fn(),
         setChatSubmitting: jest.fn(),
@@ -329,10 +311,10 @@ describe('MessageSend', () => {
       return selector(state)
     })
 
-    render(<MessageSend messageRoomId="room1" type="USER" />)
+    render(<MessageSend messageRoomId="room1" type="USER" otherUserId="user2" />)
 
     await waitFor(() => {
-      const input = screen.getByPlaceholderText('You cannot send messages to this user')
+      const input = screen.getByPlaceholderText('You have been blocked by this user')
       expect(input).toBeDisabled()
     })
   })
@@ -348,7 +330,7 @@ describe('MessageSend', () => {
         : { data: undefined, loading: false, error: undefined }
     )
 
-    render(<MessageSend messageRoomId="room1" type="USER" />)
+    render(<MessageSend messageRoomId="room1" type="USER" otherUserId="user2" />)
 
     expect(mockUseQuery).toHaveBeenCalledWith(
       GET_USER_BLOCK_STATUS,
@@ -367,11 +349,7 @@ describe('MessageSend', () => {
       const state = {
         user: { data: mockCurrentUser },
         chat: {
-          selectedRoom: {
-            room: {
-              users: ['user1', 'user2'],
-            },
-          },
+          selectedRoom: 'room1',
         },
         setSnackbar,
         setChatSubmitting,
@@ -411,11 +389,7 @@ describe('MessageSend', () => {
       const state = {
         user: { data: mockCurrentUser },
         chat: {
-          selectedRoom: {
-            room: {
-              users: ['user1', 'user2'],
-            },
-          },
+          selectedRoom: 'room1',
         },
         setSnackbar: jest.fn(),
         setChatSubmitting,
@@ -462,5 +436,85 @@ describe('MessageSend', () => {
       )
     })
   })
-})
+  // #850: the store only holds the open room's id, so the other member comes from MessageBox.
+  describe('blocked direct chats (#850)', () => {
+    const blockStatus = (blockedByMe: boolean, blockedMe: boolean) =>
+      mockUseQuery.mockImplementation((query) =>
+        query === GET_USER_BLOCK_STATUS
+          ? {
+              data: { userBlockStatus: { userId: 'user2', blockedByMe, blockedMe } },
+              loading: false,
+              error: undefined,
+              refetch: mockRefetchBlockStatus,
+            }
+          : { data: undefined, loading: false, error: undefined }
+      )
 
+    it.each([
+      ['blocked them', true, false, 'You have blocked this user'],
+      ['was blocked', false, true, 'You have been blocked by this user'],
+    ])('shows the right notice when the member %s, and nothing can be sent', (_, byMe, me, notice) => {
+      blockStatus(byMe, me)
+      render(<MessageSend messageRoomId="room1" type="USER" otherUserId="user2" />)
+
+      expect(screen.getByPlaceholderText(notice)).toBeDisabled()
+      expect(screen.getByLabelText('Send message')).toBeDisabled()
+    })
+
+    it('switches to the notice when a block lands, without reopening the chat, and back', () => {
+      blockStatus(false, false)
+      const { rerender } = render(
+        <MessageSend messageRoomId="room1" type="USER" otherUserId="user2" />
+      )
+      expect(screen.getByPlaceholderText('Type a message...')).toBeEnabled()
+
+      // Blocking from the chat menu refetches the block status that this box reads.
+      blockStatus(true, false)
+      rerender(<MessageSend messageRoomId="room1" type="USER" otherUserId="user2" />)
+      expect(screen.getByPlaceholderText('You have blocked this user')).toBeDisabled()
+
+      blockStatus(false, false)
+      rerender(<MessageSend messageRoomId="room1" type="USER" otherUserId="user2" />)
+      expect(screen.getByPlaceholderText('Type a message...')).toBeEnabled()
+    })
+
+    it('reads no block status in a discussion', () => {
+      render(<MessageSend messageRoomId="room1" type="POST" otherUserId="user2" />)
+      expect(mockUseQuery).toHaveBeenCalledWith(
+        GET_USER_BLOCK_STATUS,
+        expect.objectContaining({ skip: true })
+      )
+    })
+
+    it('says a refused send once and reads the block status again', async () => {
+      const originalError = console.error
+      console.error = jest.fn()
+      try {
+        mockMutate.mockRejectedValueOnce(
+          new Error('Cannot send message: a block exists between these users')
+        )
+        render(<MessageSend messageRoomId="room1" type="USER" otherUserId="user2" />)
+
+        fireEvent.change(screen.getByPlaceholderText('Type a message...'), {
+          target: { value: 'Hello' },
+        })
+        fireEvent.click(screen.getByLabelText('Send message'))
+
+        await waitFor(() => expect(mockRefetchBlockStatus).toHaveBeenCalled())
+        expect(toast).toHaveBeenCalledTimes(1)
+        expect(toast).toHaveBeenCalledWith("You can't send messages in this chat.")
+        expect(toast.error).not.toHaveBeenCalled()
+      } finally {
+        console.error = originalError
+      }
+    })
+
+    it('keeps the app-wide error toast quiet for the send, since the box says it itself', () => {
+      render(<MessageSend messageRoomId="room1" type="USER" otherUserId="user2" />)
+      const sendOptions = mockUseMutation.mock.calls
+        .map(([, options]) => options as { context?: { quietErrors?: boolean } } | undefined)
+        .find((options) => options && 'onError' in options)
+      expect(sendOptions?.context).toEqual({ quietErrors: true })
+    })
+  })
+})
