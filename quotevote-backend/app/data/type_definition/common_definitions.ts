@@ -2,26 +2,6 @@ export const CommonDefinitions = `
   scalar DateTime
   scalar ObjectId
 
-  type Content {
-    _id: String
-    creatorId: String
-    domainId: String
-    title: String
-    text: String
-    url: String
-    score: Int
-    created: Date
-    creator: Creator
-  }
-
-  type Creator {
-    _id: String
-    name: String
-    profileImageUrl: String
-    score: Int
-    created: Date
-  }
-
   " Where a member stands with the Terms of Service (#723) "
   type TermsStatus {
     currentVersion: String!

@@ -16,6 +16,7 @@ import { createWsContext, tokenFromConnectionParams } from './context';
 import { enforceTermsAcceptance } from './data/utils/termsAcceptance';
 import { watchSession } from './data/utils/wsSession';
 import { requireAuth } from './data/utils/requireAuth';
+import { VALIDATION_RULES } from '~/data/utils/queryDepth';
 import type { WsGraphQLContext } from './types/graphql';
 import { reportError, reportGraphQLErrors } from '~/lib/errorTracking';
 
@@ -57,7 +58,7 @@ export function createSubscriptionServer(
           ];
         }
 
-        const validationErrors = validate(options.schema, document);
+        const validationErrors = validate(options.schema, document, VALIDATION_RULES);
         if (validationErrors.length > 0) return [...validationErrors];
 
         const operation = getOperationAST(document, payload.operationName);

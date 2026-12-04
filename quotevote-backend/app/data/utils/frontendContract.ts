@@ -9,6 +9,7 @@ import {
   type OperationDefinitionNode,
 } from 'graphql';
 import type { ContractProblem, ContractReport, FrontendDocument } from '~/types/frontendContract';
+import { VALIDATION_RULES } from '~/data/utils/queryDepth';
 
 /**
  * Frontend documents that don't work against this backend yet, and the issue
@@ -74,7 +75,7 @@ function problemsFor(schema: GraphQLSchema, document: FrontendDocument): string[
   } catch (error) {
     return [(error as Error).message];
   }
-  const errors = validate(schema, parsed).map((e) => e.message);
+  const errors = validate(schema, parsed, VALIDATION_RULES).map((e) => e.message);
   if (errors.length > 0) return errors;
   return unresolvedRootFields(schema, document.source).map(
     (field) => `"${field}" has no resolver, so it returns null`

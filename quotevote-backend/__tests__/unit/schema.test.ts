@@ -146,6 +146,34 @@ describe('Executable GraphQL Schema', () => {
     expect(typeMap).toHaveProperty('ObjectId');
   });
 
+  // #841: a root field with no resolver always returns null, so it can't be in the schema.
+  it('has a resolver for every Query, Mutation and Subscription field', () => {
+    const missing: string[] = [];
+    for (const type of [
+      schema.getQueryType(),
+      schema.getMutationType(),
+      schema.getSubscriptionType(),
+    ]) {
+      for (const field of Object.values(type?.getFields() ?? {})) {
+        if (!field.resolve && !field.subscribe) missing.push(`${type!.name}.${field.name}`);
+      }
+    }
+
+    expect(missing).toEqual([]);
+  });
+
+  it.each([
+    ['Query', 'postMessageRoom'],
+    ['Query', 'getUserReputation'],
+    ['Query', 'searchContent'],
+    ['Query', 'searchCreator'],
+    ['Mutation', 'recalculateReputation'],
+    ['Mutation', 'clearPresence'],
+  ])('no longer has %s.%s, which had no resolver (#841)', (typeName, fieldName) => {
+    const type = typeName === 'Query' ? schema.getQueryType() : schema.getMutationType();
+    expect(type!.getFields()).not.toHaveProperty(fieldName);
+  });
+
   it('binds representative supported query and mutation resolvers', () => {
     const queryFields = schema.getQueryType()!.getFields();
     const mutationFields = schema.getMutationType()!.getFields();
