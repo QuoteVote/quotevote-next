@@ -211,7 +211,11 @@ function matchesHashtagBoundary(title: string, text: string, tag: string): boole
 }
 
 /** A post as the field resolvers below receive it. */
-type PostParent = { reported?: number | null; reportedBy?: string[] | null };
+type PostParent = {
+  reported?: number | null;
+  reportedBy?: string[] | null;
+  bookmarkedBy?: string[] | null;
+};
 
 /**
  * Who reported a post is for moderators and admins (#748). Anyone else sees only
@@ -222,6 +226,16 @@ function visibleReporters(post: PostParent, context: GraphQLContext): string[] {
   if (hasRole(context.user, 'moderator')) return reporters;
   const viewerId = context.user?._id?.toString();
   return viewerId && reporters.includes(viewerId) ? [viewerId] : [];
+}
+
+/**
+ * Bookmarks are private (#855): a member sees only whether they bookmarked the post
+ * themselves, so who saved a post can't be traced back to their profile.
+ */
+function visibleBookmarks(post: PostParent, context: GraphQLContext): string[] {
+  const viewerId = context.user?._id?.toString();
+  const bookmarks = Array.isArray(post.bookmarkedBy) ? post.bookmarkedBy : [];
+  return viewerId && bookmarks.includes(viewerId) ? [viewerId] : [];
 }
 
 /** How many members reported a post. Older posts may only have one of the two fields. */
@@ -235,6 +249,8 @@ export const postsResolver = {
     reportedBy: (post: PostParent, _args: unknown, context: GraphQLContext): string[] =>
       visibleReporters(post, context),
     reportCount: (post: PostParent): number => reportCount(post),
+    bookmarkedBy: (post: PostParent, _args: unknown, context: GraphQLContext): string[] =>
+      visibleBookmarks(post, context),
   },
   Query: {
     posts: async (
