@@ -36,9 +36,6 @@ type Query {
   " Posts selected for homepage carousel "
   featuredPosts(offset: Int, limit: Int, searchKey: String, startDateRange: String, endDateRange: String, friendsOnly: Boolean, tagId: String, userId: String, approved: Boolean, deleted: Boolean, interactions: Boolean, sortOrder: String): Posts
 
-  " This will query a post message room"
-  postMessageRoom(postId: String!): MessageRoom
-
   " This will query the list of available users (Admin only) "
   users(limit: Int, offset: Int): [User]
 
@@ -50,9 +47,6 @@ type Query {
 
   " This will query the user follow info "
   getUserFollowInfo(username: String, filter: String): JSON
-
-  " Get user reputation information "
-  getUserReputation(userId: String!): UserReputation
 
   " Get user invites "
   getUserInvites(userId: String!, status: String): [UserInvite]
@@ -118,10 +112,4 @@ type Query {
   # ===== Typing Queries =====
   " Get typing users in a message room"
   getTypingUsers(messageRoomId: String!): [TypingIndicator]
-
-  " Search content by text "
-  searchContent(text: String!): [Content]
-
-  " Search creators by name "
-  searchCreator(text: String!): [Creator]
 }`;

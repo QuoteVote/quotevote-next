@@ -120,9 +120,6 @@ export const Mutation = `type Mutation {
   " Submit a user report "
   reportUser(reportUserInput: ReportUserInput!): JSON
 
-  " Recalculate user reputation metrics "
-  recalculateReputation(userId: String!): JSON
-
   " Toggle voting capabilities on a post "
   toggleVoting(postId: String!): Post
 
@@ -143,9 +140,6 @@ export const Mutation = `type Mutation {
   
   " Send heartbeat to keep presence active "
   heartbeat: HeartbeatResponse
-  
-  " Clear presence status (on logout) "
-  clearPresence: Boolean
 
   " Add buddy request "
   addBuddy(userId: String!): BuddyRelationship!

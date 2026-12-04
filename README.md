@@ -93,15 +93,11 @@ The backend will be available at [http://localhost:4000](http://localhost:4000).
 - **[Backend Documentation](./quotevote-backend/README.md)** - Complete guide for the Express backend
 - **[Backend architecture](./docs/backend/architecture.md)** - Requests, sign-in, staff roles, live updates and the data model
 - **[Deployment](./docs/deployment.md)** - Building, configuring, deploying and rolling back 2.0
-- **[Migration Rules](./docs/Migration-Rules.md)** - Detailed migration guidelines and best practices
+- **[Frontend Rules](./docs/Migration-Rules.md)** - Frontend conventions, testing and pull request rules
 
-## 🔄 Legacy Codebase
+## 🔄 Earlier Version
 
-This project is a complete migration from the legacy codebase:
-
-- **[Legacy Quotevote Repo](https://github.com/QuoteVote/quotevote-monorepo)** - Monorepo containing both frontend and backend code
-- **[Legacy Frontend](https://github.com/QuoteVote/quotevote-monorepo/tree/main/client)** - Original React 17/Vite codebase
-- **[Legacy Backend](https://github.com/QuoteVote/quotevote-monorepo/tree/main/server)** - Original JavaScript/Babel/Express 4 codebase
+Quote.Vote 2.0 replaces the first version of the app, kept in [quotevote-monorepo](https://github.com/QuoteVote/quotevote-monorepo). That repository is no longer developed; new work goes here.
 
 ## 🤝 Contributing
 

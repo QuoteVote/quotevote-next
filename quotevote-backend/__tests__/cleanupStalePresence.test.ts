@@ -41,6 +41,28 @@ describe('cleanupStalePresence', () => {
     jest.useRealTimers();
   });
 
+  it('marks an invisible member offline without moving lastSeen or telling anyone (#853)', async () => {
+    findMany.mockResolvedValue([
+      {
+        id: presenceId,
+        userId,
+        status: 'invisible',
+        statusMessage: '',
+        preferredStatus: 'invisible',
+        preferredStatusMessage: '',
+      },
+    ]);
+
+    await cleanupStalePresence(prismaClient);
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: presenceId },
+      select: { id: true },
+      data: { status: 'offline' },
+    });
+    expect(pubsub.publish).not.toHaveBeenCalled();
+  });
+
   it('uses a narrow select and preserves missing preferred values before marking presence offline', async () => {
     findMany.mockResolvedValue([
       {

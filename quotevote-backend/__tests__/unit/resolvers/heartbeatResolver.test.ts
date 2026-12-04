@@ -117,7 +117,7 @@ describe('heartbeatResolver', () => {
       expect('roster' in (context.prisma as unknown as Record<string, unknown>)).toBe(false);
     });
 
-    it.each(['away', 'dnd', 'invisible'] as const)(
+    it.each(['away', 'dnd'] as const)(
       'preserves an existing %s status while refreshing timestamps',
       async (status) => {
         const existing = presenceRecord({ status, statusMessage: 'Busy' });
@@ -139,6 +139,45 @@ describe('heartbeatResolver', () => {
         expect(result.statusMessage).toBe('Busy');
       }
     );
+
+    it('keeps lastSeen at the moment an invisible member went invisible (#853)', async () => {
+      const existing = presenceRecord({ status: 'invisible', statusMessage: 'Busy' });
+      const update = jest.fn().mockResolvedValue(existing);
+
+      const result = await heartbeatResolver.Mutation.heartbeat(
+        null,
+        {},
+        mockContext({ presence: { findUnique: jest.fn().mockResolvedValue(existing), update } })
+      );
+
+      expect(update).toHaveBeenCalledWith({
+        where: { userId: actorId },
+        select: PRESENCE_RECORD_SELECT,
+        data: { lastHeartbeat: now },
+      });
+      expect(result.status).toBe('invisible');
+    });
+
+    it('keeps lastSeen when an invisible member comes back after stale cleanup (#853)', async () => {
+      const existing = presenceRecord({
+        status: 'offline',
+        preferredStatus: 'invisible',
+        preferredStatusMessage: '',
+      });
+      const update = jest.fn().mockResolvedValue(presenceRecord({ status: 'invisible' }));
+
+      await heartbeatResolver.Mutation.heartbeat(
+        null,
+        {},
+        mockContext({ presence: { findUnique: jest.fn().mockResolvedValue(existing), update } })
+      );
+
+      expect(update).toHaveBeenCalledWith({
+        where: { userId: actorId },
+        select: PRESENCE_RECORD_SELECT,
+        data: { lastHeartbeat: now, status: 'invisible', statusMessage: '' },
+      });
+    });
 
     it('restores preferred status and message when stale cleanup marked presence offline', async () => {
       const existing = presenceRecord({
@@ -307,6 +346,42 @@ describe('heartbeatResolver', () => {
           preferredStatusMessage: 'Signing off',
         }),
       });
+    });
+
+    it('records the moment a member goes invisible and tells others they went offline', async () => {
+      const findUnique = jest.fn().mockResolvedValue({ status: 'online' });
+      const upsert = jest
+        .fn()
+        .mockResolvedValue(presenceRecord({ status: 'invisible', preferredStatus: 'invisible' }));
+
+      await heartbeatResolver.Mutation.updatePresence(
+        null,
+        { presence: { status: 'invisible' } },
+        mockContext({ presence: { findUnique, upsert } })
+      );
+
+      expect(upsert.mock.calls[0][0].update).toMatchObject({ lastSeen: now });
+      expect(pubsub.publish).toHaveBeenCalledWith(SUBSCRIPTION_EVENTS.PRESENCE_UPDATED, {
+        presence: expect.objectContaining({ status: 'invisible', lastSeen: now }),
+      });
+    });
+
+    it('keeps lastSeen and sends nothing when an invisible member changes their message (#853)', async () => {
+      const findUnique = jest.fn().mockResolvedValue({ status: 'invisible' });
+      const upsert = jest
+        .fn()
+        .mockResolvedValue(presenceRecord({ status: 'invisible', statusMessage: 'Reading' }));
+
+      const result = await heartbeatResolver.Mutation.updatePresence(
+        null,
+        { presence: { status: 'invisible', statusMessage: 'Reading' } },
+        mockContext({ presence: { findUnique, upsert } })
+      );
+
+      expect(upsert.mock.calls[0][0].update).not.toHaveProperty('lastSeen');
+      expect(upsert.mock.calls[0][0].update).toMatchObject({ lastHeartbeat: now });
+      expect(pubsub.publish).not.toHaveBeenCalled();
+      expect(result.status).toBe('invisible');
     });
 
     it('truncates status messages over 200 characters', async () => {
