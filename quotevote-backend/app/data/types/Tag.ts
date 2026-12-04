@@ -8,11 +8,8 @@ import {
 import type { GraphQLContext } from '~/types/graphql';
 import type * as Common from '~/types/common';
 import { UserType } from './User';
-import { RosterType } from './Roster';
 import { TagPrivacyEnum } from './enums';
 
-import User from '../models/User';
-import Roster from '../models/Roster';
 
 interface TagShape extends Common.Tag {
   pendingUsers?: Common.User[];
@@ -49,33 +46,6 @@ export const TagType: GraphQLObjectType<TagShape, GraphQLContext> = new GraphQLO
     pendingUsers: {
       type: new GraphQLList(UserType),
       resolve: (g) => g.pendingUsers ?? [],
-    },
-    creator: {
-      type: UserType,
-      resolve: (Tag) => User.findById(Tag.creatorId).lean(),
-    },
-    adminUsers: {
-      type: new GraphQLList(UserType),
-      resolve: (Tag) => User.find({ _id: { $in: Tag.adminIds ?? [] } }).lean(),
-    },
-    allowedUsers: {
-      type: new GraphQLList(UserType),
-      resolve: (Tag) => User.find({ _id: { $in: Tag.allowedUserIds ?? [] } }).lean(),
-    },
-    rosters: {
-      type: new GraphQLList(RosterType),
-      resolve: (Tag) => {
-        const memberIds = [
-          Tag.creatorId,
-          ...(Tag.allowedUserIds ?? []),
-        ];
-        return Roster.find({
-          $or: [
-            { userId: { $in: memberIds } },
-            { buddyId: { $in: memberIds } },
-          ],
-        }).lean();
-      },
     },
   }),
 });

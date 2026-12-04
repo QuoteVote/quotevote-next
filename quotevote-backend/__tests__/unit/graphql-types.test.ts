@@ -22,7 +22,6 @@ import {
   printSchema,
   GraphQLEnumType,
 } from 'graphql';
-import RosterMock from '~/data/models/Roster';
 import UserMock from '~/data/models/User';
 import type { GraphQLContext } from '~/types/graphql';
 import {
@@ -282,37 +281,10 @@ describe('GraphQL domain typedefs (7.28 migration)', () => {
       expect(notificationEnum.getValue('VOTE')?.value).toBe('VOTE');
     });
 
-    it('verifies relationship resolvers correctly fetch and filter database models', async () => {
-      const findSpy = jest.spyOn(RosterMock, 'find').mockImplementation((() => ({
-        lean: () => Promise.resolve([{ _id: 'roster1', userId: 'user1', buddyId: 'user2' }])
-      })) as unknown as typeof RosterMock.find);
-
-      const groupFields = TagType.getFields();
-      expect(groupFields.rosters).toBeDefined();
-      expect(groupFields.rosters.resolve).toBeInstanceOf(Function);
-
-      const fakeGroup = {
-        creatorId: 'creator123',
-        allowedUserIds: ['user123', 'user456'],
-      };
-
-      const resolveFn = groupFields.rosters.resolve as (
-        source: unknown,
-        args: Record<string, unknown>,
-        context: GraphQLContext,
-        info: unknown
-      ) => unknown;
-
-      const result = await resolveFn(fakeGroup, {}, {} as GraphQLContext, {});
-      expect(findSpy).toHaveBeenCalledWith({
-        $or: [
-          { userId: { $in: ['creator123', 'user123', 'user456'] } },
-          { buddyId: { $in: ['creator123', 'user123', 'user456'] } },
-        ]
-      });
-      expect(result).toEqual([{ _id: 'roster1', userId: 'user1', buddyId: 'user2' }]);
-
-      findSpy.mockRestore();
+    it('leaves out relations nothing reads, which only Mongoose could load (#842)', () => {
+      expect(TagType.getFields().rosters).toBeUndefined();
+      expect(TagType.getFields().adminUsers).toBeUndefined();
+      expect(TagType.getFields().allowedUsers).toBeUndefined();
     });
 
     it('resolves Notification.userBy to null when a legacy row has no userIdBy', async () => {

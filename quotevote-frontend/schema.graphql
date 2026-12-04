@@ -158,11 +158,7 @@ type User {
   themePreference: String
   posts: [Post]
   comments: [Comment]
-  votes: [Vote]
   presence: Presence
-  rosters: [Roster]
-  createdTags: [Tag]
-  memberOfTags: [Tag]
 }
 
 """Outstanding invite record for a prospective user."""
@@ -225,8 +221,6 @@ type UserReport {
   description: String
   status: ReportStatus!
   severity: ReportSeverity!
-  reporter: User
-  reportedUser: User
   adminNotes: String
   createdAt: String!
   updatedAt: String!
@@ -294,7 +288,6 @@ type Vote {
   deleted: Boolean
   content: String
   user: User
-  post: Post
 }
 
 """A quoted excerpt of a post."""
@@ -324,10 +317,6 @@ type Tag {
   allowedUserIds: [String!]
   adminIds: [String!]
   pendingUsers: [User]
-  creator: User
-  adminUsers: [User]
-  allowedUsers: [User]
-  rosters: [Roster]
 }
 
 """User-facing notification (follow / upvote / comment / etc)."""
@@ -336,7 +325,6 @@ type Notification {
   userId: String
   userIdBy: String
   userBy: User
-  user: User
   post: Post
   notificationType: NotificationType
   label: String
@@ -398,9 +386,7 @@ type Message {
   mutation_type: String
   deleted: Boolean
   user: User
-  messageRoom: MessageRoom
   reactions: [Reaction]
-  presence: Presence
   readBy: [String]
   readByDetailed: [ReadByDetailedEntry]
 }
@@ -426,9 +412,6 @@ type MessageRoom {
   messages: [Message]
   postDetails: PostDetails
   lastMessage: LastMessage
-  usersData: [User]
-  typingIndicators: [TypingIndicator]
-  post: Post
 }
 
 """
@@ -502,7 +485,6 @@ type Presence {
   preferredStatusMessage: String
   lastHeartbeat: Date!
   lastSeen: Date
-  user: User
 }
 
 """Presence change payload delivered over subscriptions."""
@@ -528,9 +510,6 @@ type Roster {
   buddyId: String!
   status: RosterStatus!
   initiatedBy: String!
-  buddy: User
-  user: User
-  presence: Presence
   created: Date!
   updated: Date!
 }
@@ -552,7 +531,6 @@ type TypingIndicator {
   messageRoomId: String!
   userId: String!
   user: User
-  messageRoom: MessageRoom
   isTyping: Boolean!
   timestamp: Date!
 }
