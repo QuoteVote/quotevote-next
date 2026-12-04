@@ -8,10 +8,8 @@ import {
 } from 'graphql';
 import type { GraphQLContext } from '~/types/graphql';
 import type * as Common from '~/types/common';
-import { UserType } from './User';
 import { ReportReasonEnum, ReportStatusEnum, ReportSeverityEnum } from './enums';
 
-import User from '../models/User';
 import { toIsoDateString } from '../utils/serializeDate';
 
 export const ReputationMetricsType: GraphQLObjectType<Common.ReputationMetrics, GraphQLContext> =
@@ -117,20 +115,6 @@ export const UserReportType: GraphQLObjectType<Common.UserReport, GraphQLContext
       severity: {
         type: new GraphQLNonNull(ReportSeverityEnum),
         resolve: (r) => r.severity ?? 'low',
-      },
-      reporter: {
-        type: UserType,
-        resolve: (r) => {
-          const id = (r as Common.UserReportRecord)._reporterId?.toString() ?? r.reporterId;
-          return User.findById(id).lean();
-        },
-      },
-      reportedUser: {
-        type: UserType,
-        resolve: (r) => {
-          const id = (r as Common.UserReportRecord)._reportedUserId?.toString() ?? r.reportedUserId;
-          return User.findById(id).lean();
-        },
       },
       adminNotes: { type: GraphQLString },
       createdAt: {

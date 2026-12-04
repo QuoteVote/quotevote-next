@@ -27,10 +27,6 @@ export const NotificationType: GraphQLObjectType<NotificationShape, GraphQLConte
         resolve: (notif) =>
           notif.userBy ?? (notif.userIdBy ? User.findById(notif.userIdBy).lean() : null),
       },
-      user: {
-        type: UserType,
-        resolve: (notif) => User.findById(notif.userId).lean(),
-      },
       post: {
         type: PostType,
         resolve: (notif) => notif.post ?? (notif.postId ? Post.findById(notif.postId).lean() : null),

@@ -15,9 +15,6 @@ import { VoteType } from './Vote';
 import { QuoteType } from './Quote';
 import { MessageRoomType } from './MessageRoom';
 
-import User from '../models/User';
-import Vote from '../models/Vote';
-import MessageRoom from '../models/MessageRoom';
 import {
   COMMENT_SELECT,
   NOT_DELETED,
@@ -81,7 +78,6 @@ export const PostType: GraphQLObjectType<PostShape, GraphQLContext> = new GraphQ
     enable_voting: { type: GraphQLBoolean },
     creator: {
       type: UserType,
-      resolve: (p) => p.creator ?? User.findById(p.userId).lean(),
     },
     comments: {
       type: new GraphQLList(CommentType),
@@ -97,7 +93,6 @@ export const PostType: GraphQLObjectType<PostShape, GraphQLContext> = new GraphQ
     },
     votes: {
       type: new GraphQLList(VoteType),
-      resolve: (p) => p.votes ?? Vote.find({ postId: p._id }).lean(),
     },
     quotes: {
       type: new GraphQLList(QuoteType),
@@ -113,7 +108,6 @@ export const PostType: GraphQLObjectType<PostShape, GraphQLContext> = new GraphQ
     },
     messageRoom: {
       type: MessageRoomType,
-      resolve: (p) => p.messageRoom ?? MessageRoom.findOne({ postId: p._id }).lean(),
     },
   }),
 });

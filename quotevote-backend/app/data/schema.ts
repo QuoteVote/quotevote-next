@@ -23,10 +23,13 @@ import { userBlockResolver } from './resolvers/userBlockResolver';
 import { typingResolver } from './resolvers/typingResolver';
 import { reactionResolver } from './resolvers/reactionResolver';
 import { subscriptionResolver } from './resolvers/subscriptionResolver';
+import { fieldResolvers } from './resolvers/fieldResolvers';
 
 export const schema = makeExecutableSchema({
   typeDefs,
   resolvers: [
+    // Field resolvers for the domain types first, so the root resolver files can override (#842).
+    ...fieldResolvers,
     {
       JSON: JSONScalar,
       Date: DateScalar,

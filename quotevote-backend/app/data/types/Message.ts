@@ -11,14 +11,9 @@ import type { GraphQLContext } from '~/types/graphql';
 import type * as Common from '~/types/common';
 import { DateScalar } from './scalars';
 import { UserType } from './User';
-import { MessageRoomType } from './MessageRoom';
 import { ReactionType } from './Reaction';
-import { PresenceType } from './Presence';
 import { MessageTypeEnum } from './enums';
 
-import User from '../models/User';
-import MessageRoom from '../models/MessageRoom';
-import Presence from '../models/Presence';
 import { REACTION_SELECT, toReaction } from '~/data/resolvers/utils/commentsQuotes';
 
 interface MessageShape extends Common.Message {
@@ -60,12 +55,6 @@ export const MessageType: GraphQLObjectType<MessageShape, GraphQLContext> = new 
     deleted: { type: GraphQLBoolean },
     user: {
       type: UserType,
-      resolve: (msg) =>
-        (msg as Common.Message & { user?: Common.User }).user ?? User.findById(msg.userId).lean(),
-    },
-    messageRoom: {
-      type: MessageRoomType,
-      resolve: (msg) => MessageRoom.findById(msg.messageRoomId).lean(),
     },
     reactions: {
       type: new GraphQLList(ReactionType),
@@ -77,10 +66,6 @@ export const MessageType: GraphQLObjectType<MessageShape, GraphQLContext> = new 
         });
         return reactions.map(toReaction);
       },
-    },
-    presence: {
-      type: PresenceType,
-      resolve: (msg) => Presence.findOne({ userId: msg.userId }).lean(),
     },
     readBy: { type: new GraphQLList(GraphQLString), resolve: (m) => m.readBy ?? [] },
     readByDetailed: {

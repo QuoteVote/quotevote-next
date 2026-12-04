@@ -15,16 +15,8 @@ import { UserReputationType } from './UserReputation';
 import { AccountStatusEnum } from './enums';
 import { PostType } from './Post';
 import { CommentType } from './Comment';
-import { VoteType } from './Vote';
 import { PresenceType } from './Presence';
-import { RosterType } from './Roster';
-import { TagType } from './Tag';
 
-import Post from '../models/Post';
-import Vote from '../models/Vote';
-import Presence from '../models/Presence';
-import Roster from '../models/Roster';
-import Tag from '../models/Tag';
 import { COMMENT_SELECT, NOT_DELETED, toComment } from '~/data/resolvers/utils/commentsQuotes';
 
 export const UserType: GraphQLObjectType<Common.User, GraphQLContext> = new GraphQLObjectType<
@@ -91,7 +83,6 @@ export const UserType: GraphQLObjectType<Common.User, GraphQLContext> = new Grap
     },
     posts: {
       type: new GraphQLList(PostType),
-      resolve: (user) => Post.find({ userId: user._id }).lean(),
     },
     comments: {
       type: new GraphQLList(CommentType),
@@ -104,33 +95,8 @@ export const UserType: GraphQLObjectType<Common.User, GraphQLContext> = new Grap
         return comments.map(toComment);
       },
     },
-    votes: {
-      type: new GraphQLList(VoteType),
-      resolve: (user) => Vote.find({ userId: user._id }).lean(),
-    },
     presence: {
       type: PresenceType,
-      resolve: async (user) => {
-        const doc = await Presence.findOne({ userId: user._id }).lean();
-        if (!doc) return null;
-        return {
-          ...doc,
-          _id: doc._id.toString(),
-          userId: doc.userId.toString(),
-        };
-      },
-    },
-    rosters: {
-      type: new GraphQLList(RosterType),
-      resolve: (user) => Roster.find({ userId: user._id }).lean(),
-    },
-    createdTags: {
-      type: new GraphQLList(TagType),
-      resolve: (user) => Tag.find({ creatorId: user._id }).lean(),
-    },
-    memberOfTags: {
-      type: new GraphQLList(TagType),
-      resolve: (user) => Tag.find({ allowedUserIds: user._id }).lean(),
     },
   }),
 });

@@ -9,12 +9,8 @@ import type { GraphQLContext, BuddyUserResult } from '~/types/graphql';
 import type * as Common from '~/types/common';
 import { DateScalar } from './scalars';
 import { RosterStatusEnum } from './enums';
-import { UserType } from './User';
 import { PresenceType } from './Presence';
 import { BuddyUserType } from './Buddy';
-
-import User from '../models/User';
-import Presence from '../models/Presence';
 
 interface RosterShape extends Common.Roster {
   buddy?: Common.User;
@@ -35,18 +31,6 @@ export const RosterType: GraphQLObjectType<RosterShape, GraphQLContext> = new Gr
     initiatedBy: {
       type: new GraphQLNonNull(GraphQLString),
       resolve: (r) => r.initiatedBy ?? r.userId,
-    },
-    buddy: {
-      type: UserType,
-      resolve: (roster) => roster.buddy ?? User.findById(roster.buddyId).lean(),
-    },
-    user: {
-      type: UserType,
-      resolve: (roster) => User.findById(roster.userId).lean(),
-    },
-    presence: {
-      type: PresenceType,
-      resolve: (roster) => roster.presence ?? Presence.findOne({ userId: roster.buddyId }).lean(),
     },
     created: { type: new GraphQLNonNull(DateScalar) },
     updated: {
