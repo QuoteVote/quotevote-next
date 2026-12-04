@@ -63,11 +63,21 @@ export const getUserForMetadata = cache(
   }
 );
 
+/** The API returns at most this many posts per request, so the sitemap reads in pages. */
+export const SITEMAP_PAGE_SIZE = 100;
+
 export async function getSitemapPosts(limit: number): Promise<SitemapPostData[]> {
-  const data = await queryPublicGraphql<{ posts: { entities: SitemapPostData[] } | null }>(
-    GET_SITEMAP_POSTS,
-    { limit, offset: 0, searchKey: "" },
-    SITEMAP_TIMEOUT_MS
-  );
-  return data?.posts?.entities ?? [];
+  const posts: SitemapPostData[] = [];
+  while (posts.length < limit) {
+    const pageSize = Math.min(SITEMAP_PAGE_SIZE, limit - posts.length);
+    const data = await queryPublicGraphql<{ posts: { entities: SitemapPostData[] } | null }>(
+      GET_SITEMAP_POSTS,
+      { limit: pageSize, offset: posts.length, searchKey: "" },
+      SITEMAP_TIMEOUT_MS
+    );
+    const page = data?.posts?.entities ?? [];
+    posts.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return posts;
 }
