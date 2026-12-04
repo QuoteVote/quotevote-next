@@ -26,16 +26,32 @@ function requireUserId(context: GraphQLContext): string {
 }
 
 /**
+ * Whether a post has a report from someone other than `staffId` (#839), so a moderator
+ * can't report a post and then remove it on their own report. `reportPost` adds to
+ * `reported` and `reportedBy` together, so a `reported` count above the list's length
+ * comes from older reports with no reporter recorded, and those still count.
+ */
+function reportedByOthers(
+  post: { reported: number | null; reportedBy: string[] },
+  staffId: string
+): boolean {
+  const reporters = Array.isArray(post.reportedBy) ? post.reportedBy : [];
+  if (reporters.some((id) => id !== staffId)) return true;
+  return (post.reported ?? 0) > reporters.length;
+}
+
+/**
  * Whether a staff member may remove someone else's post (#616): admins any post,
- * moderators a post that was reported, unless its author is staff.
+ * moderators a post someone else reported, unless its author is staff.
  */
 async function mayRemoveOthersPost(
   context: GraphQLContext,
+  staffId: string,
   post: { userId: string; reported: number | null; reportedBy: string[] }
 ): Promise<boolean> {
   if (hasRole(context.user, 'admin')) return true;
   if (!hasRole(context.user, 'moderator')) return false;
-  if ((post.reported ?? 0) < 1 && post.reportedBy.length === 0) return false;
+  if (!reportedByOthers(post, staffId)) return false;
 
   const author = await context.prisma.user.findUnique({
     where: { id: post.userId },
@@ -502,7 +518,7 @@ export const postsResolver = {
       }
 
       const isAuthor = existing.userId === userId;
-      if (!isAuthor && !(await mayRemoveOthersPost(context, existing))) {
+      if (!isAuthor && !(await mayRemoveOthersPost(context, userId, existing))) {
         throw new GraphQLError('Not authorized to delete this post', {
           extensions: { code: 'FORBIDDEN' },
         });
