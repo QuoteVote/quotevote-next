@@ -25,7 +25,7 @@ const targetUserId = '60d5ec49ad414d7a8d5464b1';
 const targetPostId = '60d5ec49ad414d7a8d5464b2';
 
 type Staff = 'moderator' | 'inviteApprover' | 'both';
-type TestUser = { _id: string; admin: false; isModerator?: boolean; isInviteApprover?: boolean };
+type TestUser = { _id: string; admin: boolean; isModerator?: boolean; isInviteApprover?: boolean };
 
 const STAFF: Record<Staff, TestUser> = {
   moderator: { _id: 'moderator-1', admin: false, isModerator: true },
@@ -344,8 +344,39 @@ describe('removing reported posts (#616 part 3)', () => {
     expect(prisma.post.update).toHaveBeenCalled();
   });
 
+  it('counts reports from others on a post the moderator also reported (#839)', async () => {
+    const prisma = buildPrisma();
+    prisma.post.findUnique.mockResolvedValue(
+      post({ reported: 2, reportedBy: [STAFF.moderator._id, 'reporter-1'] })
+    );
+    prisma.user.findUnique.mockResolvedValue(author());
+
+    const { result } = await run(remove, STAFF.moderator, prisma);
+
+    expect(result.errors).toBeUndefined();
+    expect(prisma.post.update).toHaveBeenCalled();
+  });
+
+  it('counts an older report with no reporter recorded next to the moderator report', async () => {
+    const prisma = buildPrisma();
+    prisma.post.findUnique.mockResolvedValue(
+      post({ reported: 2, reportedBy: [STAFF.moderator._id] })
+    );
+    prisma.user.findUnique.mockResolvedValue(author());
+
+    const { result } = await run(remove, STAFF.moderator, prisma);
+
+    expect(result.errors).toBeUndefined();
+    expect(prisma.post.update).toHaveBeenCalled();
+  });
+
   it.each([
     ['a post nobody reported', post({ reported: 0, reportedBy: [] }), author()],
+    [
+      'a post only they reported (#839)',
+      post({ reported: 1, reportedBy: [STAFF.moderator._id] }),
+      author(),
+    ],
     ['a reported post by a moderator', post(), author({ isModerator: true })],
     ['a reported post by an invite approver', post(), author({ isInviteApprover: true })],
     ['a reported post by an admin', post(), author({ isAdmin: true })],
@@ -359,6 +390,20 @@ describe('removing reported posts (#616 part 3)', () => {
     expect(result.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
     expect(prisma.post.update).not.toHaveBeenCalled();
     expect(prisma.staffAction.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a post nobody reported', post({ reported: 0, reportedBy: [] })],
+    ['a post only they reported', post({ reported: 1, reportedBy: ['admin-1'] })],
+  ])('lets an admin remove %s', async (_label, found) => {
+    const prisma = buildPrisma();
+    prisma.post.findUnique.mockResolvedValue(found);
+    prisma.user.findUnique.mockResolvedValue(author({ isModerator: true }));
+
+    const { result } = await run(remove, { _id: 'admin-1', admin: true }, prisma);
+
+    expect(result.errors).toBeUndefined();
+    expect(prisma.post.update).toHaveBeenCalled();
   });
 
   it("refuses an invite approver someone else's reported post", async () => {
