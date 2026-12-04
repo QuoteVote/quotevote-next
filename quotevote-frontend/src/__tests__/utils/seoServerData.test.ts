@@ -1,7 +1,12 @@
 /**
  * @jest-environment node
  */
-import { getPostForMetadata, getSitemapPosts, getUserForMetadata } from "@/lib/seo/serverData";
+import {
+  SITEMAP_PAGE_SIZE,
+  getPostForMetadata,
+  getSitemapPosts,
+  getUserForMetadata,
+} from "@/lib/seo/serverData";
 
 describe("seo server data", () => {
   const fetchMock = jest.fn();
@@ -87,5 +92,25 @@ describe("seo server data", () => {
 
     respond({ errors: [{ message: "boom" }] });
     await expect(getSitemapPosts(10)).resolves.toEqual([]);
+  });
+
+  it("reads sitemap posts in pages the API accepts", async () => {
+    const posts = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => ({ url: `/post/g/t/${from + i}` }));
+    respond({ data: { posts: { entities: posts(0, SITEMAP_PAGE_SIZE) } } });
+    respond({ data: { posts: { entities: posts(SITEMAP_PAGE_SIZE, 30) } } });
+
+    const result = await getSitemapPosts(250);
+
+    expect(result).toHaveLength(SITEMAP_PAGE_SIZE + 30);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const variables = fetchMock.mock.calls.map(
+      ([, init]) =>
+        (JSON.parse((init as RequestInit).body as string) as { variables: unknown }).variables
+    );
+    expect(variables).toEqual([
+      { limit: SITEMAP_PAGE_SIZE, offset: 0, searchKey: "" },
+      { limit: SITEMAP_PAGE_SIZE, offset: SITEMAP_PAGE_SIZE, searchKey: "" },
+    ]);
   });
 });
