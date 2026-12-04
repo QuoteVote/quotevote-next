@@ -237,7 +237,7 @@ Read the repository [contribution guide](../CONTRIBUTING.md) before taking on an
 - [Backend documentation — #175](https://github.com/QuoteVote/quotevote-next/issues/175)
 - [Backend architecture](../docs/backend/architecture.md): requests, sign-in, staff roles, live updates, and the Prisma models on the existing collections
 - [Deploying 2.0](../docs/deployment.md): build, environment, a new instance, the switch and rollback
-- [Migration rules](../docs/Migration-Rules.md)
+- [Frontend rules](../docs/Migration-Rules.md)
 - [Backend testing guide](../docs/backend/testing_guide.md)
 - [Express](https://expressjs.com/), [Apollo Server](https://www.apollographql.com/docs/apollo-server/), [Prisma](https://www.prisma.io/docs/), [Jest](https://jestjs.io/)
 

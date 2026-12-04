@@ -1,14 +1,6 @@
-# Migration Rules: Client → QuoteVote Frontend
+# Frontend Rules: quotevote-frontend
 
-This document outlines the rules and best practices for migrating code from the `client` (React 17/Vite) project to `quotevote-frontend` (Next.js 16/TypeScript) project.
-
-## Migration Philosophy
-
-This is a **complete framework replacement**, not a parallel setup:
-- **Complete Removal**: Vite, React Router, and old build system will be completely removed
-- **Full Next.js Adoption**: Next.js 16 App Router is the only framework after migration
-- **Fresh Codebase Approach**: Components are migrated to a fresh Next.js codebase in logical groups
-- **No Legacy Code**: Old framework files will be deleted after migration is complete
+The rules and conventions for `quotevote-frontend`: Next.js 16 App Router, React 19 and strict TypeScript. The versions in use are in `quotevote-frontend/package.json`.
 
 ## Table of Contents
 - [General Principles](#general-principles)
@@ -19,10 +11,9 @@ This is a **complete framework replacement**, not a parallel setup:
 - [Issue Implementation Guidelines](#issue-implementation-guidelines)
 - [Testing Requirements](#testing-requirements)
 - [Pull Request Process](#pull-request-process)
-- [Migration-Specific Guidelines](#migration-specific-guidelines)
+- [Stack Guidelines](#stack-guidelines)
 - [React 19 Considerations](#react-19-considerations)
 - [Next.js 16 App Router Guidelines](#nextjs-16-app-router-guidelines)
-- [Phase-Based Migration](#phase-based-migration)
 
 ---
 
@@ -53,7 +44,7 @@ This is a **complete framework replacement**, not a parallel setup:
 ## Code Quality Standards
 
 ### Code Organization
-- Follow Next.js 16.0.4 conventions and file structure
+- Follow Next.js 16 conventions and file structure
 - Use the App Router pattern (`app/` directory) for routing
 - **Shared components**: Place in `src/components/` (use `@/components/` alias)
 - **Page-specific components**: Place in `src/app/components/` (also accessible via `@/components/` alias)
@@ -338,22 +329,22 @@ export function Button({
 
 ## Testing Requirements
 
-### MANDATORY: Testing After Each Phase/Group
+### MANDATORY: Tests With Every Change
 
-**Testing is MANDATORY after each phase or component group completion.** This is non-negotiable.
+**Every change comes with tests.** This is non-negotiable.
 
-After migrating each group or completing each phase, you MUST:
+For each change, you MUST:
 - ✅ **Write test scripts** for all changes
 - ✅ **Functionality Testing**: Verify all features work correctly
 - ✅ **Integration Testing**: Test components work together
 - ✅ **Regression Testing**: Ensure no existing functionality breaks
 - ✅ **Test Suite Execution**: Run full test suite before proceeding
-- ✅ **Fix all failing tests** before moving to the next phase/group
+- ✅ **Fix all failing tests** before opening a pull request
 
 **Testing Strategy**:
-- Write tests **immediately after** each migration step
-- Test **before** moving to the next phase
-- Maintain test coverage throughout migration
+- Write tests alongside the change, not afterwards
+- Aim for tests that fail before the change and pass after it
+- Keep test coverage up as the code grows
 - Use automated testing where possible
 - Manual testing for visual/UX validation
 
@@ -361,7 +352,7 @@ After migrating each group or completing each phase, you MUST:
 - **All new features must have tests**: Write tests for new components, hooks, and utilities
 - **Bug fixes must include regression tests**: Ensure the bug doesn't happen again
 - **Critical paths must be tested**: User flows, authentication, data fetching, etc.
-- **Component groups must be tested**: After migrating each component group, write comprehensive tests
+- **Changes must be tested**: Write tests for every component and behavior you change
 
 ### Test Types
 1. **Unit Tests**: Test individual functions, hooks, and utilities in isolation
@@ -381,7 +372,7 @@ After migrating each group or completing each phase, you MUST:
 - **No skipped tests**: Fix or remove any skipped tests
 - **Coverage requirements**: Maintain or improve test coverage
 - **Test new code**: Ensure new code has appropriate test coverage
-- **Phase/Group tests pass**: All tests for the migrated phase/group must pass
+- **New tests pass**: All tests for the change must pass
 
 ### Running Tests
 ```bash
@@ -401,8 +392,8 @@ pnpm test:ci
 pnpm test src/__tests__/foundation/layout.test.tsx
 ```
 
-### Testing Framework: Jest (Not Vitest)
-- **Framework**: Jest 30.2.0 with Next.js integration (`next/jest`)
+### Testing Framework: Jest
+- **Framework**: Jest with Next.js integration (`next/jest`)
 - **Test Location**: **MANDATORY** - All tests must be in `src/__tests__/` directory
 - **Test File Naming**: Use `.test.tsx` or `.test.ts` extensions
 - **Test Organization**: 
@@ -410,7 +401,7 @@ pnpm test src/__tests__/foundation/layout.test.tsx
   - Component tests: `src/__tests__/components/`
   - Utility tests: `src/__tests__/utils/`
 - **Setup**: `jest.setup.js` for global test configuration and mocks
-- **Testing Library**: React Testing Library 16.3.0 for component tests
+- **Testing Library**: React Testing Library for component tests
 - **Test Utilities**: Use `src/__tests__/utils/test-utils.tsx` for custom render functions
 - **Path Aliases**: Jest automatically resolves `@/*` aliases from `tsconfig.json`
 
@@ -471,7 +462,7 @@ Closes #<issue-number>
 
 ### PR Approval Criteria
 - All tests pass
-- Code follows these migration rules
+- Code follows these rules
 - Issue requirements are fully met
 - Code is clean and maintainable
 - No type safety issues
@@ -479,18 +470,9 @@ Closes #<issue-number>
 
 ---
 
-## Migration-Specific Guidelines
+## Stack Guidelines
 
-### Complete Framework Replacement
-
-This migration is a **complete framework replacement**:
-- **Vite → Next.js 16**: Complete removal of Vite, Next.js is the only build system
-- **React Router v5 → Next.js App Router**: All routing uses Next.js file-based routing
-- **Material-UI v4 → shadcn/ui**: Complete UI library replacement
-- **React 17 → React 19**: Upgrade to React 19 (required by Next.js 16)
-- **JavaScript → TypeScript**: All code must be TypeScript
-
-### From React 17 to React 19 (via Next.js 16)
+### React 19
 
 **React 19 Key Changes**:
 - **Automatic JSX Transform**: No need to `import React` in most files
@@ -500,25 +482,14 @@ This migration is a **complete framework replacement**:
 - **Ref as Prop**: `ref` can now be a prop, not just a callback
 - **Better Hydration**: Improved hydration error messages
 
-**Migration Considerations**:
-- Remove unnecessary `React` imports (automatic JSX transform)
-- Update ref usage where applicable
-- Test all hooks for React 19 compatibility
-- Update error boundaries if needed
-- Use new form hooks when appropriate
+### Routing (Next.js App Router)
 
-### From React Router v5 to Next.js 16 App Router
-
-**Routing Migration**:
+**Routing**:
 - **File-Based Routing**: Routes are defined by file structure in `app/` directory
 - **Route Groups**: Use `(groupName)` for route organization without affecting URL
 - **Layouts**: Use `layout.tsx` files for shared layouts
-- **Navigation**: 
-  - `useHistory()` → `useRouter()` from `next/navigation`
-  - `useLocation()` → `usePathname()` from `next/navigation`
-  - `useParams()` → `params` prop in page components
-  - `<Link>` from `react-router-dom` → `<Link>` from `next/link`
-- **Route Guards**: Convert `PrivateRoute` → Next.js middleware or layout-based auth checks
+- **Navigation**: `useRouter()` and `usePathname()` from `next/navigation`, the `params` prop in page components, and `<Link>` from `next/link`
+- **Route Guards**: signed-in routes are checked in `src/proxy.ts` and in layouts
 
 ### Server vs Client Components
 
@@ -539,10 +510,10 @@ This migration is a **complete framework replacement**:
 
 **Best Practice**: Start with Server Components, add `'use client'` only when needed.
 
-### From Redux to Zustand
+### State (Zustand)
 
-**State Management Migration**:
-- **Zustand 5.0.8**: Currently used in the project (simpler API, better Next.js compatibility)
+**State Management**:
+- **Zustand 5**: simple API, works with Next.js without a provider
 - **Store Location**: All stores in `src/store/` (use `@/store/` alias)
 - **Main Store**: `src/store/useAppStore.ts` - Main Zustand store
 - **Store Exports**: Export from `src/store/index.ts`
@@ -555,7 +526,7 @@ This migration is a **complete framework replacement**:
 ### Apollo Client Configuration
 
 **GraphQL Client Setup**:
-- **Apollo Client v4.0.9**: Currently used in the project
+- **Apollo Client 4**
 - **Location**: Apollo setup in `src/lib/apollo/` (use `@/lib/apollo` alias)
 - **Files**:
   - `src/lib/apollo/apollo-client.ts` - Apollo Client instance
@@ -564,7 +535,6 @@ This migration is a **complete framework replacement**:
   - `src/lib/apollo/index.ts` - Exports
 - **Provider Setup**: `ApolloProviderWrapper` is used in `src/app/layout.tsx` root layout
 - **GraphQL Operations**: Place queries, mutations, and subscriptions in `src/graphql/` (use `@/graphql/` alias)
-- **GraphQL Version**: graphql 16.12.0
 - **SSR Support**: Configured for Next.js App Router with Server/Client Components
 - **Usage in Components**: 
   ```typescript
@@ -572,44 +542,32 @@ This migration is a **complete framework replacement**:
   import { useQuery, useMutation } from '@apollo/client'
   ```
 
-### From Material-UI v4 to shadcn/ui
+### UI Components (shadcn/ui)
 
-**Component Migration Strategy**:
-- **Replace MUI Components**: Use shadcn/ui components or build custom with Radix UI primitives
+**Components**:
+- **Building Blocks**: Use shadcn/ui components, or build custom ones with Radix UI primitives
 - **Component Location**: All shadcn/ui components go in `src/components/ui/`
 - **shadcn/ui Config**: Configured in `components.json` with:
   - Style: "new-york"
   - RSC: true (React Server Components support)
   - Icons: lucide-react
   - Tailwind: CSS variables enabled
-- **Styling**: Convert `makeStyles`, JSS, and SCSS to Tailwind CSS v4 classes
-- **Icons**: Replace `@material-ui/icons` with `lucide-react` (configured in components.json)
+- **Styling**: Tailwind CSS v4 classes
+- **Icons**: `lucide-react` (configured in components.json)
 - **Theme**: Use Tailwind CSS variables in `src/app/globals.css`
-- **Component Mapping**: See component migration checklist in Roadmap.md
 - **Import Path**: Use `@/components/ui/` alias for shadcn/ui components
-
-**Common MUI → shadcn/ui Mappings**:
-- `Button` → `@/components/ui/button` (shadcn/ui)
-- `TextField` → `@/components/ui/input` + `@/components/ui/label` (shadcn/ui)
-- `Dialog` → `@/components/ui/dialog` (shadcn/ui)
-- `Card` → `@/components/ui/card` (shadcn/ui)
-- `Snackbar` → `Toast` (use `sonner` or similar)
-- `Typography` → Native HTML + Tailwind classes
 
 **shadcn/ui Installation**:
 - Components are installed via `npx shadcn@latest add [component]`
 - Components are automatically placed in `src/components/ui/`
 - Utility function `cn()` is in `@/lib/utils` (for className merging)
 
-### From Vite to Next.js
+### Build and Configuration
 
-**Build System Migration**:
-- **Next.js 16.0.4**: Current version being used
-- **No Vite Config**: Next.js handles building - remove `vite.config.js`
-- **No `index.html` in root**: Next.js uses `app/layout.tsx` and `app/page.tsx`
+- **Next.js 16** builds the app; the root layout and page are `app/layout.tsx` and `app/page.tsx`
 - **Configuration**: `next.config.ts` with TypeScript
 - **Environment Variables**: 
-  - `REACT_APP_*` → `NEXT_PUBLIC_*` for client-side variables
+  - `NEXT_PUBLIC_*` for client-side variables
   - Server-only variables don't need prefix
   - Environment config: `src/config/env.ts` (use `@/config/env` alias)
 - **Asset Handling**: 
@@ -619,11 +577,11 @@ This migration is a **complete framework replacement**:
 - **Global Styles**: `src/app/globals.css` (Tailwind CSS v4)
 - **Fonts**: Use Next.js font optimization (e.g., `next/font/google`)
 
-### TypeScript Migration
+### TypeScript
 
-**Type Conversion**:
-- **Convert JSX to TSX**: All `.jsx` files should become `.tsx` files
-- **Add Types**: Add proper types to all migrated code
+**Types**:
+- **TSX Only**: Components are `.tsx` files
+- **Add Types**: Type all new code
 - **Type Definitions**: Create type definitions for:
   - API responses (GraphQL queries/mutations)
   - Component props
@@ -662,24 +620,6 @@ interface User {
   username: string;
 }
 ```
-
-### Testing Migration
-
-**From Vitest to Jest**:
-- **Framework**: Jest 30.2.0 with Next.js integration (`next/jest`)
-- **Test Files**: Use `.test.tsx` or `.test.ts` extensions
-- **Test Location**: **MANDATORY** - All tests in `src/__tests__/` directory
-- **Test Organization**:
-  - Foundation tests: `src/__tests__/foundation/`
-  - Component tests: `src/__tests__/components/`
-  - Utility tests: `src/__tests__/utils/`
-- **Testing Library**: React Testing Library 16.3.0
-- **Test Utilities**: Custom render in `src/__tests__/utils/test-utils.tsx`
-- **Setup**: `jest.setup.js` for global test configuration and mocks
-- **Path Aliases**: Jest automatically resolves `@/*` aliases from `tsconfig.json`
-- **Coverage**: Configured in `jest.config.js` with coverage directory `coverage/`
-
----
 
 ## React 19 Considerations
 
@@ -765,28 +705,6 @@ app/
 
 ---
 
-## Phase-Based Migration
-
-### Migration Approach: Fresh Codebase Strategy
-
-This migration uses a **fresh Next.js codebase approach**:
-- Components are migrated in **logical groups** based on functionality
-- Each group is tested before moving to the next
-- Old code remains in `client/` until migration is complete
-- Complete removal of old framework after migration
-
-### Phase Completion Requirements
-
-After completing each phase:
-- ✅ All tests pass
-- ✅ No console errors
-- ✅ TypeScript compiles without errors
-- ✅ All functionality verified
-- ✅ Integration with previous phases tested
-- ✅ Documentation updated (if needed)
-
----
-
 ## Common Pitfalls to Avoid
 
 ### ❌ Don't Do This
@@ -796,12 +714,9 @@ After completing each phase:
 - Use relative imports when path aliases are available
 - Use `npm` or `yarn` instead of `pnpm`
 - Implement features beyond the issue scope
-- Skip writing tests (MANDATORY after each phase/group)
+- Skip writing tests
 - Commit code with failing tests
-- Move to next phase/group without testing current one
 - Use `'use client'` unnecessarily (prefer Server Components)
-- Mix React Router and Next.js routing
-- Keep Vite or React Router dependencies
 - Use Material-UI components (must use shadcn/ui)
 - Place shadcn/ui components outside `src/components/ui/`
 - Use console.log in production code
@@ -818,20 +733,18 @@ After completing each phase:
 - Use path aliases (`@/*`) for all imports instead of relative paths
 - Always use `pnpm` for package management
 - Implement exactly what the issue specifies
-- Write comprehensive tests (MANDATORY after each phase/group)
-- Ensure all tests pass before moving to next phase/group
-- Test each component group before proceeding
+- Write tests with every change
+- Make sure all tests pass before opening a pull request
 - Use Server Components by default, add `'use client'` only when needed
-- Use Next.js 16.0.4 App Router exclusively (no React Router)
+- Use the Next.js App Router for all routing
 - Use shadcn/ui components in `src/components/ui/` (no Material-UI)
 - Use Zustand store from `@/store` (no provider needed)
 - Use Apollo Client from `@/lib/apollo`
-- Remove old framework dependencies completely
 - Use proper logging (if needed, use a logger utility)
 - Remove unused code immediately
 - Create small, focused components
 - Separate concerns properly
-- Leverage React 19.2.0 features (automatic JSX transform, new hooks)
+- Leverage React 19 features (automatic JSX transform, new hooks)
 - Use Tailwind CSS v4 classes for styling
 
 ---
@@ -872,14 +785,6 @@ Before submitting any PR, ensure:
 - [Zustand Documentation](https://zustand-demo.pmnd.rs/)
 - [Apollo Client Next.js Guide](https://www.apollographql.com/docs/react/integrations/integrations/)
 
-### Migration Guides
-- [React Router to Next.js](https://nextjs.org/docs/app/building-your-application/routing/migrating)
-- [Material-UI Migration Guide](https://mui.com/material-ui/migration/migration-v4/)
-- [Vite to Next.js](https://nextjs.org/docs/app/building-your-application/upgrading)
-- [React 17 to React 19 Migration](https://react.dev/blog/2024/04/25/react-19-upgrade-guide)
-- [Next.js 15 to 16 Upgrade Guide](https://nextjs.org/docs/app/building-your-application/upgrading/version-16)
-
-
 ---
 
 ## Questions or Issues?
@@ -896,46 +801,43 @@ If you encounter issues or have questions about these rules:
 
 ## Key Reminders
 
-1. **Complete Framework Replacement**: This is a full migration, not a parallel setup. Old frameworks will be completely removed.
+1. **Mandatory Testing**: Every change comes with tests. All tests must be in `src/__tests__/` directory.
 
-2. **Fresh Codebase Approach**: Components are migrated to a fresh Next.js codebase in logical groups.
+2. **React 19**: Next.js 16 uses React 19. Be aware of React 19 changes and leverage new features.
 
-3. **Mandatory Testing**: Testing is REQUIRED after each phase/group. All tests must be in `src/__tests__/` directory.
+3. **Server Components First**: Default to Server Components, use Client Components only when needed.
 
-4. **React 19.2.0**: Next.js 16.0.4 uses React 19.2.0. Be aware of React 19 changes and leverage new features.
+4. **TypeScript Strict**: No `any` types. All code must be properly typed. All types in `src/types/`.
 
-5. **Server Components First**: Default to Server Components, use Client Components only when needed.
+5. **Path Aliases**: Always use path aliases (`@/*`) configured in `tsconfig.json`, never relative imports.
 
-6. **TypeScript Strict**: No `any` types. All code must be properly typed. All types in `src/types/`.
+6. **Test Location**: All test files MUST be in `src/__tests__/` directory.
 
-7. **Path Aliases**: Always use path aliases (`@/*`) configured in `tsconfig.json`, never relative imports.
-
-8. **Test Location**: All test files MUST be in `src/__tests__/` directory.
-
-9. **Component Organization**: 
+7. **Component Organization**: 
    - Shared components: `src/components/`
    - Page components: `src/app/components/`
    - shadcn/ui: `src/components/ui/`
 
-10. **pnpm Only**: Always use `pnpm`, never `npm` or `yarn`.
+8. **pnpm Only**: Always use `pnpm`, never `npm` or `yarn`.
 
-11. **Scope Control**: Implement exactly what's in the issue, nothing more or less.
+9. **Scope Control**: Implement exactly what's in the issue, nothing more or less.
 
-12. **Quality Over Speed**: Take the time to write clean, well-tested, properly-typed code that follows these rules. It will save time in the long run.
+10. **Quality Over Speed**: Take the time to write clean, well-tested, properly-typed code that follows these rules. It will save time in the long run.
 
 ## Current Project Stack
 
-- **Next.js**: 16.0.4
-- **React**: 19.2.0
-- **TypeScript**: 5.x
-- **Tailwind CSS**: 4.x
-- **Zustand**: 5.0.8
-- **Apollo Client**: 4.0.9
-- **Jest**: 30.2.0
-- **React Testing Library**: 16.3.0
+- **Next.js**: 16
+- **React**: 19
+- **TypeScript**: 5
+- **Tailwind CSS**: 4
+- **Zustand**: 5
+- **Apollo Client**: 4
+- **Jest** and **React Testing Library**
 - **shadcn/ui**: New York style with lucide-react icons
+
+The exact versions are in `quotevote-frontend/package.json`.
 
 ---
 
-**Remember**: This migration is a complete framework replacement. Follow the phase-based approach, test thoroughly after each phase, and maintain high code quality throughout the process.
+**Remember**: test every change thoroughly and keep code quality high.
 
