@@ -26,16 +26,32 @@ function requireUserId(context: GraphQLContext): string {
 }
 
 /**
+ * Whether a post has a report from someone other than `staffId` (#839), so a moderator
+ * can't report a post and then remove it on their own report. `reportPost` adds to
+ * `reported` and `reportedBy` together, so a `reported` count above the list's length
+ * comes from older reports with no reporter recorded, and those still count.
+ */
+function reportedByOthers(
+  post: { reported: number | null; reportedBy: string[] },
+  staffId: string
+): boolean {
+  const reporters = Array.isArray(post.reportedBy) ? post.reportedBy : [];
+  if (reporters.some((id) => id !== staffId)) return true;
+  return (post.reported ?? 0) > reporters.length;
+}
+
+/**
  * Whether a staff member may remove someone else's post (#616): admins any post,
- * moderators a post that was reported, unless its author is staff.
+ * moderators a post someone else reported, unless its author is staff.
  */
 async function mayRemoveOthersPost(
   context: GraphQLContext,
+  staffId: string,
   post: { userId: string; reported: number | null; reportedBy: string[] }
 ): Promise<boolean> {
   if (hasRole(context.user, 'admin')) return true;
   if (!hasRole(context.user, 'moderator')) return false;
-  if ((post.reported ?? 0) < 1 && post.reportedBy.length === 0) return false;
+  if (!reportedByOthers(post, staffId)) return false;
 
   const author = await context.prisma.user.findUnique({
     where: { id: post.userId },
@@ -210,8 +226,55 @@ function matchesHashtagBoundary(title: string, text: string, tag: string): boole
   return pattern.test(title) || pattern.test(text);
 }
 
+/** The most posts one `posts` or `topPosts` request returns; a larger `limit` is clamped (#838). */
+export const MAX_POSTS_LIMIT = 100;
+/** How many posts a `#hashtag` search reads per batch, and at most in all (#838). */
+export const HASHTAG_SCAN_BATCH = 200;
+export const HASHTAG_SCAN_MAX = 2000;
+
+/**
+ * A `#hashtag` search: Prisma's `contains` matches a superset of `#tag\\b`, so posts are read
+ * in batches, in feed order, and checked against the word boundary in code. The scan stops
+ * when the posts run out or after HASHTAG_SCAN_MAX posts, so one request reads a bounded
+ * number of posts. The total counts the matches among the posts read.
+ */
+async function scanHashtagPosts(
+  prisma: GraphQLContext['prisma'],
+  where: Prisma.PostWhereInput,
+  orderBy: Prisma.PostOrderByWithRelationInput[],
+  hashtags: readonly string[],
+  offset: number,
+  limit: number
+): Promise<{
+  page: Prisma.PostGetPayload<{ select: typeof POST_RECORD_SELECT }>[];
+  total: number;
+}> {
+  const page: Prisma.PostGetPayload<{ select: typeof POST_RECORD_SELECT }>[] = [];
+  let total = 0;
+  for (let read = 0; read < HASHTAG_SCAN_MAX; read += HASHTAG_SCAN_BATCH) {
+    const batch = await prisma.post.findMany({
+      where,
+      orderBy,
+      skip: read,
+      take: Math.min(HASHTAG_SCAN_BATCH, HASHTAG_SCAN_MAX - read),
+      select: POST_RECORD_SELECT,
+    });
+    for (const post of batch) {
+      if (!hashtags.every((tag) => matchesHashtagBoundary(post.title, post.text, tag))) continue;
+      if (total >= offset && page.length < limit) page.push(post);
+      total += 1;
+    }
+    if (batch.length < HASHTAG_SCAN_BATCH) break;
+  }
+  return { page, total };
+}
+
 /** A post as the field resolvers below receive it. */
-type PostParent = { reported?: number | null; reportedBy?: string[] | null };
+type PostParent = {
+  reported?: number | null;
+  reportedBy?: string[] | null;
+  bookmarkedBy?: string[] | null;
+};
 
 /**
  * Who reported a post is for moderators and admins (#748). Anyone else sees only
@@ -222,6 +285,16 @@ function visibleReporters(post: PostParent, context: GraphQLContext): string[] {
   if (hasRole(context.user, 'moderator')) return reporters;
   const viewerId = context.user?._id?.toString();
   return viewerId && reporters.includes(viewerId) ? [viewerId] : [];
+}
+
+/**
+ * Bookmarks are private (#855): a member sees only whether they bookmarked the post
+ * themselves, so who saved a post can't be traced back to their profile.
+ */
+function visibleBookmarks(post: PostParent, context: GraphQLContext): string[] {
+  const viewerId = context.user?._id?.toString();
+  const bookmarks = Array.isArray(post.bookmarkedBy) ? post.bookmarkedBy : [];
+  return viewerId && bookmarks.includes(viewerId) ? [viewerId] : [];
 }
 
 /** How many members reported a post. Older posts may only have one of the two fields. */
@@ -235,6 +308,8 @@ export const postsResolver = {
     reportedBy: (post: PostParent, _args: unknown, context: GraphQLContext): string[] =>
       visibleReporters(post, context),
     reportCount: (post: PostParent): number => reportCount(post),
+    bookmarkedBy: (post: PostParent, _args: unknown, context: GraphQLContext): string[] =>
+      visibleBookmarks(post, context),
   },
   Query: {
     posts: async (
@@ -242,8 +317,8 @@ export const postsResolver = {
       args: PostQueryArgs,
       context: GraphQLContext
     ): Promise<Common.PaginatedResult<Common.Post>> => {
-      const limit = args.limit ?? 15;
-      const offset = args.offset ?? 0;
+      const limit = Math.min(Math.max(args.limit ?? 15, 0), MAX_POSTS_LIMIT);
+      const offset = Math.max(args.offset ?? 0, 0);
 
       const { where, orderBy, earlyEmpty, hashtags } = await buildPostQuery(
         args,
@@ -261,20 +336,19 @@ export const postsResolver = {
       // `contains` is a superset of `#tag\\b`. Filter before paging so `#foo`
       // does not return `#foobar` and limit/offset still describe that set.
       if (hashtags.length > 0) {
-        const candidates = await context.prisma.post.findMany({
+        const { page, total } = await scanHashtagPosts(
+          context.prisma,
           where,
           orderBy,
-          select: POST_RECORD_SELECT,
-        });
-        const matched = candidates.filter((post) =>
-          hashtags.every((tag) => matchesHashtagBoundary(post.title, post.text, tag))
+          hashtags,
+          offset,
+          limit
         );
-        const page = matched.slice(offset, offset + limit);
 
         if (page.length === 0) {
           return {
             entities: [],
-            pagination: { total_count: matched.length, limit, offset },
+            pagination: { total_count: total, limit, offset },
           };
         }
 
@@ -282,7 +356,7 @@ export const postsResolver = {
 
         return {
           entities,
-          pagination: { total_count: matched.length, limit, offset },
+          pagination: { total_count: total, limit, offset },
         };
       }
 
@@ -460,7 +534,7 @@ export const postsResolver = {
       }
 
       const isAuthor = existing.userId === userId;
-      if (!isAuthor && !(await mayRemoveOthersPost(context, existing))) {
+      if (!isAuthor && !(await mayRemoveOthersPost(context, userId, existing))) {
         throw new GraphQLError('Not authorized to delete this post', {
           extensions: { code: 'FORBIDDEN' },
         });

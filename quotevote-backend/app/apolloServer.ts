@@ -4,6 +4,7 @@ import { ApolloServer } from '@apollo/server';
 import { ApolloServerPluginDrainHttpServer } from '@apollo/server/plugin/drainHttpServer';
 import type { GraphQLContext } from '~/types/graphql';
 import { createErrorTrackingPlugin } from '~/lib/errorTracking';
+import { queryDepthLimit } from '~/data/utils/queryDepth';
 
 /**
  * Builds the Apollo Server used for HTTP GraphQL requests.
@@ -30,5 +31,7 @@ export function createApolloServer(
     // A hash-only request carries no query text, so createHttpContext can't apply the login
     // check to it (#586). The frontend doesn't send persisted queries.
     persistedQueries: false,
+    // Refuses deeply nested queries before they run (#838).
+    validationRules: [queryDepthLimit()],
   });
 }

@@ -205,10 +205,6 @@ export interface QueryResolvers {
   // Action reactions
   actionReactions: ResolverFn<Common.Reaction[], unknown, { actionId: string }>;
 
-  // Search queries
-  searchContent: ResolverFn<Common.Content[], unknown, { text: string }>;
-  searchCreator: ResolverFn<Common.Creator[], unknown, { text: string }>;
-
   // Admin queries
   getBotReportedUsers: ResolverFn<Common.User[], unknown, { sortBy?: string; limit?: number }>;
 

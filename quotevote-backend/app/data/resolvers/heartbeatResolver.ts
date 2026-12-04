@@ -65,6 +65,29 @@ export function toPublicPresence(doc: {
   };
 }
 
+/**
+ * How an Invisible member looks to everyone else (#853): offline, with no status message, and
+ * no sign of activity. `lastSeen` stays at the moment they went Invisible (heartbeats don't
+ * move it), and `lastHeartbeat` is shown as that same moment, so they read like any member
+ * who went offline then.
+ */
+export function asSeenByOthers<
+  T extends {
+    status: Common.PresenceStatus;
+    statusMessage?: string | null;
+    lastHeartbeat?: Date | string | number | null;
+    lastSeen?: Date | string | number | null;
+  },
+>(presence: T): T {
+  if (presence.status !== 'invisible') return presence;
+  return {
+    ...presence,
+    status: 'offline',
+    statusMessage: null,
+    lastHeartbeat: presence.lastSeen ?? presence.lastHeartbeat,
+  };
+}
+
 export const heartbeatResolver = {
   Query: {
     getPresence: async (
@@ -94,11 +117,11 @@ export const heartbeatResolver = {
         !presence.lastHeartbeat ||
         Date.now() - new Date(presence.lastHeartbeat).getTime() > STALE_HEARTBEAT_MS;
       // Invisible members look offline to everyone else, as in the buddy list.
-      const hidden = !isSelf && presence.status === 'invisible';
-      if (stale || hidden || presence.status === 'offline') {
-        return { ...toPublicPresence(presence), status: 'offline', statusMessage: '' };
+      const shown = isSelf ? presence : asSeenByOthers(presence);
+      if (stale || shown.status === 'offline') {
+        return { ...toPublicPresence(shown), status: 'offline', statusMessage: '' };
       }
-      return toPublicPresence(presence);
+      return toPublicPresence(shown);
     },
   },
 
@@ -133,7 +156,11 @@ export const heartbeatResolver = {
             select: PRESENCE_RECORD_SELECT,
             data: {
               lastHeartbeat: now,
-              lastSeen: now,
+              // While Invisible, lastSeen stays at the moment they went Invisible (#853).
+              ...(existing.status === 'invisible' ||
+              (existing.status === 'offline' && existing.preferredStatus === 'invisible')
+                ? {}
+                : { lastSeen: now }),
               ...(existing.status === 'offline'
                 ? {
                     status:
@@ -198,6 +225,13 @@ export const heartbeatResolver = {
       const now = new Date();
 
       const normalizedStatus = status as Common.PresenceStatus;
+      // Staying Invisible (a new status message, say) changes nothing others can see, so
+      // lastSeen keeps the moment they went Invisible and no event goes out (#853).
+      const before = await context.prisma.presence.findUnique({
+        where: { userId },
+        select: { status: true },
+      });
+      const staysInvisible = before?.status === 'invisible' && normalizedStatus === 'invisible';
       const preferredStatus: Common.PresenceStatus =
         normalizedStatus === 'offline' ? 'online' : normalizedStatus;
       const updated = await context.prisma.presence.upsert({
@@ -218,9 +252,11 @@ export const heartbeatResolver = {
           preferredStatus,
           preferredStatusMessage: statusMessage,
           lastHeartbeat: now,
-          lastSeen: now,
+          ...(staysInvisible ? {} : { lastSeen: now }),
         },
       });
+
+      if (staysInvisible) return toPublicPresence(updated);
 
       await pubsub.publish(SUBSCRIPTION_EVENTS.PRESENCE_UPDATED, {
         presence: {

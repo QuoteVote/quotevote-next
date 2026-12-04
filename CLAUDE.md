@@ -9,7 +9,7 @@ Quote.Vote is an open-source, text-only social platform for thoughtful dialogue.
 - **`quotevote-frontend/`** — Next.js 16 frontend (React 19, TypeScript)
 - **`quotevote-backend/`** — Express 5 backend (TypeScript, Apollo Server, MongoDB)
 
-This codebase is a **complete migration** from a legacy React 17/Vite/JavaScript stack to modern Next.js 16/TypeScript.
+Quote.Vote 2.0 replaces the first version of the app (`quotevote-monorepo`), which is no longer developed.
 
 ## Commands
 
@@ -67,7 +67,7 @@ CI runs `lint`, `type-check`, and `test` (Jest) for both frontend and backend on
 - **State**: Zustand (`src/store/`) — no Redux, no provider wrappers needed
 - **Data fetching**: Apollo Client 4 for GraphQL (`src/lib/apollo/`, `src/graphql/`)
 - **Forms**: React Hook Form + Zod validation (e.g. `src/lib/validation/submitPostSchema.ts` for Create Quote)
-- **Testing**: Jest 30 + React Testing Library (unit, `src/__tests__/`); Playwright (E2E, `e2e/`)
+- **Testing**: Jest 29 + React Testing Library (unit, `src/__tests__/`); Playwright (E2E, `e2e/`)
 
 **Create Quote composer** (`src/components/SubmitPost/`): required title, body, and tag; optional citation and attribution; drafts in `sessionStorage`; POST disabled until Zod validation passes. E2E uses `E2E_PUBLIC_TAG_NAME` (see `quotevote-frontend/.env.e2e.example`).
 
@@ -106,7 +106,8 @@ quotevote-backend/app/
   data/utils/       # Auth, pubsub, logging utilities
   solid/            # Solid Pods integration
   types/            # All TypeScript type definitions (mandatory location)
-  __tests__/        # All test files (mandatory location)
+
+quotevote-backend/__tests__/  # All backend test files (mandatory location)
 ```
 
 ## Conventions
@@ -133,7 +134,7 @@ quotevote-backend/app/
 
 - Frontend unit tests go in `src/__tests__/` (subdirs: `foundation/`, `components/`, `utils/`)
 - Frontend E2E tests go in `e2e/` (`.spec.ts`; helpers in `e2e/helpers/`; env via `.env.e2e.local` from `.env.e2e.example`)
-- Backend tests go in `app/__tests__/` (subdirs: `unit/`, `integration/`, `utils/`)
+- Backend tests go in `quotevote-backend/__tests__/` (subdirs: `unit/`, `integration/`, `helpers/`); tests that need a real MongoDB are named `prisma-*.test.ts` and run with `pnpm test:prisma`
 - Unit tests use `.test.tsx` or `.test.ts`; E2E specs use `.spec.ts`
 
 ### Formatting

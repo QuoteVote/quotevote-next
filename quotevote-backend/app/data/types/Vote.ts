@@ -9,11 +9,8 @@ import type { GraphQLContext } from '~/types/graphql';
 import type * as Common from '~/types/common';
 import { DateScalar } from './scalars';
 import { UserType } from './User';
-import { PostType } from './Post';
 import { VoteTypeEnum } from './enums';
 
-import User from '../models/User';
-import Post from '../models/Post';
 
 export const VoteType: GraphQLObjectType<Common.Vote, GraphQLContext> = new GraphQLObjectType<
   Common.Vote,
@@ -37,11 +34,6 @@ export const VoteType: GraphQLObjectType<Common.Vote, GraphQLContext> = new Grap
     content: { type: GraphQLString },
     user: {
       type: UserType,
-      resolve: (vote) => (vote as Common.Vote & { user?: Common.User }).user ?? User.findById(vote.userId).lean(),
-    },
-    post: {
-      type: PostType,
-      resolve: (vote) => Post.findById(vote.postId).lean(),
     },
   }),
 });

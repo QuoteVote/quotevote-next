@@ -9,9 +9,6 @@ import { QuoteType } from './Quote';
 import { CommentType } from './Comment';
 import { ActivityEventTypeEnum } from './enums';
 
-import User from '../models/User';
-import Post from '../models/Post';
-import Vote from '../models/Vote';
 import {
   COMMENT_SELECT,
   QUOTE_SELECT,
@@ -40,12 +37,10 @@ export const ActivityType: GraphQLObjectType<ActivityShape, GraphQLContext> = ne
     postId: { type: GraphQLString },
     post: {
       type: PostType,
-      resolve: (act) => act.post ?? (act.postId ? Post.findById(act.postId).lean() : null),
     },
     voteId: { type: GraphQLString },
     vote: {
       type: VoteType,
-      resolve: (act) => act.vote ?? (act.voteId ? Vote.findById(act.voteId).lean() : null),
     },
     quoteId: { type: GraphQLString },
     quote: {
@@ -77,7 +72,6 @@ export const ActivityType: GraphQLObjectType<ActivityShape, GraphQLContext> = ne
     userId: { type: GraphQLString },
     user: {
       type: UserType,
-      resolve: (act) => act.user ?? User.findById(act.userId).lean(),
     },
   }),
 });

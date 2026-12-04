@@ -8,7 +8,11 @@ import type {
   BuddyWithPresenceResult,
 } from '~/types/graphql';
 import { isObjectId } from '~/data/resolvers/utils/common';
-import { PRESENCE_RECORD_SELECT, toPublicPresence } from '~/data/resolvers/heartbeatResolver';
+import {
+  asSeenByOthers,
+  PRESENCE_RECORD_SELECT,
+  toPublicPresence,
+} from '~/data/resolvers/heartbeatResolver';
 import { findBlockBetween, requireTargetUser } from '~/data/utils/userBlock';
 import { toPairKey } from '~/data/utils/rosterMigration';
 
@@ -109,12 +113,8 @@ export const buddyResolver = {
       const presenceMap = new Map(presences.map((p) => [p.userId, p]));
       return users.map((u) => {
         const p = presenceMap.get(u.id);
-        // Invisible users look offline to their buddies, with no status message.
-        const presence = p
-          ? toPublicPresence(
-              p.status === 'invisible' ? { ...p, status: 'offline', statusMessage: null } : p
-            )
-          : null;
+        // Invisible users look offline to their buddies, with no status message (#853).
+        const presence = p ? toPublicPresence(asSeenByOthers(p)) : null;
         return { user: toBuddyUser(u), presence };
       });
     },
