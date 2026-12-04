@@ -33,6 +33,10 @@ export const cleanupStalePresence = async (
     });
 
     for (const presence of stalePresences) {
+      // An Invisible member already looks offline to everyone, since the moment they went
+      // Invisible. Marking them offline now would give away when they actually left, so
+      // their lastSeen stays and no event goes out (#853).
+      const invisible = presence.status === 'invisible';
       // Mark offline for peers, but keep preferredStatus / preferredStatusMessage
       // (and statusMessage) so a refresh can restore the user's chosen status.
       const lastSeen = new Date();
@@ -41,7 +45,7 @@ export const cleanupStalePresence = async (
         select: { id: true },
         data: {
           status: 'offline',
-          lastSeen,
+          ...(invisible ? {} : { lastSeen }),
           ...(presence.preferredStatus == null && {
             preferredStatus: presence.status,
           }),
@@ -50,6 +54,8 @@ export const cleanupStalePresence = async (
           }),
         },
       });
+
+      if (invisible) continue;
 
       await pubsub.publish(SUBSCRIPTION_EVENTS.PRESENCE_UPDATED, {
         presence: {

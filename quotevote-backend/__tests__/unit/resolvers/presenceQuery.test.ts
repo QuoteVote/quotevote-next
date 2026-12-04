@@ -75,6 +75,35 @@ describe('heartbeatResolver Query.getPresence', () => {
     });
   });
 
+  it("hides an invisible member's live heartbeat from others (#853)", async () => {
+    const wentInvisible = new Date(now.getTime() - 3_600_000);
+    const ctx = mockContext({
+      presence: presenceRecord({
+        status: 'invisible',
+        lastSeen: wentInvisible,
+        lastHeartbeat: new Date(now.getTime() - 5_000),
+      }),
+    });
+
+    const result = await getPresence(ctx);
+
+    expect(result).toMatchObject({ status: 'offline', statusMessage: '' });
+    expect(result).toMatchObject({ lastSeen: wentInvisible, lastHeartbeat: wentInvisible });
+  });
+
+  it('shows you your own live heartbeat while invisible', async () => {
+    const heartbeat = new Date(now.getTime() - 5_000);
+    const ctx = mockContext({
+      viewer: otherId,
+      presence: presenceRecord({ status: 'invisible', lastHeartbeat: heartbeat }),
+    });
+
+    await expect(getPresence(ctx)).resolves.toMatchObject({
+      status: 'invisible',
+      lastHeartbeat: heartbeat,
+    });
+  });
+
   it('returns your own invisible status to you', async () => {
     const ctx = mockContext({
       presence: presenceRecord({ userId: viewerId, status: 'invisible' }),
