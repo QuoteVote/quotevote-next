@@ -213,6 +213,29 @@ describe('buddyResolver queries', () => {
     expect(sel).toEqual({ id: true, name: true, username: true, avatar: true });
   });
 
+  it("getBuddyList hides an invisible buddy's live heartbeat (#853)", async () => {
+    const wentInvisible = new Date('2026-01-15T11:00:00.000Z');
+    const m = mockContext();
+    m.prisma.buddyRelationship.findMany.mockResolvedValue([accepted[0]]);
+    m.prisma.user.findMany.mockResolvedValue([user(OTHER)]);
+    m.prisma.presence.findMany.mockResolvedValue([
+      {
+        id: 'p1',
+        userId: OTHER,
+        status: 'invisible',
+        statusMessage: 'busy',
+        lastSeen: wentInvisible,
+        lastHeartbeat: new Date('2026-01-15T11:59:55.000Z'),
+      },
+    ]);
+    const [buddy] = await getBuddyList({}, {}, m.context);
+    expect(buddy.presence).toMatchObject({
+      status: 'offline',
+      lastSeen: wentInvisible,
+      lastHeartbeat: wentInvisible,
+    });
+  });
+
   it('getBuddyList keeps online presence and shows the pair in both users lists', async () => {
     const m = mockContext(OTHER);
     m.prisma.buddyRelationship.findMany.mockResolvedValue([accepted[0]]);
