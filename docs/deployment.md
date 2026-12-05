@@ -30,6 +30,7 @@ The backend reads these settings. The first three are required.
 |---|---|
 | `DATABASE_URL` | The database, for Prisma. Must point at a replica set (`?replicaSet=...`). |
 | `MONGO_URI` | The same database, for the older Mongoose models. Use the same value as `DATABASE_URL`. |
+| `MONGODB_URI` | Set to the same value as `MONGO_URI` when enabling transactional email. The mail helper validates this alias before sending. |
 | `JWT_SECRET` | Signs sign-in tokens. The frontend needs the same value (see below). Without it, sign-in is insecure and the server logs an error. |
 | `NODE_ENV` | `production` in the image. The server only builds indexes when it starts with `development` or `test`; with any other value, or none, it never does (#730, #747). Elsewhere they're built on purpose with the steps below. |
 | `PORT` | Port to listen on. Defaults to 4000. |
