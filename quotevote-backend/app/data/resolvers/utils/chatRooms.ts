@@ -83,7 +83,8 @@ function toLastMessage(
         deleted: boolean | null;
       }
     | undefined,
-  usersById: Map<string, RoomUser>
+  usersById: Map<string, RoomUser>,
+  messageType: Common.MessageType
 ): Common.MessageRoomLastMessage | null {
   if (!row || row.deleted === true) return null;
   const sender = usersById.get(row.userId);
@@ -92,7 +93,8 @@ function toLastMessage(
     userId: row.userId,
     userName: sender?.name || sender?.username || row.userName || null,
     created: row.created,
-    readByOther: (row.readBy ?? []).some((id) => id !== row.userId),
+    // A post's chat shows no read receipts (#852).
+    readByOther: messageType === 'USER' && (row.readBy ?? []).some((id) => id !== row.userId),
   };
 }
 
@@ -264,7 +266,7 @@ export async function loadRoomViews(
       avatar,
       unreadMessages: unreadByRoom.get(room.id) ?? 0,
       lastMessageTime: latestByRoom.get(room.id) ?? room.lastActivity ?? undefined,
-      lastMessage: toLastMessage(lastByRoom.get(room.id), usersById),
+      lastMessage: toLastMessage(lastByRoom.get(room.id), usersById, room.messageType),
       postDetails: post
         ? {
             _id: post.id,

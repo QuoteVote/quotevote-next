@@ -158,6 +158,15 @@ export const MESSAGE_RECORD_SELECT = {
 
 export type MessageRecord = Prisma.MessageGetPayload<{ select: typeof MESSAGE_RECORD_SELECT }>;
 
+/**
+ * A message without its read receipts. A post's chat is public, so who read each message
+ * and when stays private there (#852); the reads are kept only for each reader's own
+ * unread count.
+ */
+export function withoutReads<T extends Common.Message>(message: T): T {
+  return { ...message, readBy: [], readByDetailed: [] };
+}
+
 export function toMessageEntity(record: MessageRecord): Common.Message {
   return {
     _id: record.id,

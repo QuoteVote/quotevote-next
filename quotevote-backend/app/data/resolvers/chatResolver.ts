@@ -15,6 +15,7 @@ import {
   MESSAGE_RECORD_SELECT,
   REACTION_SELECT,
   toMessageEntity,
+  withoutReads,
   toReaction,
   type MessageRecord,
 } from '~/data/resolvers/utils/commentsQuotes';
@@ -62,7 +63,8 @@ const MESSAGE_RATE_WINDOW_MS = 60_000;
 /**
  * What a room's history shows. A deleted message in a post's chat stays in
  * place as a note that its author deleted it; direct messages can't be deleted,
- * and the few legacy ones that were stay hidden.
+ * and the few legacy ones that were stay hidden. A post's chat shows no read
+ * receipts (#852).
  */
 function visibleMessages(
   messages: MessageRecord[],
@@ -70,9 +72,11 @@ function visibleMessages(
 ): Common.Message[] {
   if (messageType !== 'POST') return messages.filter(isLive).map(toMessageEntity);
   return messages.map((record) =>
-    isLive(record)
-      ? toMessageEntity(record)
-      : { ...toMessageEntity(record), title: undefined, text: DELETED_MESSAGE_TEXT }
+    withoutReads(
+      isLive(record)
+        ? toMessageEntity(record)
+        : { ...toMessageEntity(record), title: undefined, text: DELETED_MESSAGE_TEXT }
+    )
   );
 }
 
@@ -476,6 +480,8 @@ export const chatResolver = {
         });
       }
 
+      // In a post's chat the reads only clear the reader's own unread count (#852).
+      if (room.messageType === 'POST') return unread.map((m) => withoutReads(toMessageEntity(m)));
       return unread.map((message) => {
         const entity = toMessageEntity(message);
         return {
