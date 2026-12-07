@@ -6,6 +6,7 @@ jest.mock('~/data/resolvers/utils/notifications', () => ({
 import { chatResolver } from '~/data/resolvers/chatResolver';
 import { addNotification, hasUnreadNotification } from '~/data/resolvers/utils/notifications';
 import { MESSAGE_ROOM_SELECT } from '~/data/resolvers/utils/chatRooms';
+import { DELETED_MESSAGE_TEXT } from '~/data/resolvers/utils/messageWrites';
 import { MESSAGE_RECORD_SELECT, REACTION_SELECT } from '~/data/resolvers/utils/commentsQuotes';
 import { RATE_LIMIT_COLLECTION, resetExpiryIndexState } from '~/data/utils/rateLimiter';
 import { SUBSCRIPTION_EVENTS } from '~/types/graphql';
@@ -426,6 +427,40 @@ describe('deleteMessage', () => {
       where: { id: messageId },
       data: { deleted: true },
     });
+  });
+
+  it('tells open chats in the room the message is now a deleted note (#794)', async () => {
+    const context = createContext();
+    context.prisma.message.findUnique.mockResolvedValue(
+      record({ messageRoomId: postRoomId, title: 'Hi' })
+    );
+    context.prisma.messageRoom.findUnique.mockResolvedValue(postRoom());
+
+    await remove(context);
+
+    expect(context.pubsub.publish).toHaveBeenCalledTimes(1);
+    expect(context.pubsub.publish).toHaveBeenCalledWith(SUBSCRIPTION_EVENTS.MESSAGE_DELETED, {
+      message: expect.objectContaining({
+        _id: messageId,
+        messageRoomId: postRoomId,
+        userId: me,
+        title: undefined,
+        text: DELETED_MESSAGE_TEXT,
+        deleted: true,
+        mutation_type: 'DELETED',
+      }),
+    });
+  });
+
+  it('sends no event when the delete is refused', async () => {
+    const context = createContext();
+    context.prisma.message.findUnique.mockResolvedValue(
+      record({ messageRoomId: postRoomId, userId: bobId })
+    );
+    context.prisma.messageRoom.findUnique.mockResolvedValue(postRoom());
+
+    await expect(remove(context)).rejects.toThrow();
+    expect(context.pubsub.publish).not.toHaveBeenCalled();
   });
 
   it('never deletes a direct message', async () => {
