@@ -8,7 +8,11 @@ import {
   toPublicUser,
   type PrismaUserRecord,
 } from '~/data/utils/userPrismaMapper';
-import { MESSAGE_RECORD_SELECT, toMessageEntity } from '~/data/resolvers/utils/commentsQuotes';
+import {
+  MESSAGE_RECORD_SELECT,
+  toMessageEntity,
+  withoutReads,
+} from '~/data/resolvers/utils/commentsQuotes';
 
 export const ReactionType: GraphQLObjectType<Common.Reaction, GraphQLContext> =
   new GraphQLObjectType<Common.Reaction, GraphQLContext>({
@@ -39,7 +43,14 @@ export const ReactionType: GraphQLObjectType<Common.Reaction, GraphQLContext> =
             where: { id: rxn.messageId },
             select: MESSAGE_RECORD_SELECT,
           });
-          return message ? toMessageEntity(message) : null;
+          if (!message) return null;
+          // A post's chat shows no read receipts (#852).
+          const room = await context.prisma.messageRoom.findUnique({
+            where: { id: message.messageRoomId },
+            select: { messageType: true },
+          });
+          const entity = toMessageEntity(message);
+          return room?.messageType === 'USER' ? entity : withoutReads(entity);
         },
       },
     }),
