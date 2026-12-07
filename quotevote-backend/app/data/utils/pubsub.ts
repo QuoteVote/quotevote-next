@@ -2,6 +2,10 @@ import type { PubSub } from '../../types/graphql';
 
 type Listener = (payload: unknown) => void;
 
+/**
+ * Delivers events only to subscribers in this process, so the backend runs as one copy:
+ * a second copy's subscribers would miss them (#798, docs/deployment.md).
+ */
 class InMemoryPubSub implements PubSub {
   private readonly listeners = new Map<string, Map<number, Listener>>();
   private nextSubscriptionId = 1;

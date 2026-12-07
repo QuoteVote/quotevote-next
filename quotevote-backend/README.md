@@ -50,7 +50,7 @@ quotevote-next/
 ```
 
 - The HTTP GraphQL endpoint is **`/graphql`**. Apollo uses the executable schema in `app/data/schema.ts` and the context factory in `app/context.ts`.
-- GraphQL subscriptions use the WebSocket server in `app/subscriptions.ts`.
+- GraphQL subscriptions use the WebSocket server in `app/subscriptions.ts`. Their events are passed inside one process (`app/data/utils/pubsub.ts`), so the backend runs as a single copy until they go through a shared channel (#798). See [One backend copy](../docs/deployment.md#one-backend-copy).
 - Existing REST authentication endpoints include **`/auth/login`**, **`/auth/refresh`**, and **`/auth/register`**. Direct registration is intentionally refused; onboarding follows the invitation/access-request workflows.
 - **`GET /health`** returns a health response based on the current server's connection/shutdown state. The transitional implementation still checks Mongoose connectivity.
 - Resolvers should use the injected **`context.prisma`**. The application-level Prisma singleton belongs in startup, context construction, and utilities where direct access is explicitly justified.
