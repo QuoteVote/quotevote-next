@@ -374,6 +374,15 @@ export const chatResolver = {
         where: { id: message.id },
         data: { deleted: true },
       });
+      // Open chats replace it with the note the history shows, without a reload (#794).
+      const [note] = await attachMessageAuthors(
+        context.prisma,
+        visibleMessages([{ ...message, deleted: true }], room.messageType),
+        room.messageType
+      );
+      await context.pubsub.publish(SUBSCRIPTION_EVENTS.MESSAGE_DELETED, {
+        message: { ...note, mutation_type: 'DELETED' },
+      });
       return { _id: message.id };
     },
 
