@@ -1,12 +1,16 @@
 import type { PrismaClient } from '@prisma/client';
 import { logger } from '~/data/utils/logger';
+import { FINISHED_SIGNUP_WHERE } from '~/data/utils/userPrismaMapper';
 import type { Reputation, ReputationMetrics } from '~/types/common';
 
 // ============================================================================
 // Types
 // ============================================================================
 
-export type ReputationPrisma = Pick<PrismaClient, 'user' | 'post' | 'comment' | 'vote'>;
+export type ReputationPrisma = Pick<
+  PrismaClient,
+  'user' | 'post' | 'comment' | 'vote' | 'userInvite' | 'userReputation'
+>;
 
 export interface ReputationData {
   _userId: string;
@@ -100,7 +104,7 @@ export const calculateUserReputation = async (
       throw new Error('User not found');
     }
 
-    const inviteNetworkScore = await calculateInviteNetworkScore(userId);
+    const inviteNetworkScore = await calculateInviteNetworkScore(prisma, userId);
     const conductScore = await calculateConductScore(prisma, userId);
     const activityScore = await calculateActivityScore(prisma, userId);
 
@@ -132,17 +136,83 @@ export const calculateUserReputation = async (
   }
 };
 
+/** The highest overall reputation: each part is 0-500 and the weights add up to 1. */
+const MAX_OVERALL_SCORE = 500;
+
 /**
- * Calculate invite network score (0-500).
- * Based on invite acceptance rate, invitee quality, and network size.
+ * Calculate invite network score (0-500), from the invites the member sent (#884).
+ * Ported from the first version's reputationCalculator, mapped to 2.0's invite records:
+ *  - acceptance rate (0-200): accepted invites out of all invites sent
+ *  - invitee quality (0-200): the average stored overall reputation of the members who joined
+ *  - network size (0-100): 10 points per member who joined, up to 100
  *
- * Note: UserInvite and UserReputation models needed for full implementation.
- * Returns 0 until those models are migrated (issues 7.19+).
+ * An invite is `accepted` once its signup is finished; the invitee is the finished account with
+ * the invite's email. An invitee's quality is their stored overall score, or for a member with no
+ * stored row, their conduct and activity scores. The first version divided the invitee average by 1000, which capped the
+ * quality bonus at 100 on a 0-500 overall scale; it's divided by the real maximum here.
  */
-export const calculateInviteNetworkScore = async (_userId: string): Promise<number> => {
-  // TODO: Implement when UserInviteModel and UserReputationModel are migrated
-  void _userId;
-  return 0;
+export const calculateInviteNetworkScore = async (
+  prisma: ReputationPrisma,
+  userId: string
+): Promise<number> => {
+  const invites = await prisma.userInvite.findMany({
+    where: { invitedById: userId },
+    select: { email: true, status: true },
+  });
+  if (invites.length === 0) return 0;
+
+  const acceptedEmails = [
+    ...new Set(
+      invites.filter((i) => i.status === 'accepted').map((i) => i.email.trim().toLowerCase())
+    ),
+  ];
+  const joined =
+    acceptedEmails.length === 0
+      ? []
+      : await prisma.user.findMany({
+          where: { email: { in: acceptedEmails }, ...FINISHED_SIGNUP_WHERE },
+          select: { id: true },
+        });
+
+  let score = Math.round((acceptedEmails.length / invites.length) * 200);
+
+  if (joined.length > 0) {
+    const ids = joined.map((u) => u.id);
+    // Stored rows from the first version keep the owner in `_userId`, so read raw (see
+    // loadUserReputation). Nothing in 2.0 writes these rows yet.
+    const rows = (await prisma.userReputation.findRaw({
+      filter: {
+        $or: [
+          { _userId: { $in: ids.map((id) => ({ $oid: id })) } },
+          { userId: { $in: ids.map((id) => ({ $oid: id })) } },
+        ],
+      },
+      options: { projection: { _userId: 1, userId: 1, overallScore: 1 } },
+    })) as unknown as { _userId?: unknown; userId?: unknown; overallScore?: unknown }[];
+    const stored = new Map<string, number>();
+    for (const row of rows) {
+      const owner = rawId(row._userId) ?? rawId(row.userId);
+      if (owner) stored.set(owner, rawNumber(row.overallScore));
+    }
+    // A member with no stored row is scored on conduct and activity only, leaving out their
+    // own invite network so the calculation can't recurse through the invite tree.
+    const inviteeScores = await Promise.all(
+      ids.map(async (id) => {
+        const kept = stored.get(id);
+        if (kept !== undefined) return kept;
+        const [conduct, activity] = await Promise.all([
+          calculateConductScore(prisma, id),
+          calculateActivityScore(prisma, id),
+        ]);
+        return conduct * WEIGHTS.CONDUCT + activity * WEIGHTS.ACTIVITY;
+      })
+    );
+    const average = inviteeScores.reduce((sum, v) => sum + v, 0) / ids.length;
+    score += Math.round((Math.min(average, MAX_OVERALL_SCORE) / MAX_OVERALL_SCORE) * 200);
+  }
+
+  score += Math.min(joined.length * 10, 100);
+  return Math.min(score, 500);
 };
 
 /**
