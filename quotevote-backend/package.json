@@ -27,6 +27,7 @@
     "prisma:parity": "tsx scripts/check-replica-set.ts && tsx scripts/prisma-mongoose-parity.ts",
     "roster:audit": "tsx scripts/roster-audit.ts",
     "rooms:audit": "tsx scripts/broken-rooms-audit.ts",
+    "votes:recount": "tsx scripts/recount-vote-totals.ts",
     "db:model-indexes": "tsx scripts/model-indexes.ts",
     "roster:backfill": "tsx scripts/roster-backfill.ts",
     "roster:rollback": "tsx scripts/roster-rollback.ts",
