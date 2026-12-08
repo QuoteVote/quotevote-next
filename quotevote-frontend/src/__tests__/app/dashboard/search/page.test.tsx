@@ -17,4 +17,22 @@ describe('Dashboard catch-all: search/explore queries', () => {
     })
     expect(redirect).toHaveBeenCalledWith('/?q=civic+tech&tab=trending')
   })
+
+  it('redirects /dashboard/search to / instead of the missing /search (#883)', async () => {
+    await DashboardCatchAll({
+      params: Promise.resolve({ path: ['search'] }),
+      searchParams: Promise.resolve({ q: 'democracy' }),
+    })
+    expect(redirect).toHaveBeenCalledWith('/?q=democracy')
+  })
+
+  it('redirects /dashboard/search with no search to /', async () => {
+    await DashboardCatchAll({ params: Promise.resolve({ path: ['search'] }) })
+    expect(redirect).toHaveBeenCalledWith('/')
+  })
+
+  it('still maps other dashboard pages to their own path', async () => {
+    await DashboardCatchAll({ params: Promise.resolve({ path: ['searching'] }) })
+    expect(redirect).toHaveBeenCalledWith('/searching')
+  })
 })
