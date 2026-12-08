@@ -159,6 +159,26 @@ describe('activityResolver', () => {
       });
     });
 
+    it('covers the whole end day for a date-only end (#882)', async () => {
+      const ctx = mockContext();
+
+      await activityResolver.Query.activities(
+        null,
+        args({ startDateRange: '2026-09-12', endDateRange: '2026-09-12' }),
+        ctx
+      );
+
+      expect(ctx.prisma.activity.count).toHaveBeenCalledWith({
+        where: {
+          userId: profileId,
+          created: {
+            gte: new Date('2026-09-12T00:00:00Z'),
+            lt: new Date('2026-09-13T00:00:00Z'),
+          },
+        },
+      });
+    });
+
     it('rejects an invalid date range before querying', async () => {
       const ctx = mockContext();
 

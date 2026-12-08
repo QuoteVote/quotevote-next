@@ -5,6 +5,7 @@ import { hydrateActivities } from '~/data/resolvers/utils/hydrateActivities';
 import { escapeRegExp } from '~/data/resolvers/utils/common';
 import { logger } from '~/data/utils/logger';
 import { ActivityEventTypeValues } from '~/data/utils/constants';
+import { createdRange } from '~/data/utils/dateRange';
 import type * as Common from '~/types/common';
 import type { ActivityQueryArgs, GraphQLContext } from '~/types/graphql';
 
@@ -87,14 +88,8 @@ export const activityResolver = {
       }
 
       if (args.startDateRange && args.endDateRange) {
-        const start = new Date(args.startDateRange);
-        const end = new Date(args.endDateRange);
-        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-          throw new GraphQLError('Invalid date range', {
-            extensions: { code: 'BAD_USER_INPUT' },
-          });
-        }
-        where.created = { gte: start, lte: end };
+        // A date-only end covers the whole day (#882).
+        where.created = createdRange(args.startDateRange, args.endDateRange);
       }
 
       if (args.user_id) {
