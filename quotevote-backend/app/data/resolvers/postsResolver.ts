@@ -5,6 +5,7 @@ import { POST_RECORD_SELECT } from '~/data/utils/postPrismaMapper';
 import { TAG_RECORD_SELECT } from '~/data/utils/tagPrismaMapper';
 import { parseSearchQuery } from '../utils/parseSearchQuery';
 import { escapeRegExp, isObjectId } from './utils/common';
+import { createdRange } from '~/data/utils/dateRange';
 import type { GraphQLContext, PostDetail, PostQueryArgs } from '~/types/graphql';
 import { attachPostDetail, attachPostRelations, updateTrending } from './utils/posts';
 import { addUserToPostRoom } from './utils/messages';
@@ -158,18 +159,17 @@ async function buildPostQuery(
     if (parsed.textQuery) {
       andConditions.push({
         OR: [
-          { title: { contains: parsed.textQuery, mode: 'insensitive' } },
-          { text: { contains: parsed.textQuery, mode: 'insensitive' } },
+          // `contains` is a regex on MongoDB, so the text is escaped (#880).
+          { title: { contains: escapeRegExp(parsed.textQuery), mode: 'insensitive' } },
+          { text: { contains: escapeRegExp(parsed.textQuery), mode: 'insensitive' } },
         ],
       });
     }
   }
 
   if (args.startDateRange || args.endDateRange) {
-    where.created = {
-      ...(args.startDateRange ? { gte: new Date(args.startDateRange) } : {}),
-      ...(args.endDateRange ? { lte: new Date(args.endDateRange) } : {}),
-    };
+    // A date-only end covers the whole day (#882).
+    where.created = createdRange(args.startDateRange, args.endDateRange);
   }
 
   if (args.userId) {

@@ -252,20 +252,19 @@ describe('userResolver', () => {
       expect(ctx.prisma.user.findMany).not.toHaveBeenCalled();
     });
 
-    it('uses Prisma contains with mode insensitive for safe search', async () => {
+    it('escapes the search text, since contains is a regex on MongoDB (#880)', async () => {
       const ctx = mockContext();
       (ctx.prisma.user.findMany as jest.Mock).mockResolvedValue([
         { id: actorId, username: 'alice', accountStatus: 'active' },
       ]);
 
-      // Attempt injection — Prisma parameterizes this safely
-      const result = await userResolver.Query.searchUser(null, { queryName: '@.*' }, ctx);
+      const result = await userResolver.Query.searchUser(null, { queryName: '(@.*[' }, ctx);
 
       expect(ctx.prisma.user.findMany).toHaveBeenCalledWith({
         where: {
           OR: [
-            { name: { contains: '@.*', mode: 'insensitive' } },
-            { username: { contains: '@.*', mode: 'insensitive' } },
+            { name: { contains: '\\(@\\.\\*\\[', mode: 'insensitive' } },
+            { username: { contains: '\\(@\\.\\*\\[', mode: 'insensitive' } },
           ],
           ...FINISHED_SIGNUP_WHERE,
         },
