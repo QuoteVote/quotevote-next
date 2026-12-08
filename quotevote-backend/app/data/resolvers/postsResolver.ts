@@ -159,8 +159,9 @@ async function buildPostQuery(
     if (parsed.textQuery) {
       andConditions.push({
         OR: [
-          { title: { contains: parsed.textQuery, mode: 'insensitive' } },
-          { text: { contains: parsed.textQuery, mode: 'insensitive' } },
+          // `contains` is a regex on MongoDB, so the text is escaped (#880).
+          { title: { contains: escapeRegExp(parsed.textQuery), mode: 'insensitive' } },
+          { text: { contains: escapeRegExp(parsed.textQuery), mode: 'insensitive' } },
         ],
       });
     }

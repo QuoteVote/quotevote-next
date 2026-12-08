@@ -374,6 +374,29 @@ describe('postsResolver', () => {
         })
       );
     });
+
+    it('escapes plain search text, since contains is a regex on MongoDB (#880)', async () => {
+      const ctx = mockContext();
+      (ctx.prisma.post.count as jest.Mock).mockResolvedValue(0);
+      (ctx.prisma.post.findMany as jest.Mock).mockResolvedValue([]);
+
+      await postsResolver.Query.posts(null, { searchKey: '(a+ [x.*' }, ctx);
+
+      expect(ctx.prisma.post.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: [
+              {
+                OR: [
+                  { title: { contains: '\\(a\\+ \\[x\\.\\*', mode: 'insensitive' } },
+                  { text: { contains: '\\(a\\+ \\[x\\.\\*', mode: 'insensitive' } },
+                ],
+              },
+            ],
+          }),
+        })
+      );
+    });
   });
 
   describe('the date filter (#882)', () => {
