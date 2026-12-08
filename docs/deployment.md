@@ -5,7 +5,7 @@ Part of #175. This covers how the new backend (`quotevote-backend`) and the fron
 Three parts run together:
 
 - **MongoDB**, as a replica set. Prisma needs transactions, and MongoDB only allows them on a replica set. A single-node replica set works.
-- **The backend**, a container built from `quotevote-backend/Dockerfile`.
+- **The backend**, a container built from `quotevote-backend/Dockerfile`. Run **one copy** of it; see [One backend copy](#one-backend-copy).
 - **The frontend**, a Next.js build that talks to the backend over HTTP and WebSocket.
 
 ## Backend
@@ -48,6 +48,14 @@ The backend reads these settings. The first three are required.
 - **Health:** `GET /health` answers `{"status":"ok"}` once the server is listening. The image's Docker health check calls it, and the hosting platform's health check can too.
 - **Shutdown:** the server stops cleanly on `SIGTERM`, so a redeploy doesn't cut requests off midway.
 - **GraphQL:** served at `/graphql`, with subscriptions over WebSocket on the same path.
+
+### One backend copy
+
+Run the backend as a single copy (one replica or instance). Don't scale it out or turn on autoscaling.
+
+Live updates (new and deleted chat messages, typing, presence and notifications) are passed between connections inside the backend process (`app/data/utils/pubsub.ts`). With two copies, a member connected to one copy never gets the updates caused by a request that went to the other: their chat stops updating until they reload, with no error anywhere. The rest of the backend keeps its shared state in the database, so live updates are what ties it to one copy.
+
+To run more than one copy, live updates first need a shared channel between the copies, such as Redis pub/sub. That's tracked in #798. A redeploy that starts the new copy before stopping the old one is fine: live updates can be split only for the few seconds both run, and open connections move to the new copy when the old one stops.
 
 ## Frontend
 

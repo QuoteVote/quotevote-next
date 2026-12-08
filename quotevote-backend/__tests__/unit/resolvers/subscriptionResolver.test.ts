@@ -24,15 +24,16 @@ const createContext = (overrides: Partial<GraphQLContext> = {}): GraphQLContext 
   }) as unknown as GraphQLContext;
 
 describe('subscriptionResolver', () => {
-  it('subscribes to messages on the requested room', async () => {
+  it('subscribes to new and deleted messages on the requested room (#794)', async () => {
     const context = createContext();
     const subscribe = subscriptionResolver.Subscription.message.subscribe;
 
     await subscribe(null, { messageRoomId: 'room-1' }, context);
 
-    expect(context.pubsub.asyncIterableIterator).toHaveBeenCalledWith(
-      SUBSCRIPTION_EVENTS.MESSAGE_CREATED
-    );
+    expect(context.pubsub.asyncIterableIterator).toHaveBeenCalledWith([
+      SUBSCRIPTION_EVENTS.MESSAGE_CREATED,
+      SUBSCRIPTION_EVENTS.MESSAGE_DELETED,
+    ]);
   });
 
   it('filters message events to the requested room', async () => {

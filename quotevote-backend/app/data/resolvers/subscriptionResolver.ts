@@ -127,9 +127,11 @@ export const subscriptionResolver = {
       ): Promise<AsyncIterator<SubscriptionPayload>> => {
         await assertRoomSubscriptionAccess(context, args.messageRoomId);
         return filterIterator(
-          context.pubsub.asyncIterableIterator<SubscriptionPayload>(
-            SUBSCRIPTION_EVENTS.MESSAGE_CREATED
-          ),
+          // New messages, and deleted ones so open chats drop them (#794).
+          context.pubsub.asyncIterableIterator<SubscriptionPayload>([
+            SUBSCRIPTION_EVENTS.MESSAGE_CREATED,
+            SUBSCRIPTION_EVENTS.MESSAGE_DELETED,
+          ]),
           (payload) => matchesRoom(payload, args)
         );
       },
