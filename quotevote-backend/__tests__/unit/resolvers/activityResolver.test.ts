@@ -312,6 +312,19 @@ describe('activityResolver', () => {
       });
     });
 
+    it('escapes the search text, since contains is a regex on MongoDB (#880)', async () => {
+      const ctx = mockContext();
+
+      await activityResolver.Query.activities(null, args({ searchKey: '(a+ [x.' }), ctx);
+
+      expect(ctx.prisma.activity.count).toHaveBeenCalledWith({
+        where: {
+          content: { contains: '\\(a\\+ \\[x\\.', mode: 'insensitive' },
+          userId: profileId,
+        },
+      });
+    });
+
     it('applies the date range only when both ends are given', async () => {
       const ctx = mockContext();
 

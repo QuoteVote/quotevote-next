@@ -5,6 +5,7 @@ import { ApolloServerPluginDrainHttpServer } from '@apollo/server/plugin/drainHt
 import type { GraphQLContext } from '~/types/graphql';
 import { createErrorTrackingPlugin } from '~/lib/errorTracking';
 import { queryDepthLimit } from '~/data/utils/queryDepth';
+import { formatGraphQLError } from '~/data/utils/maskDatabaseErrors';
 
 /**
  * Builds the Apollo Server used for HTTP GraphQL requests.
@@ -33,5 +34,7 @@ export function createApolloServer(
     persistedQueries: false,
     // Refuses deeply nested queries before they run (#838).
     validationRules: [queryDepthLimit()],
+    // Database errors reach the client as a plain message, not Prisma's text (#880).
+    formatError: formatGraphQLError,
   });
 }
