@@ -2,6 +2,7 @@ import { GraphQLError } from 'graphql';
 import type { Prisma } from '@prisma/client';
 import { ACTIVITY_SELECT, toActivityEntity } from '~/data/resolvers/utils/activities';
 import { hydrateActivities } from '~/data/resolvers/utils/hydrateActivities';
+import { escapeRegExp } from '~/data/resolvers/utils/common';
 import { logger } from '~/data/utils/logger';
 import { ActivityEventTypeValues } from '~/data/utils/constants';
 import type * as Common from '~/types/common';
@@ -76,7 +77,8 @@ export const activityResolver = {
       // (same tradeoff as posts and user search).
       const searchKey = args.searchKey?.trim();
       if (searchKey) {
-        where.content = { contains: searchKey, mode: 'insensitive' };
+        // `contains` is a regex on MongoDB, so the text is escaped (#880).
+        where.content = { contains: escapeRegExp(searchKey), mode: 'insensitive' };
       }
 
       const events = normalizeActivityEvents(args.activityEvent);
