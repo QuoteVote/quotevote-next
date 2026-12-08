@@ -18,7 +18,10 @@ export default async function DashboardCatchAll({ params, searchParams }: Dashbo
   }
   const query = queryString.toString()
   const joined = path ? path.join('/') : ''
-  // /dashboard/explore -> / (explore was replaced by root)
-  const newPath = !joined || joined === 'explore' || joined.startsWith('explore/') ? '/' : `/${joined}`
+  // /dashboard/explore and /dashboard/search -> / (both were replaced by root, #883)
+  const toRoot =
+    !joined ||
+    ['explore', 'search'].some((page) => joined === page || joined.startsWith(`${page}/`))
+  const newPath = toRoot ? '/' : `/${joined}`
   redirect(query ? `${newPath}?${query}` : newPath)
 }

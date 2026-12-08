@@ -33,6 +33,15 @@ describe("next.config redirects", () => {
     expect(rule).toMatchObject({ permanent: false });
   });
 
+  it("redirects the first version's /search page to the feed at / (#883)", async () => {
+    const redirects = await nextConfig.redirects!();
+    const rule = redirects.find((r) => r.source === "/search");
+
+    expect(rule).toMatchObject({ destination: "/", permanent: false });
+    // No page claims /search, so the redirect is what serves it.
+    expect(fs.existsSync(path.join(APP_DIR, "search"))).toBe(false);
+  });
+
   it.each(LEGACY_EMAIL_PATHS)("has an /auths/%s page for the redirect to land on", (segment) => {
     expect(routeExists(segment)).toBe(true);
   });
