@@ -21,7 +21,7 @@ import {
   FINISHED_SIGNUP_WHERE,
   type PrismaUserRecord,
 } from '~/data/utils/userPrismaMapper';
-import { uniqueArrayObjects } from '~/data/resolvers/utils/common';
+import { escapeRegExp, uniqueArrayObjects } from '~/data/resolvers/utils/common';
 import { addNotification } from '~/data/resolvers/utils/notifications';
 import { calculateUserReputation, loadUserReputation } from '~/data/resolvers/utils/reputation';
 import { hasRole, requireRole } from '~/data/utils/requireRole';
@@ -327,14 +327,13 @@ export const userResolver = {
         return [];
       }
 
-      // Prisma's contains + mode: 'insensitive' is safe from injection —
-      // the string is parameterized, never interpreted as a pattern.
-      // This replaces the old Mongoose regex-escape approach.
+      // Prisma's `contains` on MongoDB is an unescaped `$regex`, so the text is escaped first:
+      // `(` or `[` would otherwise fail the query and `.` would match anything (#880).
       const users = await context.prisma.user.findMany({
         where: {
           OR: [
-            { name: { contains: queryName, mode: 'insensitive' } },
-            { username: { contains: queryName, mode: 'insensitive' } },
+            { name: { contains: escapeRegExp(queryName), mode: 'insensitive' } },
+            { username: { contains: escapeRegExp(queryName), mode: 'insensitive' } },
           ],
           // Unfinished accounts are named by their email address (#849).
           ...FINISHED_SIGNUP_WHERE,

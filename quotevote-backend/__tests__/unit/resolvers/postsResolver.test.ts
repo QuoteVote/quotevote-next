@@ -374,6 +374,63 @@ describe('postsResolver', () => {
         })
       );
     });
+
+    it('escapes plain search text, since contains is a regex on MongoDB (#880)', async () => {
+      const ctx = mockContext();
+      (ctx.prisma.post.count as jest.Mock).mockResolvedValue(0);
+      (ctx.prisma.post.findMany as jest.Mock).mockResolvedValue([]);
+
+      await postsResolver.Query.posts(null, { searchKey: '(a+ [x.*' }, ctx);
+
+      expect(ctx.prisma.post.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: [
+              {
+                OR: [
+                  { title: { contains: '\\(a\\+ \\[x\\.\\*', mode: 'insensitive' } },
+                  { text: { contains: '\\(a\\+ \\[x\\.\\*', mode: 'insensitive' } },
+                ],
+              },
+            ],
+          }),
+        })
+      );
+    });
+  });
+
+  describe('the date filter (#882)', () => {
+    it('covers the whole end day for a date-only end', async () => {
+      const ctx = mockContext();
+      (ctx.prisma.post.count as jest.Mock).mockResolvedValue(0);
+      (ctx.prisma.post.findMany as jest.Mock).mockResolvedValue([]);
+
+      await postsResolver.Query.posts(
+        null,
+        { startDateRange: '2026-09-12', endDateRange: '2026-09-12' },
+        ctx
+      );
+
+      expect(ctx.prisma.post.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            created: {
+              gte: new Date('2026-09-12T00:00:00Z'),
+              lt: new Date('2026-09-13T00:00:00Z'),
+            },
+          }),
+        })
+      );
+    });
+
+    it('rejects a date that is not a date', async () => {
+      const ctx = mockContext();
+
+      await expect(
+        postsResolver.Query.posts(null, { endDateRange: 'nope' }, ctx)
+      ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
+      expect(ctx.prisma.post.findMany).not.toHaveBeenCalled();
+    });
   });
 
   describe('Mutation.reportPost', () => {
