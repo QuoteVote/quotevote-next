@@ -56,6 +56,13 @@ const createNextConfig = (phase: string): NextConfig => {
           destination: "/auths/:path*",
           permanent: false,
         },
+        // The first version's main page was `/search`; old bookmarks and shared links still
+        // point there. The feed is `/`, and it reads the same `?q=` (#883).
+        {
+          source: "/search",
+          destination: "/",
+          permanent: false,
+        },
       ];
     },
 
