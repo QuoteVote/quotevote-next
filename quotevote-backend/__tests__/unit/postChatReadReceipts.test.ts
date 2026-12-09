@@ -63,6 +63,7 @@ const createContext = (userId: string | null = me) => ({
     message: {
       findUnique: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
+      findRaw: jest.fn().mockResolvedValue([]),
       groupBy: jest.fn().mockResolvedValue([]),
     },
     post: { findMany: jest.fn().mockResolvedValue([]) },
@@ -125,6 +126,7 @@ describe('post chat read receipts (#852)', () => {
   it("still marks a post chat read for the member's own unread count, but returns no reads", async () => {
     const context = createContext(me);
     context.prisma.messageRoom.findUnique.mockResolvedValue(postRoom());
+    context.prisma.message.findRaw.mockResolvedValue([{ _id: { $oid: messageId } }]);
     context.prisma.message.findMany.mockResolvedValue([record()]);
 
     const result = await chatResolver.Mutation.updateMessageReadBy(
@@ -200,5 +202,42 @@ describe('post chat read receipts (#852)', () => {
 
       expect((await messageOf(context)).readBy).toEqual([carolId]);
     });
+  });
+});
+
+describe('one page of chat history (#796)', () => {
+  const pageOf = (context: Context, roomId: string, limit: number) =>
+    chatResolver.Query.messages({}, { messageRoomId: roomId, limit }, context as never);
+
+  it("keeps a post chat's deleted messages, as notes, and caps a page at 100", async () => {
+    const context = createContext(me);
+    context.prisma.messageRoom.findUnique.mockResolvedValue(postRoom());
+
+    await pageOf(context, postRoomId, 500);
+
+    expect(context.prisma.message.findRaw).toHaveBeenCalledWith({
+      filter: { messageRoomId: { $oid: postRoomId } },
+      options: { sort: { created: -1, _id: -1 }, limit: 100, projection: { _id: 1 } },
+    });
+  });
+
+  it('leaves deleted messages out of a direct chat and returns at least one message', async () => {
+    const context = createContext(me);
+    context.prisma.messageRoom.findUnique.mockResolvedValue(room());
+
+    await pageOf(context, dmId, 0);
+
+    expect(context.prisma.message.findRaw).toHaveBeenCalledWith({
+      filter: { messageRoomId: { $oid: dmId }, deleted: { $ne: true } },
+      options: { sort: { created: -1, _id: -1 }, limit: 1, projection: { _id: 1 } },
+    });
+  });
+
+  it("returns nothing for a direct chat the caller isn't in", async () => {
+    const context = createContext(carolId);
+    context.prisma.messageRoom.findUnique.mockResolvedValue(room());
+
+    await expect(pageOf(context, dmId, 20)).resolves.toEqual([]);
+    expect(context.prisma.message.findRaw).not.toHaveBeenCalled();
   });
 });

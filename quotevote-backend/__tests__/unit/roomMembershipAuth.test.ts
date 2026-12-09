@@ -108,13 +108,31 @@ function buildPrisma() {
     message: {
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) => byId(messages, where.id)),
       findMany: jest.fn(
-        async ({ where }: { where: { messageRoomId: string | { in: string[] } } }) => {
-          const ids =
-            typeof where.messageRoomId === 'string'
-              ? [where.messageRoomId]
-              : where.messageRoomId.in;
+        async ({
+          where,
+        }: {
+          where: { messageRoomId?: string | { in: string[] }; id?: { in: string[] } };
+        }) => {
+          if (where.id) return messages.filter((message) => where.id?.in.includes(message.id));
+          const room = where.messageRoomId;
+          const ids = typeof room === 'string' ? [room] : (room?.in ?? []);
           return messages.filter((message) => ids.includes(message.messageRoomId));
         }
+      ),
+      // The read update asks for the unread messages in one room, by raw filter (#796).
+      findRaw: jest.fn(
+        async ({
+          filter,
+        }: {
+          filter: { messageRoomId: { $oid: string }; userId?: { $ne: { $oid: string } } };
+        }) =>
+          messages
+            .filter(
+              (message) =>
+                message.messageRoomId === filter.messageRoomId.$oid &&
+                message.userId !== filter.userId?.$ne.$oid
+            )
+            .map((message) => ({ _id: { $oid: message.id } }))
       ),
       updateMany: jest.fn(async () => ({ count: 1 })),
       create: jest.fn(async () => messages[0]),

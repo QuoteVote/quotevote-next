@@ -88,8 +88,9 @@ One of `NEXT_PUBLIC_SERVER_URL` or `NEXT_PUBLIC_GRAPHQL_ENDPOINT` is required, a
 A new deployment with its own empty database is set up once, inside the deployed backend, with `node dist/app/setup.js`:
 
 1. **Indexes:** `node dist/app/setup.js indexes --apply`
-2. **First administrator:** `node dist/app/setup.js admin`
-3. **Starting content, if any:** `node dist/app/setup.js demo <file.json>`
+2. **Database version:** `node dist/app/setup.js upgrade --apply`
+3. **First administrator:** `node dist/app/setup.js admin`
+4. **Starting content, if any:** `node dist/app/setup.js demo <file.json>`
 
 Each step is safe to run twice. See [instance-setup.md](backend/instance-setup.md).
 
@@ -105,11 +106,21 @@ The new backend runs against the database the current (legacy) API has been writ
 Then:
 
 5. Deploy the backend with the live database settings, and wait for `/health`.
-6. Build the frontend against the new backend's address and deploy it.
-7. Run the smoke test steps on the live site: sign in, the home feed, a post with its discussion, voting, a profile, messages and notifications. The automated version is in `quotevote-frontend/e2e/SMOKE.md`.
-8. Watch error tracking and the backend logs.
+6. **Database version:** `node dist/app/setup.js upgrade`, then `--apply`. It records the 2.0 baseline and changes no data. See [database-upgrades.md](backend/database-upgrades.md).
+7. Build the frontend against the new backend's address and deploy it.
+8. Run the smoke test steps on the live site: sign in, the home feed, a post with its discussion, voting, a profile, messages and notifications. The automated version is in `quotevote-frontend/e2e/SMOKE.md`.
+9. Watch error tracking and the backend logs.
 
 Nothing in the switch runs `prisma db push`. It would change the indexes the current API relies on.
+
+## Upgrading to a new release
+
+1. Back up the database.
+2. Deploy the new backend and wait for `/health`.
+3. Run `node dist/app/setup.js upgrade` to see what the release changes, then `--apply`. If the release has no new steps, it says `Up to date. Nothing to run.`
+4. Deploy the frontend.
+
+See [database-upgrades.md](backend/database-upgrades.md).
 
 ## Rolling back
 

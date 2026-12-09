@@ -4,6 +4,7 @@
  *   setup indexes [--apply]   the indexes the backend needs (report only without --apply)
  *   setup admin               the first administrator; asks, password hidden
  *   setup demo <file.json>    starting tags and posts, posted by the first administrator
+ *   setup upgrade [--apply]   database upgrade steps for this release (report only without --apply)
  *
  * Prints names and counts only, never passwords or record contents.
  */
@@ -21,9 +22,12 @@ import {
   needsAttention,
 } from '~/data/utils/uniqueIndexes';
 import { createFirstAdmin, parseDemoContent, seedDemoContent } from '~/setup/instanceSetup';
+import { formatUpgradeResult, upgradeDatabase } from '~/data/utils/databaseUpgrade';
+import { UPGRADE_STEPS } from '~/data/upgrades/steps';
 import type { UniqueIndexModel } from '~/types/uniqueIndexes';
 
-const USAGE = 'usage: setup indexes [--apply] | setup admin | setup demo <file.json>';
+const USAGE =
+  'usage: setup indexes [--apply] | setup admin | setup demo <file.json> | setup upgrade [--apply]';
 
 async function indexes(apply: boolean): Promise<void> {
   const uri = process.env.MONGO_URI || process.env.DATABASE_URL;
@@ -121,12 +125,24 @@ async function demo(file: string | undefined): Promise<void> {
   );
 }
 
+/** Database upgrade steps (#879); see docs/backend/database-upgrades.md. */
+async function upgrade(apply: boolean): Promise<void> {
+  const result = await upgradeDatabase({
+    run: (command) => prisma.$runCommandRaw(command as Prisma.InputJsonObject),
+    steps: UPGRADE_STEPS,
+    apply,
+    log: (line) => console.log(line),
+  });
+  formatUpgradeResult(result).forEach((line) => console.log(line));
+}
+
 export async function run(argv: string[]): Promise<void> {
   const [step, arg] = argv;
   try {
     if (step === 'indexes') await indexes(argv.includes('--apply'));
     else if (step === 'admin') await admin();
     else if (step === 'demo') await demo(arg);
+    else if (step === 'upgrade') await upgrade(argv.includes('--apply'));
     else throw new Error(USAGE);
   } finally {
     await prisma.$disconnect();

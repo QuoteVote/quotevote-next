@@ -38,6 +38,7 @@
     "data:check": "tsx scripts/data-check.ts",
     "db:unique-indexes": "tsx scripts/unique-indexes.ts",
     "setup:instance": "tsx app/setup.ts",
+    "db:upgrade": "tsx app/setup.ts upgrade",
     "sendgrid:mock": "tsx scripts/sendgrid-mock-server.ts",
     "postinstall": "prisma generate --schema=./prisma/schema"
   },

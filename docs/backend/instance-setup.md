@@ -1,6 +1,6 @@
 # Setting up a new instance
 
-A new instance (its own backend, database and frontend) starts with an empty database. Three steps get it ready: the indexes, the first administrator, and optionally some starting tags and posts. Each step is safe to run twice.
+A new instance (its own backend, database and frontend) starts with an empty database. Four steps get it ready: the indexes, the database version, the first administrator, and optionally some starting tags and posts. Each step is safe to run twice.
 
 The setup ships with the backend, so it runs inside the deployed container as well as from a checkout:
 
@@ -20,7 +20,15 @@ node dist/app/setup.js indexes --apply   # build what's missing
 
 The same checks as the switch steps: the model indexes (`pnpm db:model-indexes`, including the collections only Prisma uses) and the unique indexes (`pnpm db:unique-indexes`). Any conflict, or records that would break a unique index, stops it before anything is changed. Nothing is ever dropped. See [model-indexes.md](model-indexes.md).
 
-## 2. First administrator
+## 2. Database version
+
+```bash
+node dist/app/setup.js upgrade --apply
+```
+
+Records that the database follows the Quote.Vote 2.0 layout, so later releases can upgrade it the same way as every other instance. On a new database it changes nothing else. See [database-upgrades.md](database-upgrades.md).
+
+## 3. First administrator
 
 ```bash
 node dist/app/setup.js admin
@@ -33,7 +41,7 @@ Asks for the email, username, display name and password (hidden, 12 characters o
 
 Further administrators and staff roles are given from the app once this one can sign in.
 
-## 3. Starting tags and posts (optional)
+## 4. Starting tags and posts (optional)
 
 ```bash
 node dist/app/setup.js demo content.json
