@@ -32,6 +32,11 @@ export function MobileTabBar({
   onSignIn,
 }: MobileTabBarProps) {
   const unreadNotifications = counts.unreadNotifications;
+  // Messages and Notifications open over the current page without changing the URL. While one is
+  // open it is the only active tab; the page's tab lights up again when the overlay closes (#888).
+  const overlayOpen = panels.chatOpen || panels.notificationsOpen;
+  const homeOn = homeActive && !overlayOpen;
+  const profileOn = profileActive && !overlayOpen;
   return (
     <nav
       className={cn(
@@ -45,9 +50,9 @@ export function MobileTabBar({
       <Link
         href="/"
         onClick={onHome}
-        className={cn(TAB, homeActive && TAB_ON)}
+        className={cn(TAB, homeOn && TAB_ON)}
         aria-label="Home"
-        aria-current={homeActive ? "page" : undefined}
+        aria-current={homeOn ? "page" : undefined}
       >
         <House className="size-[22px]" aria-hidden="true" />
         <TabLabel>Home</TabLabel>
@@ -97,19 +102,16 @@ export function MobileTabBar({
       {user ? (
         <Link
           href="/profile"
-          className={cn(TAB, profileActive && TAB_ON)}
+          className={cn(TAB, profileOn && TAB_ON)}
           aria-label="Profile"
-          aria-current={profileActive ? "page" : undefined}
+          aria-current={profileOn ? "page" : undefined}
           data-testid="user-profile-menu"
         >
           <DisplayAvatar
             avatar={user.avatar}
             username={user.avatarSeed}
             size={24}
-            className={cn(
-              "size-6",
-              profileActive && "ring-2 ring-[var(--shell-tab-on)] ring-offset-1"
-            )}
+            className={cn("size-6", profileOn && "ring-2 ring-[var(--shell-tab-on)] ring-offset-1")}
           />
           <TabLabel>Profile</TabLabel>
         </Link>

@@ -75,6 +75,7 @@ const createContext = (userId: string | null = me) => ({
     message: {
       findUnique: jest.fn(),
       findMany: jest.fn().mockResolvedValue([]),
+      findRaw: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
@@ -558,14 +559,37 @@ describe('updateMessageReadBy', () => {
       .map(([command]) => command)
       .find((command) => command.update === collection);
 
+  /** The unread messages the database returns: their ids, then the records. */
+  const withUnread = (context: ReturnType<typeof createContext>, records: unknown[]) => {
+    context.prisma.message.findRaw.mockResolvedValueOnce(
+      (records as { id: string }[]).map((m) => ({ _id: { $oid: m.id } }))
+    );
+    context.prisma.message.findMany.mockResolvedValueOnce(records);
+  };
+
+  it('asks the database only for unread messages, not the whole history (#796)', async () => {
+    const context = createContext();
+    context.prisma.messageRoom.findUnique.mockResolvedValue(room());
+
+    await read(context);
+
+    // `$ne` also matches legacy messages with no readBy or deleted field.
+    expect(context.prisma.message.findRaw.mock.calls[0][0]).toEqual({
+      filter: {
+        messageRoomId: { $oid: dmId },
+        userId: { $ne: { $oid: me } },
+        readBy: { $ne: { $oid: me } },
+        deleted: { $ne: true },
+      },
+      options: { projection: { _id: 1 } },
+    });
+  });
+
   it('marks messages from others as read, including legacy ones with no readBy', async () => {
     const context = createContext();
     context.prisma.messageRoom.findUnique.mockResolvedValue(room());
-    context.prisma.message.findMany.mockResolvedValue([
-      record({ id: 'mine', userId: me }),
-      record({ id: 'seen', userId: bobId, readBy: [me] }),
+    withUnread(context, [
       record({ id: 'legacy', userId: bobId, readBy: undefined }),
-      record({ id: 'gone', userId: bobId, deleted: true }),
       record({ id: 'new', userId: bobId }),
     ]);
 
@@ -600,7 +624,7 @@ describe('updateMessageReadBy', () => {
     const context = createContext();
     context.prisma.messageRoom.findUnique.mockResolvedValue(room());
     const earlier = { userId: bobId, readAt: new Date('2026-11-01T10:00:00Z') };
-    context.prisma.message.findMany.mockResolvedValue([
+    withUnread(context, [
       record({ id: 'new', userId: bobId, readByDetailed: [earlier] }),
       record({ id: 'legacy', userId: bobId, readBy: undefined, readByDetailed: undefined }),
     ]);
@@ -622,9 +646,16 @@ describe('updateMessageReadBy', () => {
   it('records the last message as seen when nothing is unread', async () => {
     const context = createContext();
     context.prisma.messageRoom.findUnique.mockResolvedValue(room());
-    context.prisma.message.findMany.mockResolvedValue([record({ id: 'mine', userId: me })]);
+    // Nothing unread, then the newest message the reader can see.
+    context.prisma.message.findRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ _id: { $oid: 'mine' } }]);
 
     await expect(read(context)).resolves.toEqual([]);
+    expect(context.prisma.message.findRaw.mock.calls[1][0]).toEqual({
+      filter: { messageRoomId: { $oid: dmId }, deleted: { $ne: true } },
+      options: { sort: { created: -1, _id: -1 }, limit: 1, projection: { _id: 1 } },
+    });
     expect(context.prisma.message.updateMany).not.toHaveBeenCalled();
     expect(JSON.stringify(context.prisma.$runCommandRaw.mock.calls[0][0])).toContain(
       `{"${me}":{"$oid":"mine"}}`
@@ -637,6 +668,7 @@ describe('updateMessageReadBy', () => {
 
     await expect(read(context)).resolves.toEqual([]);
     expect(context.prisma.message.findMany).not.toHaveBeenCalled();
+    expect(context.prisma.message.findRaw).not.toHaveBeenCalled();
     expect(context.prisma.$runCommandRaw).not.toHaveBeenCalled();
   });
 });

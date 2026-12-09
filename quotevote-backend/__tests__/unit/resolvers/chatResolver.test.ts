@@ -426,7 +426,7 @@ describe('chatResolver Prisma queries', () => {
 
     expect(context.prisma.message.findMany).toHaveBeenCalledWith({
       where: { messageRoomId: 'room-1' },
-      orderBy: { created: 'asc' },
+      orderBy: [{ created: 'asc' }, { id: 'asc' }],
       select: MESSAGE_RECORD_SELECT,
     });
     expect(messages[0]).toMatchObject({
@@ -527,7 +527,7 @@ describe('chatResolver Prisma queries', () => {
     });
     expect(context.prisma.message.findMany).toHaveBeenCalledWith({
       where: { messageRoomId: 'room-1' },
-      orderBy: { created: 'asc' },
+      orderBy: [{ created: 'asc' }, { id: 'asc' }],
       select: MESSAGE_RECORD_SELECT,
     });
     expect(messages).toEqual([]);
@@ -645,7 +645,7 @@ describe('chatResolver Prisma queries', () => {
     });
     expect(context.prisma.message.findMany).toHaveBeenCalledWith({
       where: { messageRoomId: 'post-room' },
-      orderBy: { created: 'asc' },
+      orderBy: [{ created: 'asc' }, { id: 'asc' }],
       select: MESSAGE_RECORD_SELECT,
     });
   });
@@ -717,7 +717,7 @@ describe('chatResolver Prisma queries', () => {
     ]);
     expect(context.prisma.message.findMany).toHaveBeenCalledWith({
       where: { messageRoomId: 'post-room' },
-      orderBy: { created: 'asc' },
+      orderBy: [{ created: 'asc' }, { id: 'asc' }],
       select: MESSAGE_RECORD_SELECT,
     });
   });

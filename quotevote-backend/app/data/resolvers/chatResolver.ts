@@ -1,6 +1,12 @@
 import { GraphQLError } from 'graphql';
+import type { Prisma } from '@prisma/client';
 import type * as Common from '~/types/common';
-import { SUBSCRIPTION_EVENTS, type GraphQLContext, type TypingPayload } from '~/types/graphql';
+import {
+  SUBSCRIPTION_EVENTS,
+  type GraphQLContext,
+  type MessagesArgs,
+  type TypingPayload,
+} from '~/types/graphql';
 import type { MessageSearchResult } from '~/data/types/MessageSearch';
 import { attachMessageAuthors, getReadableMessageRoom } from './utils/messages';
 import { isLive } from '~/data/resolvers/utils/batchLoad';
@@ -66,6 +72,61 @@ const MESSAGE_RATE_WINDOW_MS = 60_000;
  * and the few legacy ones that were stay hidden. A post's chat shows no read
  * receipts (#852).
  */
+/** The most messages one page of chat history returns (#796). */
+export const MAX_MESSAGE_PAGE = 100;
+
+type RawId = { _id: { $oid: string } };
+
+/** Loads the given messages, oldest first. */
+async function loadMessagesById(context: GraphQLContext, rows: RawId[]): Promise<MessageRecord[]> {
+  if (rows.length === 0) return [];
+  return context.prisma.message.findMany({
+    where: { id: { in: rows.map((row) => row._id.$oid) } },
+    orderBy: [{ created: 'asc' }, { id: 'asc' }],
+    select: MESSAGE_RECORD_SELECT,
+  });
+}
+
+/**
+ * One page of a room's history: the newest `limit` messages older than `before`, oldest first.
+ * Direct chats leave deleted messages out, as the full history does; a post's chat keeps them
+ * so they can show as a note. The filter is raw because `$ne: true` also keeps legacy messages
+ * with no `deleted` field, which Prisma's filters drop.
+ */
+async function loadMessagePage(
+  context: GraphQLContext,
+  room: { id: string; messageType: Common.MessageType },
+  limit: number,
+  before: string | null | undefined
+): Promise<MessageRecord[]> {
+  const take = Math.min(Math.max(Math.trunc(limit), 1), MAX_MESSAGE_PAGE);
+  const filter: Prisma.InputJsonObject & Record<string, Prisma.InputJsonValue> = {
+    messageRoomId: { $oid: room.id },
+  };
+  if (room.messageType !== 'POST') filter.deleted = { $ne: true };
+  if (before) {
+    const cursor = isObjectId(before)
+      ? await context.prisma.message.findFirst({
+          where: { id: before, messageRoomId: room.id },
+          select: { id: true, created: true },
+        })
+      : null;
+    if (!cursor) {
+      throw new GraphQLError('Invalid message cursor', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+    // Messages sent in the same millisecond are ordered by id, so none is skipped or repeated.
+    const created = { $date: cursor.created.toISOString() };
+    filter.$or = [{ created: { $lt: created } }, { created, _id: { $lt: { $oid: cursor.id } } }];
+  }
+  const rows = (await context.prisma.message.findRaw({
+    filter,
+    options: { sort: { created: -1, _id: -1 }, limit: take, projection: { _id: 1 } },
+  })) as unknown as RawId[];
+  return loadMessagesById(context, rows);
+}
+
 function visibleMessages(
   messages: MessageRecord[],
   messageType: Common.MessageType
@@ -148,18 +209,26 @@ export const chatResolver = {
 
     messages: async (
       _parent: unknown,
-      args: { messageRoomId: string },
+      args: MessagesArgs,
       context: GraphQLContext
     ): Promise<Common.MessageWithAuthor[]> => {
       const room = await getReadableMessageRoom(context.prisma, args.messageRoomId, context.userId);
       if (!room) return [];
       // Legacy messages have no createdAt/updatedAt and may lack `deleted`, so read
       // the safe columns and check the flag in code.
-      const messages = await context.prisma.message.findMany({
-        where: { messageRoomId: args.messageRoomId },
-        orderBy: { created: 'asc' },
-        select: MESSAGE_RECORD_SELECT,
-      });
+      const messages =
+        args.limit == null
+          ? await context.prisma.message.findMany({
+              where: { messageRoomId: args.messageRoomId },
+              orderBy: [{ created: 'asc' }, { id: 'asc' }],
+              select: MESSAGE_RECORD_SELECT,
+            })
+          : await loadMessagePage(
+              context,
+              { id: args.messageRoomId, messageType: room.messageType },
+              args.limit,
+              args.before
+            );
       return attachMessageAuthors(
         context.prisma,
         visibleMessages(messages, room.messageType),
@@ -406,17 +475,19 @@ export const chatResolver = {
       const room = await findRoom(context.prisma, args.messageRoomId);
       if (!room || !room.userIds.includes(userId)) return [];
 
-      const messages = (
-        await context.prisma.message.findMany({
-          where: { messageRoomId: room.id },
-          orderBy: { created: 'asc' },
-          select: MESSAGE_RECORD_SELECT,
-        })
-      ).filter(isLive);
-      // Read state is checked in code: legacy messages may have no readBy.
-      const unread = messages.filter(
-        (message) => message.userId !== userId && !(message.readBy ?? []).includes(userId)
-      );
+      // Only the messages the reader hasn't read, not the whole history (#796). Raw, because
+      // `$ne` also matches legacy messages with no `readBy` or `deleted` field at all, which
+      // Prisma's filters don't.
+      const unreadRows = (await context.prisma.message.findRaw({
+        filter: {
+          messageRoomId: { $oid: room.id },
+          userId: { $ne: { $oid: userId } },
+          readBy: { $ne: { $oid: userId } },
+          deleted: { $ne: true },
+        },
+        options: { projection: { _id: 1 } },
+      })) as unknown as RawId[];
+      const unread = await loadMessagesById(context, unreadRows);
       // When it was read goes next to who read it (`readByDetailed`, the legacy field), so a
       // conversation can say "Seen" with the time. Earlier entries stay as they are.
       const readAt = new Date();
@@ -449,8 +520,15 @@ export const chatResolver = {
         });
       }
 
-      const lastSeen = unread[unread.length - 1] ?? messages[messages.length - 1];
-      if (lastSeen) {
+      // With nothing unread, the newest message the reader can see.
+      const [newest] = unread.length
+        ? []
+        : ((await context.prisma.message.findRaw({
+            filter: { messageRoomId: { $oid: room.id }, deleted: { $ne: true } },
+            options: { sort: { created: -1, _id: -1 }, limit: 1, projection: { _id: 1 } },
+          })) as unknown as RawId[]);
+      const lastSeenId = unread[unread.length - 1]?.id ?? newest?._id.$oid;
+      if (lastSeenId) {
         // lastSeenMessages is a map keyed by member id; legacy rooms may not have it.
         await context.prisma.$runCommandRaw({
           update: 'messagerooms',
@@ -469,7 +547,7 @@ export const chatResolver = {
                             {},
                           ],
                         },
-                        { [userId]: { $oid: lastSeen.id } },
+                        { [userId]: { $oid: lastSeenId } },
                       ],
                     },
                   },
@@ -577,7 +655,7 @@ export const chatResolver = {
       // the safe columns and check the flag in code.
       const messages = await context.prisma.message.findMany({
         where: { messageRoomId: parent._id },
-        orderBy: { created: 'asc' },
+        orderBy: [{ created: 'asc' }, { id: 'asc' }],
         select: MESSAGE_RECORD_SELECT,
       });
       return attachMessageAuthors(

@@ -12,6 +12,13 @@ import type { GraphQLPost } from '~/data/utils/postPrismaMapper';
  * PubSub type from graphql-subscriptions
  * Using generic type to avoid requiring the package as a dependency
  */
+/** Arguments of the `messages` query (#796). */
+export interface MessagesArgs {
+  messageRoomId: string;
+  limit?: number | null;
+  before?: string | null;
+}
+
 export interface PubSub {
   publish(triggerName: string, payload: unknown): Promise<void>;
   subscribe(triggerName: string, onMessage: (message: unknown) => void): Promise<number>;
@@ -187,7 +194,7 @@ export interface QueryResolvers {
   notificationHistory: ResolverFn<Common.Notification[], unknown, { limit?: number | null }>;
 
   // Message queries
-  messages: ResolverFn<Common.Message[], unknown, { messageRoomId: string }>;
+  messages: ResolverFn<Common.Message[], unknown, MessagesArgs>;
   messageRoom: ResolverFn<Common.MessageRoom | null, unknown, { otherUserId: string }>;
   messageRooms: ResolverFn<Common.MessageRoom[]>;
   messageReactions: ResolverFn<Common.Reaction[], unknown, { messageId: string }>;
