@@ -185,14 +185,21 @@ describe("MobileTopBar", () => {
 });
 
 describe("MobileTabBar", () => {
-  function renderTabBar(overrides: { hidden?: boolean; homeActive?: boolean } = {}) {
-    render(
+  function tabBar(
+    overrides: {
+      hidden?: boolean;
+      homeActive?: boolean;
+      profileActive?: boolean;
+      panels?: Partial<ShellPanels>;
+    } = {}
+  ) {
+    return (
       <MobileTabBar
         user={user}
         counts={{ unreadMessages: 2, unreadNotifications: 0 }}
-        panels={makePanels()}
+        panels={makePanels(overrides.panels)}
         homeActive={overrides.homeActive ?? true}
-        profileActive={false}
+        profileActive={overrides.profileActive ?? false}
         createActive={false}
         hidden={overrides.hidden ?? false}
         onHome={jest.fn()}
@@ -201,6 +208,39 @@ describe("MobileTabBar", () => {
       />
     );
   }
+
+  function renderTabBar(overrides: Parameters<typeof tabBar>[0] = {}) {
+    return render(tabBar(overrides));
+  }
+
+  const isOn = (el: HTMLElement) => el.className.includes("text-[var(--shell-tab-on)]");
+
+  it("makes Messages the only active tab while its overlay is open (#888)", () => {
+    renderTabBar({ panels: { chatOpen: true } });
+    const home = screen.getByRole("link", { name: "Home" });
+    const messages = screen.getByRole("button", { name: "Messages" });
+    expect(home).not.toHaveAttribute("aria-current");
+    expect(isOn(home)).toBe(false);
+    expect(messages).toHaveAttribute("aria-expanded", "true");
+    expect(isOn(messages)).toBe(true);
+  });
+
+  it("makes Notifications the only active tab while its overlay is open", () => {
+    renderTabBar({ homeActive: false, profileActive: true, panels: { notificationsOpen: true } });
+    const profile = screen.getByRole("link", { name: "Profile" });
+    expect(profile).not.toHaveAttribute("aria-current");
+    expect(isOn(profile)).toBe(false);
+    expect(isOn(screen.getByRole("button", { name: /Notifications/ }))).toBe(true);
+  });
+
+  it("gives the page's tab back when the overlay closes", () => {
+    const { rerender } = renderTabBar({ panels: { chatOpen: true } });
+    rerender(tabBar({ panels: { chatOpen: false } }));
+    const home = screen.getByRole("link", { name: "Home" });
+    expect(home).toHaveAttribute("aria-current", "page");
+    expect(isOn(home)).toBe(true);
+    expect(isOn(screen.getByRole("button", { name: "Messages" }))).toBe(false);
+  });
 
   it("marks the current tab", () => {
     renderTabBar();
