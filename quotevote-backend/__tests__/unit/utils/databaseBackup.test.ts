@@ -183,3 +183,63 @@ describe('database backup helpers (#870)', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe('database backup edge cases (#870)', () => {
+  let dir: string;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backup-edge-'));
+  });
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it('allows a restore when no live database is set', () => {
+    expect(
+      checkRestoreTarget({
+        sourceDatabase: 'live',
+        targetUrl: 'mongodb://db1:27017/live_copy',
+        targetCollections: [],
+      })
+    ).toBeNull();
+  });
+
+  it('allows the same database name on the live host only when it differs from the source', () => {
+    expect(
+      checkRestoreTarget({
+        sourceDatabase: 'live',
+        liveUrl: 'mongodb://db1:27017/live',
+        targetUrl: 'mongodb://db1:27017/other',
+        targetCollections: [],
+      })
+    ).toBeNull();
+  });
+
+  it('skips empty chunks while encrypting', async () => {
+    const chunks: Buffer[] = [];
+    const source = Readable.from([Buffer.alloc(0), Buffer.from('abc')]);
+    for await (const c of encryptChunks(source, 'p')) chunks.push(c);
+    const file = path.join(dir, 'e.enc');
+    fs.writeFileSync(file, Buffer.concat(chunks));
+    await decryptBackup(file, path.join(dir, 'out'), 'p');
+    expect(fs.readFileSync(path.join(dir, 'out'), 'utf8')).toBe('abc');
+  });
+
+  it('rejects a file too short to be a backup', async () => {
+    const file = path.join(dir, 'short');
+    fs.writeFileSync(file, 'QVBK1');
+    expect(isEncryptedBackup(file)).toBe(true);
+    await expect(decryptBackup(file, path.join(dir, 'out'), 'p')).rejects.toThrow('too short');
+  });
+
+  it('rejects a plain archive passed for decryption', async () => {
+    const file = path.join(dir, 'plain');
+    fs.writeFileSync(file, Buffer.alloc(100, 1));
+    await expect(decryptBackup(file, path.join(dir, 'out'), 'p')).rejects.toThrow(
+      'Not an encrypted backup'
+    );
+  });
+
+  it('treats a file shorter than the marker as plain', () => {
+    const file = path.join(dir, 'tiny');
+    fs.writeFileSync(file, 'QV');
+    expect(isEncryptedBackup(file)).toBe(false);
+  });
+});

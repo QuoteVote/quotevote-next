@@ -99,9 +99,8 @@ export async function* encryptChunks(
     const out = cipher.update(chunk);
     if (out.length > 0) yield out;
   }
-  const last = cipher.final();
-  if (last.length > 0) yield last;
-  yield cipher.getAuthTag();
+  // GCM's final block is always empty; the tag closes the file.
+  yield Buffer.concat([cipher.final(), cipher.getAuthTag()]);
 }
 
 /** Whether a file starts like an encrypted backup. */
