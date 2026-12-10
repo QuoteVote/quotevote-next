@@ -27,8 +27,8 @@ export const GET_BUDDY_LIST = gql`
  * query fails on its own and the conversation still loads, showing "Seen" without a time.
  */
 export const GET_ROOM_READ_TIMES = gql`
-    query getRoomReadTimes($messageRoomId: String!) {
-      messages(messageRoomId: $messageRoomId) {
+    query getRoomReadTimes($messageRoomId: String!, $limit: Int) {
+      messages(messageRoomId: $messageRoomId, limit: $limit) {
         _id
         readByDetailed {
           userId
@@ -39,12 +39,14 @@ export const GET_ROOM_READ_TIMES = gql`
   `
 
 /**
- * Get all messages for a chat room
- * Used by the conversation view (MessageItemList) and Discussion tab
+ * Messages of a chat room, oldest first.
+ * Without `limit` it returns the whole history (Discussion tab). The conversation view
+ * (MessageItemList) asks for the newest `limit`, then pages back with `before`, the id of
+ * the oldest message it has (#796).
  */
 export const GET_ROOM_MESSAGES = gql`
-    query getRoomMessages($messageRoomId: String!) {
-      messages(messageRoomId: $messageRoomId) {
+    query getRoomMessages($messageRoomId: String!, $limit: Int, $before: String) {
+      messages(messageRoomId: $messageRoomId, limit: $limit, before: $before) {
         _id
         messageRoomId
         userId

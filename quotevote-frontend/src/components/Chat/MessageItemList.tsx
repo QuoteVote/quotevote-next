@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
-import { useQuery, useSubscription, useMutation } from '@apollo/client/react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useApolloClient, useQuery, useSubscription, useMutation } from '@apollo/client/react'
 import ScrollableFeed from 'react-scrollable-feed'
 
 import MessageItem from './MessageItem'
@@ -7,7 +7,7 @@ import QuoteHeaderMessage from './QuoteHeaderMessage'
 import { GET_ROOM_MESSAGES, GET_ROOM_READ_TIMES, GET_POST } from '@/graphql/queries'
 import { READ_MESSAGES } from '@/graphql/mutations'
 import { NEW_MESSAGE_SUBSCRIPTION } from '@/graphql/subscriptions'
-import type { ChatRoom, ChatMessage, ChatParticipant } from '@/types/chat'
+import type { ChatRoom, ChatMessage, ChatParticipant, OlderMessagesState } from '@/types/chat'
 import type { PostQueryData } from '@/types/post'
 import type { MessageSubscriptionResult } from '@/types/hooks'
 import { useAppStore } from '@/store'
@@ -15,6 +15,10 @@ import useSocketConnected from '@/hooks/useSocketConnected'
 import useOnTabVisible from '@/hooks/useOnTabVisible'
 import { useHasMounted } from '@/hooks/useMediaQuery'
 import { seenLabel, seenReceipt } from '@/lib/utils/seenReceipt'
+import { applyDeletedNote, compareMessages, mergeMessages } from '@/lib/utils/chatHistory'
+import { MESSAGE_PAGE_SIZE } from '@/lib/constants/messages'
+
+const EMPTY_OLDER: OlderMessagesState = { roomId: null, messages: [], reachedStart: false }
 
 interface MessageItemListProps {
   room: ChatRoom | null
@@ -35,7 +39,8 @@ export default function MessageItemList({ room }: MessageItemListProps) {
     data,
     refetch,
   } = useQuery<{ messages: ChatMessage[] }>(GET_ROOM_MESSAGES, {
-    variables: { messageRoomId },
+    // Only the newest page; older ones load when the reader scrolls up (#796).
+    variables: { messageRoomId, limit: MESSAGE_PAGE_SIZE },
     skip: !messageRoomId,
     // New messages arrive over the subscription. Poll only while it's down (#625).
     pollInterval: messageRoomId && !socketConnected ? 3000 : 0,
@@ -46,7 +51,8 @@ export default function MessageItemList({ room }: MessageItemListProps) {
   const { data: readTimesData, refetch: refetchReadTimes } = useQuery<{
     messages?: Array<Pick<ChatMessage, '_id' | 'readByDetailed'>> | null
   }>(GET_ROOM_READ_TIMES, {
-    variables: { messageRoomId },
+    // "Seen" is about my latest message, so the newest page is enough.
+    variables: { messageRoomId, limit: MESSAGE_PAGE_SIZE },
     skip: !messageRoomId || messageType !== 'USER',
     errorPolicy: 'all',
     fetchPolicy: 'cache-and-network',
@@ -64,6 +70,125 @@ export default function MessageItemList({ room }: MessageItemListProps) {
       variables: { messageRoomId: messageRoomId ?? '' },
     }
   )
+
+  // Messages before the newest page (#796), kept per room.
+  const client = useApolloClient()
+  const [olderState, setOlderState] = useState<OlderMessagesState>(EMPTY_OLDER)
+  const [loadingOlder, setLoadingOlder] = useState(false)
+  const [olderError, setOlderError] = useState(false)
+  const older = olderState.roomId === messageRoomId ? olderState : EMPTY_OLDER
+  const newestPage = useMemo(() => data?.messages ?? [], [data])
+
+  // A new message pushes the oldest one off the newest page. Keep it, so the reader's
+  // view doesn't lose messages above what the page covers.
+  const previousPageRef = useRef<{ roomId: string | null; messages: ChatMessage[] }>({
+    roomId: null,
+    messages: [],
+  })
+  useEffect(() => {
+    const previous = previousPageRef.current
+    previousPageRef.current = { roomId: messageRoomId, messages: newestPage }
+    if (previous.roomId !== messageRoomId || previous.messages.length === 0) return
+    const kept = new Set(newestPage.map((message) => message._id))
+    const oldestKept = newestPage[0]
+    // Only what fell off the top. A message gone from inside the page was replaced, like
+    // the temporary copy shown while sending, and must not come back as a duplicate.
+    const pushedOut = previous.messages.filter(
+      (message) =>
+        !kept.has(message._id) && (!oldestKept || compareMessages(message, oldestKept) < 0)
+    )
+    if (pushedOut.length === 0) return
+    setOlderState((current) => {
+      const base = current.roomId === messageRoomId ? current : { ...EMPTY_OLDER, roomId: messageRoomId }
+      return { ...base, messages: mergeMessages(base.messages, pushedOut) }
+    })
+  }, [newestPage, messageRoomId])
+
+  // Newest page last, so its fresh copies win over anything kept from before.
+  const messageData: ChatMessage[] = useMemo(
+    () => (older.messages.length ? mergeMessages(older.messages, newestPage) : newestPage),
+    [older.messages, newestPage]
+  )
+  const hasOlder =
+    !!messageRoomId && newestPage.length >= MESSAGE_PAGE_SIZE && !older.reachedStart
+
+  // Prepending older messages would push the view down; hold it where the reader was.
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  const scrollAnchorRef = useRef<{ height: number; top: number } | null>(null)
+  useLayoutEffect(() => {
+    const anchor = scrollAnchorRef.current
+    const scroller = contentRef.current?.parentElement
+    if (!anchor || !scroller) return
+    scrollAnchorRef.current = null
+    scroller.scrollTop = anchor.top + (scroller.scrollHeight - anchor.height)
+  }, [older.messages])
+
+  const loadingOlderRef = useRef(false)
+  const loadOlder = useCallback(async () => {
+    const roomId = messageRoomId
+    const oldest = messageData[0]
+    if (!roomId || !oldest || loadingOlderRef.current || !hasOlder) return
+    loadingOlderRef.current = true
+    setLoadingOlder(true)
+    setOlderError(false)
+    try {
+      const result = await client.query<{ messages: ChatMessage[] }>({
+        query: GET_ROOM_MESSAGES,
+        variables: { messageRoomId: roomId, limit: MESSAGE_PAGE_SIZE, before: oldest._id },
+        fetchPolicy: 'network-only',
+      })
+      const page = result.data?.messages ?? []
+      const scroller = contentRef.current?.parentElement
+      if (scroller && page.length) {
+        scrollAnchorRef.current = { height: scroller.scrollHeight, top: scroller.scrollTop }
+      }
+      setOlderState((current) => {
+        const base = current.roomId === roomId ? current : { ...EMPTY_OLDER, roomId }
+        return {
+          roomId,
+          messages: mergeMessages(page, base.messages),
+          reachedStart: page.length < MESSAGE_PAGE_SIZE,
+        }
+      })
+    } catch {
+      setOlderError(true)
+    } finally {
+      loadingOlderRef.current = false
+      setLoadingOlder(false)
+    }
+  }, [client, messageRoomId, messageData, hasOlder])
+
+  // Reaching the top of the conversation loads the next older page.
+  const topSentinelRef = useRef<HTMLDivElement | null>(null)
+  const loadOlderRef = useRef(loadOlder)
+  useEffect(() => {
+    loadOlderRef.current = loadOlder
+  }, [loadOlder])
+  useEffect(() => {
+    const sentinel = topSentinelRef.current
+    const scroller = contentRef.current?.parentElement
+    if (!hasOlder || olderError || !sentinel || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void loadOlderRef.current()
+      },
+      { root: scroller ?? null, rootMargin: '200px 0px 0px 0px' }
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasOlder, olderError, messageRoomId])
+
+  useEffect(() => {
+    const event = subscriptionData?.message
+    // A deleted older message isn't in the refetched newest page, so swap in its note here.
+    if (event?.mutation_type === 'DELETED' && event._id) {
+      setOlderState((current) =>
+        current.roomId === messageRoomId
+          ? { ...current, messages: applyDeletedNote(current.messages, event) }
+          : current
+      )
+    }
+  }, [subscriptionData, messageRoomId])
 
   useEffect(() => {
     if (subscriptionData?.message) {
@@ -102,12 +227,12 @@ export default function MessageItemList({ room }: MessageItemListProps) {
   }, [markRead])
 
   const latestIncomingId = useMemo(() => {
-    const messages = data?.messages ?? []
+    const messages = newestPage
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       if (messages[i].userId !== currentUserId) return messages[i]._id
     }
     return null
-  }, [data, currentUserId])
+  }, [newestPage, currentUserId])
 
   const doMark = useCallback(async () => {
     const roomId = currentRoomRef.current
@@ -168,10 +293,9 @@ export default function MessageItemList({ room }: MessageItemListProps) {
     )
   }
 
-  // Render straight from `data` (which stays populated from the cache during
+  // `messageData` renders straight from `data` (which stays populated from the cache during
   // refetches and the fallback poll). Gating on `loading` would blank the list
   // on every refetch and make the messages blink.
-  const messageData: ChatMessage[] = data?.messages || []
   const post = postData?.post
   const postCreator = post?.creator
 
@@ -205,8 +329,32 @@ export default function MessageItemList({ room }: MessageItemListProps) {
   return (
     <div className="relative h-full w-full bg-transparent">
       <ScrollableFeed>
-        <div className="flex flex-col gap-1 py-1">
-          {showQuoteHeader && quoteData && (
+        <div ref={contentRef} className="flex flex-col gap-1 py-1">
+          {hasOlder && (
+            <div ref={topSentinelRef} className="flex justify-center py-1">
+              {olderError ? (
+                <button
+                  type="button"
+                  onClick={() => void loadOlder()}
+                  className="min-h-6 rounded px-2 text-xs text-red-500 underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  Couldn&apos;t load older messages. Try again
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void loadOlder()}
+                  disabled={loadingOlder}
+                  aria-busy={loadingOlder || undefined}
+                  className="min-h-6 rounded px-2 text-xs text-muted-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:no-underline"
+                >
+                  {loadingOlder ? 'Loading older messages…' : 'Load older messages'}
+                </button>
+              )}
+            </div>
+          )}
+          {/* The quote sits above the first message, so only once the start is loaded. */}
+          {showQuoteHeader && quoteData && !hasOlder && (
             <QuoteHeaderMessage postDetails={quoteData} postCreator={chatParticipantCreator} />
           )}
           {messageData.map((message) => (

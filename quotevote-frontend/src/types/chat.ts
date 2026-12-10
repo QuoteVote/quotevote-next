@@ -173,6 +173,7 @@ export interface ChatUser {
   name?: string;
   username?: string;
   avatar?: string;
+  contributorBadge?: string | null;
 }
 
 /**
@@ -306,4 +307,16 @@ export interface ChatSearchInputProps {
 
 export interface AddBuddyPanelProps {
   onBack: () => void;
+}
+
+/**
+ * Older messages a conversation has loaded beyond its newest page (#796), for one room.
+ */
+export interface OlderMessagesState {
+    /** Room these messages belong to; a different room starts empty */
+    roomId: string | null
+    /** Messages outside the newest page: older pages, and messages pushed out by new ones */
+    messages: ChatMessage[]
+    /** True once a page came back short, so there's nothing older to load */
+    reachedStart: boolean
 }

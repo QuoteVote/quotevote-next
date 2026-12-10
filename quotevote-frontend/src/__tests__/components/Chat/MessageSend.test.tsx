@@ -517,4 +517,49 @@ describe('MessageSend', () => {
       expect(sendOptions?.context).toEqual({ quietErrors: true })
     })
   })
+
+  describe('cached history after sending (#796)', () => {
+    it('adds the sent message to the newest page and to the whole history', () => {
+      render(<MessageSend messageRoomId="room1" type="USER" />)
+      const sendOptions = mockUseMutation.mock.calls
+        .map(([, options]) => options as { update?: (...args: unknown[]) => void } | undefined)
+        .find((options) => options && 'update' in options)
+      const existing = { messages: [{ _id: 'old', messageRoomId: 'room1' }] }
+      const cache = {
+        readQuery: jest.fn(() => existing),
+        writeQuery: jest.fn(),
+      }
+      const createMessage = { _id: 'new', messageRoomId: 'room1' }
+
+      sendOptions?.update?.(cache, { data: { createMessage } })
+
+      const written = cache.writeQuery.mock.calls.map(
+        ([arg]) => (arg as { variables: unknown }).variables
+      )
+      expect(written).toEqual([{ messageRoomId: 'room1', limit: 30 }, { messageRoomId: 'room1' }])
+      expect(cache.writeQuery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { messages: [...existing.messages, { readBy: [], ...createMessage }] },
+        })
+      )
+    })
+
+    it('skips a history that is not cached and never adds the same message twice', () => {
+      render(<MessageSend messageRoomId="room1" type="USER" />)
+      const sendOptions = mockUseMutation.mock.calls
+        .map(([, options]) => options as { update?: (...args: unknown[]) => void } | undefined)
+        .find((options) => options && 'update' in options)
+      const cache = {
+        readQuery: jest
+          .fn()
+          .mockReturnValueOnce(null)
+          .mockReturnValueOnce({ messages: [{ _id: 'new', messageRoomId: 'room1' }] }),
+        writeQuery: jest.fn(),
+      }
+
+      sendOptions?.update?.(cache, { data: { createMessage: { _id: 'new', messageRoomId: 'room1' } } })
+
+      expect(cache.writeQuery).not.toHaveBeenCalled()
+    })
+  })
 })
