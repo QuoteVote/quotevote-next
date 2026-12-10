@@ -11,7 +11,7 @@ import { SEND_MESSAGE } from "@/graphql/mutations";
 import useGuestGuard from "@/hooks/useGuestGuard";
 import { useUserBlock } from "@/hooks/useUserBlock";
 import { useTypingIndicator } from "@/hooks/useTypingIndicator";
-import { MESSAGE_MAX_LENGTH } from "@/lib/constants/messages";
+import { MESSAGE_MAX_LENGTH, MESSAGE_PAGE_SIZE } from "@/lib/constants/messages";
 import { MessageLengthCounter } from "./MessageLengthCounter";
 import type { MessageSendProps, ChatUser } from "@/types/chat";
 
@@ -71,6 +71,7 @@ export default function MessageSend({
         name?: string;
         username?: string;
         avatar?: string;
+        contributorBadge?: string | null;
       };
     };
   }>(SEND_MESSAGE, {
@@ -101,34 +102,38 @@ export default function MessageSend({
     update: (cache, { data: mutationData }) => {
       if (!messageRoomId || !mutationData?.createMessage) return;
 
-      const existingData = cache.readQuery<{
-        messages: Array<{
-          _id: string;
-          messageRoomId: string;
-          userId: string;
-          userName: string;
-          title: string;
-          text: string;
-          created: string;
-          type: string;
-          user?: { _id?: string; name?: string; username?: string; avatar?: string };
-        }>;
-      }>({
-        query: GET_ROOM_MESSAGES,
-        variables: { messageRoomId },
-      });
+      // The conversation view caches its newest page; the Discussion tab the whole history (#796).
+      const variableSets = [{ messageRoomId, limit: MESSAGE_PAGE_SIZE }, { messageRoomId }];
+      for (const variables of variableSets) {
+        const existingData = cache.readQuery<{
+          messages: Array<{
+            _id: string;
+            messageRoomId: string;
+            userId: string;
+            userName: string;
+            title: string;
+            text: string;
+            created: string;
+            type: string;
+            user?: { _id?: string; name?: string; username?: string; avatar?: string };
+          }>;
+        }>({
+          query: GET_ROOM_MESSAGES,
+          variables,
+        });
+        if (!existingData) continue;
 
-      if (existingData) {
         const alreadyExists = existingData.messages.some(
           (m) => m._id === mutationData.createMessage?._id
         );
         if (!alreadyExists) {
           cache.writeQuery({
             query: GET_ROOM_MESSAGES,
-            variables: { messageRoomId },
+            variables,
             data: {
               ...existingData,
-              messages: [...existingData.messages, mutationData.createMessage],
+              // createMessage doesn't return readBy; a new message has no readers yet.
+              messages: [...existingData.messages, { readBy: [], ...mutationData.createMessage }],
             },
           });
         }
@@ -174,6 +179,7 @@ export default function MessageSend({
             text: text.trim(),
             type,
             created: dateSubmitted.toISOString(),
+            deleted: false,
             readBy: [],
             user: {
               __typename: "User",
@@ -181,6 +187,7 @@ export default function MessageSend({
               name: chatUser?.name,
               username: chatUser?.username,
               avatar: chatUser?.avatar,
+              contributorBadge: chatUser?.contributorBadge ?? null,
             },
           },
         },

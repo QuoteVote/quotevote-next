@@ -237,6 +237,8 @@ export interface MessageSubscriptionData {
   created: string
   /** Message type */
   type?: string
+  /** Set on the event sent when its author deletes it (#794) */
+  deleted?: boolean | null
   /** Mutation type */
   mutation_type?: string
 }
