@@ -16,6 +16,8 @@
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+# Lighthouse runs (pnpm perf)
+/perf-results/
 .env.e2e.local
 /e2e/.auth/
 
