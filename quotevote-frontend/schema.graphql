@@ -745,7 +745,7 @@ type Query {
   getBotReportedUsers(sortBy: String, limit: Int): [User]
 
   """ This will query the user messages by Message Room ID"""
-  messages(messageRoomId: String!): [Message]
+  messages(messageRoomId: String!, limit: Int, before: String): [Message]
 
   """ This will query the list user message rooms"""
   messageRooms: [MessageRoom]
@@ -790,9 +790,6 @@ type Query {
 
   """ Block state between the current user and another user"""
   userBlockStatus(userId: String!): UserBlockStatus!
-
-  """ Get roster entries"""
-  getRoster: [Roster]
 
   """ Get typing users in a message room"""
   getTypingUsers(messageRoomId: String!): [TypingIndicator]
