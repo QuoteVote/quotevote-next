@@ -54,6 +54,7 @@ export const NEW_MESSAGE_SUBSCRIPTION = gql`
       text
       created
       type
+      deleted
       mutation_type
     }
   }

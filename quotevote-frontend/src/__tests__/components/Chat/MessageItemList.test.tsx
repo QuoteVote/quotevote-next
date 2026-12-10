@@ -51,8 +51,11 @@ jest.mock('@/components/LoadingSpinner', () => ({
 const mockUseQuery = jest.fn()
 const mockUseSubscription = jest.fn()
 const mockMarkRead = jest.fn()
+const mockClientQuery = jest.fn()
+const mockClient = { query: (...args: unknown[]) => mockClientQuery(...args) }
 jest.mock('@apollo/client/react', () => ({
   ...jest.requireActual('@apollo/client/react'),
+  useApolloClient: () => mockClient,
   useQuery: (...args: unknown[]) => mockUseQuery(...args),
   useSubscription: (...args: unknown[]) => mockUseSubscription(...args),
   useMutation: () => [mockMarkRead],
@@ -539,6 +542,194 @@ describe('MessageItemList', () => {
         setVisibility('visible')
       })
       expect(mockMarkRead).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('older messages in pages (#796)', () => {
+    const page = (from: number, to: number, roomId = 'room2'): ChatMessage[] =>
+      Array.from({ length: to - from + 1 }, (_, i) => {
+        const n = from + i
+        return {
+          _id: `m${String(n).padStart(3, '0')}`,
+          messageRoomId: roomId,
+          userId: n % 2 ? 'user1' : 'user2',
+          userName: 'Someone',
+          text: `Message ${n}`,
+          created: new Date(Date.UTC(2026, 11, 1, 0, 0, n)).toISOString(),
+          type: 'POST',
+        }
+      })
+
+    let newest: ChatMessage[]
+    let refetchNewest: jest.Mock
+
+    beforeEach(() => {
+      newest = page(31, 60)
+      refetchNewest = jest.fn().mockResolvedValue({})
+      mockUseQuery.mockImplementation((query) => {
+        if (query === GET_ROOM_MESSAGES) {
+          return { data: { messages: newest }, loading: false, error: undefined, refetch: refetchNewest }
+        }
+        if (query === GET_POST) {
+          return { data: { post: mockPostQuery.result.data.post }, loading: false, error: undefined }
+        }
+        return { data: undefined, loading: false, error: undefined, refetch: jest.fn() }
+      })
+    })
+
+    const shownIds = (): string[] =>
+      screen
+        .getAllByTestId(/^message-item-/)
+        .map((el) => el.getAttribute('data-testid')!.replace('message-item-', ''))
+
+    it('asks only for the newest page, and read times for the same page', () => {
+      render(<MessageItemList room={mockRoom} />)
+      const messagesCall = mockUseQuery.mock.calls.find(([query]) => query === GET_ROOM_MESSAGES)
+      expect(messagesCall?.[1]).toMatchObject({ variables: { messageRoomId: 'room1', limit: 30 } })
+      const readCall = mockUseQuery.mock.calls.find(([query]) => query === GET_ROOM_READ_TIMES)
+      expect(readCall?.[1]).toMatchObject({ variables: { messageRoomId: 'room1', limit: 30 } })
+    })
+
+    it('offers older messages when the newest page is full, and holds the quote until the start', () => {
+      render(<MessageItemList room={mockPostRoom} />)
+      expect(screen.getByRole('button', { name: 'Load older messages' })).toBeInTheDocument()
+      expect(screen.queryByTestId('quote-header-message')).not.toBeInTheDocument()
+    })
+
+    it('offers nothing older when the whole chat fits in one page', () => {
+      newest = page(1, 12)
+      render(<MessageItemList room={mockPostRoom} />)
+      expect(screen.queryByRole('button', { name: 'Load older messages' })).not.toBeInTheDocument()
+      expect(screen.getByTestId('quote-header-message')).toBeInTheDocument()
+    })
+
+    it('loads the page before the oldest message and shows it above, oldest first', async () => {
+      mockClientQuery.mockResolvedValueOnce({ data: { messages: page(1, 30) } })
+      render(<MessageItemList room={mockPostRoom} />)
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Load older messages' }).click()
+      })
+
+      expect(mockClientQuery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: GET_ROOM_MESSAGES,
+          variables: { messageRoomId: 'room2', limit: 30, before: 'm031' },
+          fetchPolicy: 'network-only',
+        })
+      )
+      const ids = shownIds()
+      expect(ids).toHaveLength(60)
+      expect(ids[0]).toBe('m001')
+      expect(ids[59]).toBe('m060')
+      // A full page may not be the last one.
+      expect(screen.getByRole('button', { name: 'Load older messages' })).toBeInTheDocument()
+    })
+
+    it('stops at the start of the chat and then shows the quote', async () => {
+      mockClientQuery.mockResolvedValueOnce({ data: { messages: page(20, 30) } })
+      render(<MessageItemList room={mockPostRoom} />)
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Load older messages' }).click()
+      })
+
+      expect(shownIds()[0]).toBe('m020')
+      expect(screen.queryByRole('button', { name: 'Load older messages' })).not.toBeInTheDocument()
+      expect(screen.getByTestId('quote-header-message')).toBeInTheDocument()
+    })
+
+    it('offers a retry when an older page fails to load', async () => {
+      mockClientQuery.mockRejectedValueOnce(new Error('network'))
+      render(<MessageItemList room={mockPostRoom} />)
+
+      await act(async () => {
+        screen.getByRole('button', { name: 'Load older messages' }).click()
+      })
+
+      const retry = screen.getByRole('button', { name: "Couldn't load older messages. Try again" })
+      mockClientQuery.mockResolvedValueOnce({ data: { messages: page(25, 30) } })
+      await act(async () => {
+        retry.click()
+      })
+      expect(shownIds()[0]).toBe('m025')
+    })
+
+    it('keeps a message the newest page drops when a new one arrives', () => {
+      const { rerender } = render(<MessageItemList room={mockPostRoom} />)
+      expect(shownIds()[0]).toBe('m031')
+
+      newest = page(32, 61)
+      rerender(<MessageItemList room={mockPostRoom} />)
+
+      const ids = shownIds()
+      expect(ids[0]).toBe('m031')
+      expect(ids[ids.length - 1]).toBe('m061')
+      expect(ids).toHaveLength(31)
+    })
+
+    it('drops the temporary copy of a sent message once the real one arrives', () => {
+      const temp: ChatMessage = {
+        _id: '2026-12-01T00:05:00.000Z',
+        messageRoomId: 'room2',
+        userId: 'user1',
+        text: 'Sending',
+        created: '2026-12-01T00:05:00.000Z',
+      }
+      newest = [...page(31, 60), temp]
+      const { rerender } = render(<MessageItemList room={mockPostRoom} />)
+
+      newest = [...page(32, 60), { ...temp, _id: 'real1' }]
+      rerender(<MessageItemList room={mockPostRoom} />)
+
+      const ids = shownIds()
+      expect(ids).not.toContain(temp._id)
+      expect(ids.filter((id) => id === 'real1')).toHaveLength(1)
+      expect(ids[0]).toBe('m031')
+    })
+
+    it('swaps in the note when an older message is deleted', async () => {
+      mockClientQuery.mockResolvedValueOnce({ data: { messages: page(1, 30) } })
+      const { rerender } = render(<MessageItemList room={mockPostRoom} />)
+      await act(async () => {
+        screen.getByRole('button', { name: 'Load older messages' }).click()
+      })
+      expect(screen.getByTestId('message-item-m005')).toHaveTextContent('Message 5')
+
+      mockUseSubscription.mockReturnValue({
+        data: {
+          message: {
+            _id: 'm005',
+            messageRoomId: 'room2',
+            userId: 'user1',
+            userName: 'Someone',
+            text: 'Message deleted by its author',
+            created: new Date().toISOString(),
+            deleted: true,
+            mutation_type: 'DELETED',
+          },
+        },
+        error: undefined,
+      })
+      rerender(<MessageItemList room={mockPostRoom} />)
+
+      expect(screen.getByTestId('message-item-m005')).toHaveTextContent(
+        'Message deleted by its author'
+      )
+      expect(refetchNewest).toHaveBeenCalled()
+    })
+
+    it('starts a different chat without the previous chat\'s older messages', async () => {
+      mockClientQuery.mockResolvedValueOnce({ data: { messages: page(1, 30) } })
+      const { rerender } = render(<MessageItemList room={mockPostRoom} />)
+      await act(async () => {
+        screen.getByRole('button', { name: 'Load older messages' }).click()
+      })
+      expect(shownIds()).toHaveLength(60)
+
+      newest = page(1, 5, 'room1')
+      rerender(<MessageItemList room={mockRoom} />)
+      expect(shownIds()).toEqual(['m001', 'm002', 'm003', 'm004', 'm005'])
     })
   })
 })
