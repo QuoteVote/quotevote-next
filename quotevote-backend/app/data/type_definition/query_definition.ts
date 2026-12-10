@@ -108,9 +108,6 @@ type Query {
   " Block state between the current user and another user"
   userBlockStatus(userId: String!): UserBlockStatus!
 
-  " Get roster entries"
-  getRoster: [Roster]
-
   # ===== Typing Queries =====
   " Get typing users in a message room"
   getTypingUsers(messageRoomId: String!): [TypingIndicator]
