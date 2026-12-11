@@ -29,6 +29,8 @@ Roll back when the new backend causes a problem that can't be fixed forward quic
 
 No database restore is needed. Both backends read and write the same database, and the checks below show that legacy reads what the new backend writes.
 
+Data lost to a bad write or a failed step is a different case: restore the latest backup into a separate database and copy back what was lost. See [Backups and restore](../deployment.md#backups-and-restore).
+
 ## What carries back
 
 Tested locally: the new backend (`staging` with #685, #686 and #687) wrote to a copy of a legacy database, then the production legacy image (3452e87) and the `main` frontend ran against it. Every query the `main` frontend sends was run with the new records, and the main pages were loaded in a browser.

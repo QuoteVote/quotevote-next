@@ -96,7 +96,7 @@ Each step is safe to run twice. See [instance-setup.md](backend/instance-setup.m
 
 ## Switching from the current API
 
-The new backend runs against the database the current (legacy) API has been writing to, with no copy or conversion. The checks below run on a staging copy first, then on the live database at a quiet time. They're listed with more detail in [rollback.md](backend/rollback.md#before-the-switch):
+The new backend runs against the database the current (legacy) API has been writing to, with no copy or conversion. Take a backup first (see [Backups and restore](#backups-and-restore)). The checks below run on a staging copy first, then on the live database at a quiet time. They're listed with more detail in [rollback.md](backend/rollback.md#before-the-switch):
 
 1. **Data check:** `pnpm data:check`, kept as the baseline. See [data-checks.md](backend/data-checks.md).
 2. **Rooms with an empty member:** `pnpm rooms:audit`.
@@ -115,12 +115,51 @@ Nothing in the switch runs `prisma db push`. It would change the indexes the cur
 
 ## Upgrading to a new release
 
-1. Back up the database.
+1. Back up the database: `pnpm db:backup` (see [Backups and restore](#backups-and-restore)).
 2. Deploy the new backend and wait for `/health`.
 3. Run `node dist/app/setup.js upgrade` to see what the release changes, then `--apply`. If the release has no new steps, it says `Up to date. Nothing to run.`
 4. Deploy the frontend.
 
 See [database-upgrades.md](backend/database-upgrades.md).
+
+## Backups and restore
+
+`pnpm db:backup` and `pnpm db:restore` run from `quotevote-backend` on a machine with the [MongoDB Database Tools](https://www.mongodb.com/docs/database-tools/) (`mongodump` and `mongorestore`) installed. Neither prints the connection string or the passphrase.
+
+### Back up
+
+```bash
+DATABASE_URL=<database> BACKUP_PASSPHRASE=<passphrase> pnpm db:backup --out-dir <folder> --keep-days <n>
+```
+
+It writes three files named `quotevote-<database>-<UTC time>`:
+
+- `.archive.gz.enc`: the `mongodump` archive, encrypted with AES-256-GCM using `BACKUP_PASSPHRASE`. Without the passphrase it writes a plain `.archive.gz` instead. Keep the passphrase somewhere other than the backups.
+- `.check.json`: every collection's count and indexes after the dump, from `pnpm data:check`.
+- `.sha256`: the archive's checksum.
+
+`--keep-days` removes this database's backups older than that many days from the same folder, after the new one is written. The files are readable only by the user that wrote them.
+
+Run it at a quiet time. Writes made while it runs can leave a few documents' difference between the archive and its check report, which the restore check then lists.
+
+### Restore
+
+A restore only goes into a separate, empty database:
+
+```bash
+RESTORE_DATABASE_URL=<empty database> BACKUP_PASSPHRASE=<passphrase> pnpm db:restore --from <archive> [--drop-after]
+```
+
+- It refuses a target that is the live database (`DATABASE_URL`), has the same name as the backed-up database, or already has collections.
+- It checks the archive against its checksum, and an encrypted archive against its passphrase, before restoring anything.
+- After the restore it runs the data check on the copy and compares it with the backup's report. `Restore OK` means every collection, count and index matches; otherwise it lists the differences and exits with 1.
+- `--drop-after` removes the copy once the check is done.
+
+To recover data, restore into a separate database, check it, then copy back only the records that were lost. Never restore over the live database.
+
+### Restore test
+
+Run a restore with `--drop-after` into a temporary database after every change to how backups are taken, and on a regular schedule. A backup counts as good only once a restore of it has passed.
 
 ## Rolling back
 
