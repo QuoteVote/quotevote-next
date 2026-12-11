@@ -33,6 +33,9 @@ const createNextConfig = (phase: string): NextConfig => {
     // Compress output
     compress: true,
 
+    // Don't advertise the framework in every response.
+    poweredByHeader: false,
+
     async redirects() {
       return [
         // Legacy comment deep links appended `/comment` as a path segment.
@@ -94,8 +97,10 @@ const createNextConfig = (phase: string): NextConfig => {
               value: "DENY",
             },
             {
+              // The legacy XSS auditor is gone from modern browsers and could itself be abused;
+              // "0" is the current recommendation. The CSP is the real defence.
               key: "X-XSS-Protection",
-              value: "1; mode=block",
+              value: "0",
             },
             {
               key: "Referrer-Policy",
