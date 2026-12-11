@@ -173,6 +173,6 @@ test.describe("Admin Invitation Request Authorization Validation", () => {
     const { token } = await loginViaApi(AUTHOR_USERNAME, AUTHOR_PASSWORD);
     await expect(
       graphqlRequest("query userInviteRequests { userInviteRequests { _id } }", undefined, token)
-    ).rejects.toThrow("Admin access required");
+    ).rejects.toThrow("Invite approver access required");
   });
 });
