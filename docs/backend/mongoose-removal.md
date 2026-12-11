@@ -40,15 +40,11 @@ These three are the last runtime data access. Once they're on Prisma, the server
 | `app/data/types/scalars.ts`            | `ObjectId` scalar uses `mongoose.Types.ObjectId`      | a 24-character hex check that returns the string, since Prisma takes ids as strings |
 | `app/types/express.ts`                 | `userDoc?: Mongoose.UserDocument` on the request      | the Prisma user type                                                                |
 
-## Dead: Solid
+## Solid: removed
 
-| File                                 | Uses                                          |
-| ------------------------------------ | --------------------------------------------- |
-| `app/solid/client/solidClient.ts`    | `SolidConnection.findOne`                     |
-| `app/solid/sync/syncService.ts`      | `SolidConnection.findOne`, `findOneAndUpdate` |
-| `app/data/models/SolidConnection.ts` | the model                                     |
+The Solid runtime code (`app/solid/`) and the `SolidConnection` model are removed (#169 step 2). Their operations were already out of the API (#748), and nothing else imported them. The 2.1 work keeps its history and its own pull request (#511).
 
-The Solid operations are out of the API (#748), and nothing outside `app/solid/` imports this code. #169 asks to remove it from 2.0 and keep the history for 2.1. Existing `solidconnections` records stay in the database; nothing here deletes them.
+Existing `solidconnections` records stay in the database. Nothing deletes them, and the index commands never built indexes for that collection.
 
 ## Tooling
 
@@ -72,7 +68,7 @@ Before a model file goes, its indexes must still be built some other way, or a n
 
 ## Model files and their tests
 
-24 model files in `app/data/models/`, `app/types/mongoose.ts`, and one schema test per model in `__tests__/unit/models/schema/`. They go last, after the sections above, together with the `mongoose` dependency in `package.json`.
+23 model files in `app/data/models/`, `app/types/mongoose.ts`, and one schema test per model in `__tests__/unit/models/schema/`. They go last, after the sections above, together with the `mongoose` dependency in `package.json`.
 
 `Roster` has an extra condition in #169: it goes only after the blocked-roster migration to `UserBlock` (#508) is verified.
 

@@ -14,7 +14,7 @@ How the 2.0 backend (`quotevote-backend/`) is put together: how a request is han
 | Live updates    | `app/subscriptions.ts`, `app/data/utils/pubsub.ts`, `app/data/resolvers/subscriptionResolver.ts` | GraphQL subscriptions over WebSocket (`graphql-ws`), on the same `/graphql` path.                                                   |
 | Instance setup  | `app/setup.ts`                                                                                   | Indexes, the first administrator and starting content for a new instance. See [instance-setup.md](instance-setup.md).               |
 
-Mongoose is still connected at startup. `/health` reads its connection state, and the index steps, the instance setup and Solid still use its models. Every GraphQL resolver reads and writes through Prisma. Removing Mongoose is tracked in #169.
+Mongoose is still connected at startup. `/health` reads its connection state, and the index steps and the instance setup still use its models. Every GraphQL resolver reads and writes through Prisma. Removing Mongoose is tracked in #169.
 
 ## A GraphQL request over HTTP
 
