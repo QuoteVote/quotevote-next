@@ -39,7 +39,6 @@ The backend reads these settings. The first three are required.
 | `TO_INVESTOR_EMAIL` | Where the investor contact form is sent. Optional. |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | Error tracking, off unless `SENTRY_DSN` is set. See [error-tracking.md](backend/error-tracking.md). |
 | `LOG_LEVEL` | Defaults to `info`. |
-| `SOLID_TOKEN_ENCRYPTION_KEY`, `SOLID_CLIENT_ID`, `SOLID_REDIRECT_URI_BASE`, `SOLID_ACTIVITY_LEDGER_ENABLED` | Solid Pods, only if they're turned on. See `quotevote-backend/app/solid/README.md`. |
 
 `SENDGRID_MOCK_BASE_URL` is for local tests only, and the backend ignores it when `NODE_ENV` is `production`.
 

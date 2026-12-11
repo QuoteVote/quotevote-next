@@ -7,8 +7,8 @@
  *   Mutation resolver paths on current main. Unused by retained executable paths.
  * - Collection: Mongoose Collection model exists (`app/data/models/Collection.ts`), and
  *   Prisma model exists (`prisma/schema/content.prisma`), but there are no executable
- *   GraphQL Query or Mutation resolver paths on current main (Solid Pods portable state
- *   uses its own embedded schema in `app/solid/`). Unused by retained executable paths.
+ *   GraphQL Query or Mutation resolver paths on current main. Unused by retained
+ *   executable paths.
  * - Per issue instructions, speculative resolvers are not introduced.
  */
 
