@@ -24,6 +24,26 @@ describe("JSON-LD builders", () => {
       expect(JSON.parse(json)).toEqual({ headline: "</script><script>alert(1)</script>" });
     });
 
+    it("never emits < for HTML-looking user content in any field", () => {
+      const hostile = "qvXSS<!--</script><b>x</b>";
+      const json = serializeJsonLd(
+        buildPostJsonLd(
+          {
+            _id: "p1",
+            title: hostile,
+            text: hostile,
+            url: "/post/general/t/p1",
+            created: "1767225600000",
+            creator: { name: hostile, username: "jane" },
+          },
+          "/post/general/t/p1"
+        )
+      );
+
+      expect(json).not.toContain("<");
+      expect(json).toContain("qvXSS\\u003c!--\\u003c/script>");
+    });
+
     it("drops undefined fields", () => {
       expect(serializeJsonLd({ a: "x", b: undefined })).toBe('{"a":"x"}');
     });

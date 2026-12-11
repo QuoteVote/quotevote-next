@@ -55,6 +55,18 @@ describe('sanitizeUrl', () => {
       expect(sanitizeUrl('javascript:alert(1)')).toBeNull()
     })
 
+    it('rejects javascript: with mixed case, padding or embedded whitespace', () => {
+      expect(sanitizeUrl('JaVaScRiPt:alert(1)')).toBeNull()
+      expect(sanitizeUrl('  javascript:alert(1)  ')).toBeNull()
+      expect(sanitizeUrl('java\tscript:alert(1)')).toBeNull()
+      expect(sanitizeUrl('java&#9;script:alert(1)')).toBeNull()
+    })
+
+    it('rejects protocol-relative and relative URLs', () => {
+      expect(sanitizeUrl('//example.com')).toBeNull()
+      expect(sanitizeUrl('/post/general/title/id')).toBeNull()
+    })
+
     it('rejects data: protocol', () => {
       expect(sanitizeUrl('data:text/html,<script>alert(1)</script>')).toBeNull()
     })
