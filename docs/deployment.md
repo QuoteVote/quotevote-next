@@ -101,14 +101,15 @@ The new backend runs against the database the current (legacy) API has been writ
 2. **Rooms with an empty member:** `pnpm rooms:audit`.
 3. **Model indexes:** `pnpm db:model-indexes`, then `--apply`. See [model-indexes.md](backend/model-indexes.md).
 4. **Unique indexes:** `pnpm db:unique-indexes`, then `--apply`.
+5. **Buddies and blocks:** `pnpm roster:audit` for the expected counts, `pnpm roster:backfill` as a dry run, then `--apply`. Run `--apply` once more: it changes nothing and ends with `PASS`. See [rollback.md](backend/rollback.md#before-the-switch).
 
 Then:
 
-5. Deploy the backend with the live database settings, and wait for `/health`.
-6. **Database version:** `node dist/app/setup.js upgrade`, then `--apply`. It records the 2.0 baseline and changes no data. See [database-upgrades.md](backend/database-upgrades.md).
-7. Build the frontend against the new backend's address and deploy it.
-8. Run the smoke test steps on the live site: sign in, the home feed, a post with its discussion, voting, a profile, messages and notifications. The automated version is in `quotevote-frontend/e2e/SMOKE.md`.
-9. Watch error tracking and the backend logs.
+6. Deploy the backend with the live database settings, and wait for `/health`.
+7. **Database version:** `node dist/app/setup.js upgrade`, then `--apply`. It records the 2.0 baseline and changes no data. See [database-upgrades.md](backend/database-upgrades.md).
+8. Build the frontend against the new backend's address and deploy it.
+9. Run the smoke test steps on the live site: sign in, the home feed, a post with its discussion, voting, a profile, messages and notifications. The automated version is in `quotevote-frontend/e2e/SMOKE.md`.
+10. Watch error tracking and the backend logs.
 
 Nothing in the switch runs `prisma db push`. It would change the indexes the current API relies on.
 

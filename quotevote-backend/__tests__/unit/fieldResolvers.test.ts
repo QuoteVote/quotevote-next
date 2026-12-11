@@ -171,4 +171,57 @@ describe('domain type field resolvers (#842)', () => {
     expect(await run('Message', 'readBy', { _id: 'm1' })).toEqual([]);
     expect(await run('User', '_followingId', { _id: userId })).toEqual([]);
   });
+
+  it('loads a notification sender and post through Prisma when they were not loaded', async () => {
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue(publicUser) },
+      post: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ id: postId, title: 'A post', text: 'Body', url: '/post/a/1' }),
+      },
+    };
+    const ctx = contextWith(prisma);
+    const notif = { _id: 'n1', userId: viewerId, userIdBy: userId, postId };
+    expect(await run('Notification', 'userBy', notif, ctx)).toMatchObject({ username: 'alice' });
+    expect(await run('Notification', 'post', notif, ctx)).toMatchObject({ _id: postId });
+    expect(prisma.user.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: userId } })
+    );
+    expect(prisma.post.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: postId } })
+    );
+  });
+
+  it('returns no sender for a legacy notification without userIdBy, without a query', async () => {
+    const prisma = { user: { findUnique: jest.fn() } };
+    const legacy = { _id: 'n1', userId: viewerId, status: 'new', created: now };
+    expect(await run('Notification', 'userBy', legacy, contextWith(prisma))).toBeNull();
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("keeps a notification's sender and post when the query already loaded them", async () => {
+    const prisma = { user: { findUnique: jest.fn() }, post: { findUnique: jest.fn() } };
+    const ctx = contextWith(prisma);
+    const loaded = { _id: 'n1', userIdBy: userId, postId, userBy: { _id: userId }, post: null };
+    expect(await run('Notification', 'userBy', loaded, ctx)).toEqual({ _id: userId });
+    expect(await run('Notification', 'post', loaded, ctx)).toBeNull();
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(prisma.post.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("returns no messages for a room the viewer isn't in, without reading them", async () => {
+    const prisma = {
+      messageRoom: {
+        findUnique: jest.fn().mockResolvedValue({
+          messageType: 'USER',
+          userIds: [userId, '60d5ec49ad414d7a8d5464a9'],
+        }),
+      },
+      message: { findMany: jest.fn() },
+    };
+    const room = { _id: 'r1', messages: [{ _id: 'm1', text: 'not for the viewer' }] };
+    expect(await run('MessageRoom', 'messages', room, contextWith(prisma))).toEqual([]);
+    expect(prisma.message.findMany).not.toHaveBeenCalled();
+  });
 });
