@@ -45,3 +45,8 @@ next-env.d.ts
 
 # data check reports (pnpm data:check)
 /data-check-*.json
+
+# database backups (pnpm db:backup), never commit
+/backups/
+*.archive.gz
+*.archive.gz.enc

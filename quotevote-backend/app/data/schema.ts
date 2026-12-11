@@ -11,7 +11,6 @@ import { userInviteResolver } from './resolvers/userInviteResolver';
 import { staffResolver } from './resolvers/staffResolver';
 import { tagResolver } from './resolvers/tagResolver';
 import { chatResolver } from './resolvers/chatResolver';
-import { rosterResolver } from './resolvers/rosterResolver';
 import { buddyResolver } from './resolvers/buddyResolver';
 import { quoteResolver } from './resolvers/quoteResolver';
 import { voteResolver } from './resolvers/voteResolver';
@@ -48,7 +47,6 @@ export const schema = makeExecutableSchema({
     staffResolver,
     tagResolver,
     chatResolver,
-    rosterResolver,
     buddyResolver,
     quoteResolver,
     voteResolver,
