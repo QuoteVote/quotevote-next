@@ -10,6 +10,7 @@ These run on the staging copy first, then on the live database at a quiet time b
 2. **Rooms with an empty member:** `pnpm rooms:audit` (#713). Read-only, counts only.
 3. **Indexes:** `pnpm db:model-indexes` to see what's missing, then `pnpm db:model-indexes --apply` to build it one index at a time and add the typing TTL (#716, #714). It also builds the indexes of the collections only the new backend uses (buddies, blocks, direct messages, Terms acceptances). A second run prints `Nothing to do.`; a conflict stops it before any change. See [model-indexes.md](model-indexes.md).
 4. **Unique indexes:** `pnpm db:unique-indexes`, then `pnpm db:unique-indexes --apply` (#694, #702). It counts records that share a key first and skips that index if there are any, listing them to resolve.
+5. **Buddies and blocks:** `pnpm roster:audit` for the expected counts, then `pnpm roster:backfill` as a dry run and `pnpm roster:backfill --apply` (#508). The new backend reads buddies and blocks from `buddyrelationships` and `userblocks`, so without this step existing buddies and blocks don't show after the switch. Run `--apply` once more: it changes nothing and ends with `PASS: every planned row is present`.
 
 ## When to roll back
 
@@ -25,7 +26,7 @@ Roll back when the new backend causes a problem that can't be fixed forward quic
    - Then `pnpm roster:rollback --db <database name> --apply`. It ends with `PASS: rosters match buddyrelationships and userblocks`. A second run changes nothing, so it's safe to repeat if it stops halfway.
    - `--db` has to match the database in `DATABASE_URL`, or it refuses to run.
 5. **Check the result:** sign in, the home feed, a post with its discussion, a profile, messages and notifications, as in the smoke test (#108), plus a buddy list and a block.
-6. **Tell users if needed.** True/False and Like/Dislike responses on votes cast after the switch are lost until #693 is in (see below).
+6. **Tell users if needed**, if anything in [What doesn't carry back](#what-doesnt-carry-back) affected them.
 
 No database restore is needed. Both backends read and write the same database, and the checks below show that legacy reads what the new backend writes.
 
@@ -46,7 +47,7 @@ These read and work on legacy:
 
 ## What doesn't carry back
 
-- **Vote responses and counts.** The new backend stores a vote's response as a list (`["#agree"]`), and legacy reads that as empty, so the site shows such votes as Agree or Disagree by direction, and True/False or Like/Dislike are lost. The new backend also doesn't update a post's `upvotes`, `downvotes` and `votedBy`, so legacy shows counts without any vote cast after the switch. Both are fixed on the new backend side in #693. Until then, votes cast after the switch show this way after a rollback.
+- **Vote responses and counts** now carry back. Before #701 (#693), the new backend stored a vote's response as a list (`["#agree"]`), which legacy reads as empty, and didn't update a post's `upvotes`, `downvotes` and `votedBy`. It now stores responses as strings and keeps those counts in step.
 - **Buddies and blocks, until step 4 runs.** The new backend keeps them in `buddyrelationships` and `userblocks`. Legacy reads `rosters`, which the new backend never writes, so without step 4 buddy requests, new buddies and blocks made after the switch don't appear, and buddies removed or people unblocked after the switch still show. With step 4 they all carry back (see [Rehearsal](#rehearsal)).
 - **Member invite links** sent by the new backend and still unused weren't checked against legacy. If they don't open the signup there, those people need a new invite.
 - **New-only records** (`terms_acceptances`, `userinvites` rows for member invites, rate limit counters, `buddyrelationships`, `userblocks`, `solidconnections`) are ignored by legacy. They stay in the database and are used again if the new backend comes back.

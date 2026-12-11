@@ -13,9 +13,6 @@
  * Prints collection and index names only, no data.
  */
 import mongoose from 'mongoose';
-// Loads the models exactly as the server does (through the GraphQL types), so this
-// covers the indexes Mongoose's autoIndex would have built at startup, and no others.
-import '~/data/schema';
 import { applyIndexPlan, describePlan, planDatabaseIndexes } from '~/data/utils/modelIndexRun';
 
 async function main(): Promise<void> {

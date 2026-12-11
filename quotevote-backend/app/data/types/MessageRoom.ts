@@ -14,8 +14,6 @@ import { DateScalar, JSONScalar } from './scalars';
 import { MessageType } from './Message';
 import { MessageTypeEnum } from './enums';
 
-import Message from '../models/Message';
-
 interface PostDetailsShape {
   _id?: string;
   title?: string;
@@ -69,10 +67,8 @@ export const MessageRoomType: GraphQLObjectType<MessageRoomShape, GraphQLContext
       avatar: { type: JSONScalar },
       unreadMessages: { type: GraphQLInt },
       postId: { type: GraphQLString },
-      messages: {
-        type: new GraphQLList(MessageType),
-        resolve: (r) => r.messages ?? Message.find({ messageRoomId: r._id }).sort({ created: 1 }).lean(),
-      },
+      // Resolved in chatResolver.ts, through Prisma, for members of the room only.
+      messages: { type: new GraphQLList(MessageType) },
       postDetails: { type: PostDetailsType },
       lastMessage: { type: LastMessageType },
     }),

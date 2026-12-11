@@ -1,4 +1,12 @@
 import mongoose from 'mongoose';
+// The models whose indexes the switch builds (#716). They're loaded here rather than through
+// `~/data/schema`, which no longer imports any Mongoose model, so the list doesn't shrink as
+// the server stops using them (#169). `rosters` is only read by the roster migration audit,
+// but its indexes still exist for the current API.
+import '~/data/models/Message';
+import '~/data/models/Post';
+import '~/data/models/User';
+import '~/data/models/Roster';
 import {
   createIndexOptions,
   declaredIndexes,
@@ -12,8 +20,8 @@ import type { ExistingIndex, IndexPlan, ModelIndexSource } from '~/types/modelIn
 
 /**
  * Runs the model index plan against a database (#716): `pnpm db:model-indexes` at the
- * switch and `setup indexes` on a new instance. The models must already be loaded
- * (`import '~/data/schema'`), and Mongoose must be connected with `autoIndex: false`.
+ * switch and `setup indexes` on a new instance. Mongoose must be connected with
+ * `autoIndex: false`.
  */
 
 /** Every registered Mongoose model's indexes, plus the collections only Prisma uses. */

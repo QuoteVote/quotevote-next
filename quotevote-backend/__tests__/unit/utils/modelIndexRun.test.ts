@@ -47,6 +47,15 @@ describe('model index run (#716)', () => {
     }
   });
 
+  it('covers messages, posts, users and rosters without the GraphQL schema loaded (#169)', () => {
+    const collections = registeredIndexSources().map((s) => s.collection);
+    for (const name of ['messages', 'posts', 'users', 'rosters']) {
+      expect(collections).toContain(name);
+    }
+    const posts = registeredIndexSources().find((s) => s.collection === 'posts');
+    expect(posts?.indexes.map(([key]) => key)).toContainEqual({ title: 'text', text: 'text' });
+  });
+
   it('plans against the existing indexes, treating missing collections as empty', async () => {
     const { db } = mockDb({ run_test_things: [{ name: 'at_1', key: { at: 1 } }] });
     const plan = await planDatabaseIndexes(db);
