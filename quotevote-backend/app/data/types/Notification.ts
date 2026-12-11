@@ -6,9 +6,6 @@ import { UserType } from './User';
 import { PostType } from './Post';
 import { NotificationTypeEnum } from './enums';
 
-import User from '../models/User';
-import Post from '../models/Post';
-
 interface NotificationShape extends Common.Notification {
   userBy?: Common.User;
   post?: Common.Post;
@@ -22,15 +19,9 @@ export const NotificationType: GraphQLObjectType<NotificationShape, GraphQLConte
       _id: { type: GraphQLString },
       userId: { type: GraphQLString },
       userIdBy: { type: GraphQLString },
-      userBy: {
-        type: UserType,
-        resolve: (notif) =>
-          notif.userBy ?? (notif.userIdBy ? User.findById(notif.userIdBy).lean() : null),
-      },
-      post: {
-        type: PostType,
-        resolve: (notif) => notif.post ?? (notif.postId ? Post.findById(notif.postId).lean() : null),
-      },
+      // Resolved in notificationResolver.ts, through Prisma.
+      userBy: { type: UserType },
+      post: { type: PostType },
       notificationType: { type: NotificationTypeEnum },
       label: { type: GraphQLString },
       status: { type: GraphQLString },
