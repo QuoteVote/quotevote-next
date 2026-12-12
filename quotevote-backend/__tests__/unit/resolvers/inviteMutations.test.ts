@@ -22,12 +22,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const sendMail = sendGridEmail as jest.Mock;
 let rateLimits: RateLimitStore;
 
-const createContext = (userId: string | null = inviterId, ip = '203.0.113.7') => ({
+const createContext = (
+  userId: string | null = inviterId,
+  ip = '203.0.113.7',
+  trustProxy: number | false = false
+) => ({
   userId,
   user: userId
     ? { _id: userId, name: 'Ada Lovelace', username: 'ada', accountStatus: 'active' }
     : null,
-  req: { ip },
+  req: { ip, app: { get: (name: string) => (name === 'trust proxy' ? trustProxy : undefined) } },
   prisma: {
     user: {
       findFirst: jest.fn().mockResolvedValue(null),
@@ -385,14 +389,28 @@ describe('sendInvestorMail', () => {
     expect(sendMail).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts five submissions per visitor an hour', async () => {
+  it('accepts five submissions per visitor an hour when the proxy is trusted', async () => {
     process.env.TO_INVESTOR_EMAIL = 'team@example.com';
-    const context = createContext(null);
+    const context = createContext(null, '203.0.113.7', 1);
     for (let i = 0; i < 5; i += 1) await contact(context, `v${i}@example.com`);
     await expect(contact(context, 'v5@example.com')).rejects.toMatchObject({
       extensions: { code: 'TOO_MANY_REQUESTS' },
     });
     expect(sendMail).toHaveBeenCalledTimes(5);
+    await expect(
+      contact(createContext(null, '198.51.100.2', 1), 'other@example.com')
+    ).resolves.toBe(true);
+  });
+
+  it('does not share a visitor limit across emails when the proxy is not trusted', async () => {
+    process.env.TO_INVESTOR_EMAIL = 'team@example.com';
+    for (let i = 0; i < 6; i += 1) {
+      await expect(contact(createContext(null, '10.0.0.1'), `v${i}@example.com`)).resolves.toBe(
+        true
+      );
+    }
+    expect(sendMail).toHaveBeenCalledTimes(6);
+    expect(rateLimits.docs.has('ip:10.0.0.1:sendInvestorMail')).toBe(false);
   });
 });
 
@@ -426,12 +444,25 @@ describe('requestUserAccess limits (#748)', () => {
     expect(sendMail).toHaveBeenCalledTimes(3);
   });
 
-  it('accepts thirty requests per visitor an hour', async () => {
-    const context = createContext(null);
+  it('accepts thirty requests per visitor an hour when the proxy is trusted', async () => {
+    const context = createContext(null, '203.0.113.7', 1);
     for (let i = 0; i < 30; i += 1) await request(context, `student${i}@example.com`);
     await expect(request(context, 'student30@example.com')).rejects.toMatchObject({
       extensions: { code: 'TOO_MANY_REQUESTS' },
     });
     expect(sendMail).toHaveBeenCalledTimes(30);
+    await expect(
+      request(createContext(null, '198.51.100.2', 1), 'other@example.com')
+    ).resolves.toMatchObject({ _id: 'new-user' });
+  });
+
+  it('does not share a visitor limit across emails when the proxy is not trusted', async () => {
+    for (let i = 0; i < 31; i += 1) {
+      await expect(
+        request(createContext(null, '10.0.0.1'), `student${i}@example.com`)
+      ).resolves.toBeDefined();
+    }
+    expect(sendMail).toHaveBeenCalledTimes(31);
+    expect(rateLimits.docs.has('ip:10.0.0.1:requestUserAccess')).toBe(false);
   });
 });
