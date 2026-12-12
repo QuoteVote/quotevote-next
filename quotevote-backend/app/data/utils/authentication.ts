@@ -331,7 +331,7 @@ export const addCreatorToUser = async (
  * @returns A promise that resolves to the response.
  */
 export const login = async (req: Request, res: Response): Promise<Response | void> => {
-  const { username, password } = req.body;
+  const { username, password } = req.body ?? {};
 
   if (!username) {
     return res.status(400).json({ message: 'Username is required.' });
@@ -356,7 +356,7 @@ export const login = async (req: Request, res: Response): Promise<Response | voi
 export const authenticate = async (req: Request, res: Response): Promise<Response | void> => {
   // No username in the log: members can sign in with their email address (#854).
   logger.info('Performing strict authentication');
-  const { username, password } = req.body;
+  const { username, password } = req.body ?? {};
 
   if (!username) {
     return res.status(400).json({ message: 'Username is required.' });
@@ -419,7 +419,7 @@ export const isRefreshTokenCurrent = (
  * @returns A promise that resolves to the response.
  */
 export const refresh = async (req: Request, res: Response): Promise<Response | void> => {
-  const { refreshToken } = req.body;
+  const { refreshToken } = req.body ?? {};
 
   if (!refreshToken) {
     return res.status(400).json({ message: 'Refresh token is required.' });

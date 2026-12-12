@@ -229,6 +229,19 @@ describe('PostCard Component', () => {
       expect(container.firstChild).toBeInTheDocument()
     })
 
+    it.each([
+      'javascript:alert(1)',
+      'JaVaScRiPt:alert(1)',
+      'data:text/html,qv',
+      'not a url',
+    ])('does not link an unsafe stored citation (%s)', (unsafe) => {
+      render(<PostCard {...mockPostCardProps} citationUrl={unsafe} attribution="Ada" />)
+
+      expect(screen.queryByRole('link', { name: /^Source:/ })).not.toBeInTheDocument()
+      expect(document.querySelector('a[href^="javascript" i]')).toBeNull()
+      expect(screen.getByText('— Ada')).toBeInTheDocument()
+    })
+
     it('renders post card without citationUrl without crashing', () => {
       const { container } = render(<PostCard {...mockPostCardProps} />)
       expect(mockPostCardProps.citationUrl).toBeUndefined()
