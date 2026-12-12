@@ -11,6 +11,7 @@ import {
   verifyPasswordResetToken,
 } from '~/data/utils/authentication';
 import { checkRateLimit } from '~/data/utils/rateLimiter';
+import { visitorIp } from '~/data/utils/trustProxy';
 import { validateAvatarQualities } from '~/data/utils/avatarQualities';
 import { isMemberInviteUsable } from '~/data/utils/memberInvite';
 import sendGridEmail, { SENDGRID_TEMPLATE_IDS } from '~/data/utils/send-grid-mail';
@@ -614,11 +615,11 @@ export const userResolver = {
       // Per visitor only when the server trusts the platform's proxy (TRUST_PROXY).
       // Otherwise every request carries the proxy's address and the limit would
       // apply to the whole site.
-      const visitorIp = context.req?.app?.get('trust proxy') ? context.req.ip : undefined;
-      if (visitorIp) {
+      const clientIp = visitorIp(context.req);
+      if (clientIp) {
         await enforceRateLimit(
           context.prisma,
-          `ip:${visitorIp}`,
+          `ip:${clientIp}`,
           'passwordResetEmail',
           RESET_EMAIL_LIMIT_PER_IP,
           RESET_EMAIL_WINDOW_MS
