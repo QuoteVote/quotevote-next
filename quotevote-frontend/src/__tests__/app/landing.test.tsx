@@ -37,7 +37,7 @@ const postsMock = (searchKey: string, entities: unknown[]) => ({
     query: GET_TOP_POSTS,
     variables: createGraphQLVariables({
       page: 1,
-      pageSize: 20,
+      pageSize: 2,
       searchKey,
       sortOrder: "desc",
       interactions: false,
@@ -46,7 +46,7 @@ const postsMock = (searchKey: string, entities: unknown[]) => ({
   variableMatcher: () => true,
   result: {
     data: {
-      posts: { entities, pagination: { total_count: entities.length, limit: 20, offset: 0 } },
+      posts: { entities, pagination: { total_count: entities.length, limit: 2, offset: 0 } },
     },
   },
 });
