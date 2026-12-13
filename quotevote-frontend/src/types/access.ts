@@ -96,8 +96,34 @@ export interface PublicFooterProps {
   exploreHref?: string;
 }
 
-export interface LandingStepExampleProps {
-  n: number;
+/** Icons of the landing page design (#914). */
+export type LandingIconName =
+  | "shield"
+  | "clock"
+  | "code"
+  | "people"
+  | "quote"
+  | "vote"
+  | "chat"
+  | "thumb-up"
+  | "thumb-down"
+  | "check"
+  | "cross"
+  | "heart"
+  | "heart-break"
+  | "menu";
+
+export interface LandingIconProps {
+  name: LandingIconName;
+  className?: string;
+}
+
+/** One choice in the landing page's example vote. */
+export interface LandingVoteOption {
+  vote: string;
+  pair: "position" | "claim" | "reaction";
+  tone: "agree" | "disagree";
+  icon: LandingIconName;
 }
 
 export interface LandingPostCardProps {
