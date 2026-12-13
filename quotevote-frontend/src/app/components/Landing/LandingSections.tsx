@@ -392,11 +392,7 @@ const FAQ = [
     q: "Is the code public?",
     a: (
       <>
-        Yes. View the source code and learn how to contribute on{" "}
-        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-          GitHub
-        </a>
-        .
+        Yes. View the source code and learn how to contribute on <a href={GITHUB_URL}>GitHub</a>.
       </>
     ),
   },
@@ -415,15 +411,10 @@ export function LandingSupport() {
           alt="A man in a pink sweater and two women celebrate outside a public library with their matching cartoon avatars."
         />
         <h2 id="donate-title">Help keep public access free</h2>
-        <a
-          className="ql-button ql-white-button"
-          href={DONATE_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+        <a className="ql-button ql-white-button" href={DONATE_URL}>
           Donate
         </a>
-        <a className="ql-text-link" href={DONATIONS_URL} target="_blank" rel="noopener noreferrer">
+        <a className="ql-text-link" href={DONATIONS_URL}>
           About donations
         </a>
       </section>

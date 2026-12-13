@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Wordmark } from "@/components/AppShell/Wordmark";
 import { LandingIcon } from "@/app/components/Landing/LandingIcon";
@@ -19,12 +19,26 @@ const DEFAULT_LINKS = [
  */
 export function PublicHeader({ links = DEFAULT_LINKS }: PublicHeaderProps) {
   const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
+
+  // Escape closes the open menu and returns focus to the Menu button, as in the design.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
   return (
     <header className="ql ql-header">
       <div className="ql-header-inner ql-wrap">
         <Wordmark className="ql-wordmark" />
         <button
+          ref={toggleRef}
           type="button"
           className="ql-button ql-outline ql-menu-toggle"
           aria-expanded={open}

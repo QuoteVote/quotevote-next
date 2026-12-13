@@ -5350,6 +5350,7 @@ p { line-height: 1.625; }
   --ql-surface: #fff;
   --ql-card: #fff;
   --ql-card-line: #dfe7ef;
+  --ql-step-line: #e6ebf2;
   --ql-header-line: #ecf0f4;
   --ql-outline-line: #cfd9e4;
   --ql-outline-hover: #eef3f9;
@@ -5391,6 +5392,7 @@ p { line-height: 1.625; }
   --ql-surface: #0b1120;
   --ql-card: #111a2e;
   --ql-card-line: #24304a;
+  --ql-step-line: #24304a;
   --ql-header-line: #1b2640;
   --ql-outline-line: #34425c;
   --ql-outline-hover: #182338;
@@ -5414,17 +5416,17 @@ p { line-height: 1.625; }
   --ql-shadow: #00000055;
 }
 .qv-land { scroll-behavior: smooth; }
-.ql { color: var(--ql-ink); font-family: var(--font-redesign), system-ui, sans-serif; }
+.ql { color: var(--ql-ink); font-family: var(--font-redesign), system-ui, sans-serif; line-height: normal; -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
 .ql *, .ql *::before, .ql *::after { box-sizing: border-box; }
-.ql img { display: block; max-width: 100%; }
-.ql a { color: inherit; }
+.ql :where(img) { display: block; max-width: 100%; }
+.ql :where(a) { color: inherit; }
 .ql :where(button) { font: inherit; }
-.ql p, .ql h1, .ql h2, .ql h3, .ql blockquote, .ql figure, .ql ol, .ql ul { margin: 0; }
-.ql p { color: var(--ql-body); font-size: 1rem; line-height: 1.65; }
-.ql h1, .ql h2, .ql h3 { font-weight: 800; text-wrap: balance; word-spacing: 0.07em; color: var(--ql-ink); }
-.ql h1 { font-size: clamp(3.5rem, 6.8vw, 6.5rem); letter-spacing: -0.082em; line-height: 0.99; }
-.ql h2 { font-size: clamp(2rem, 4.25vw, 3.6rem); letter-spacing: -0.065em; line-height: 1.07; }
-.ql h3 { font-size: 1.3rem; line-height: 1.25; letter-spacing: -0.038em; }
+.ql :where(p, h1, h2, h3, blockquote, figure, ol, ul) { margin: 0; }
+.ql :where(p) { color: var(--ql-body); font-size: 1rem; line-height: 1.65; }
+.ql :where(h1, h2, h3) { font-weight: 800; text-wrap: balance; word-spacing: 0.07em; color: var(--ql-ink); }
+.ql :where(h1) { font-size: clamp(3.5rem, 6.8vw, 6.5rem); letter-spacing: -0.082em; line-height: 0.99; }
+.ql :where(h2) { font-size: clamp(2rem, 4.25vw, 3.6rem); letter-spacing: -0.065em; line-height: 1.07; }
+.ql :where(h3) { font-size: 1.3rem; line-height: 1.25; letter-spacing: -0.038em; }
 .ql :focus-visible { outline: 3px solid var(--ql-focus); outline-offset: 4px; }
 .ql [id], .qv-land [id] { scroll-margin-top: 1.5rem; }
 .ql-wrap { width: min(82rem, calc(100% - var(--ql-gutter) * 2)); margin-inline: auto; }
@@ -5469,9 +5471,10 @@ p { line-height: 1.625; }
 .ql .ql-white-button:hover { background: #e5f4eb; }
 .ql-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
 
-.ql-header { border-bottom: 1px solid var(--ql-header-line); background: var(--ql-surface); }
+.ql-header { border-bottom: 1px solid var(--ql-header-line); }
 .ql-header-inner { min-height: 5.1rem; display: flex; align-items: center; justify-content: space-between; gap: 1.25rem; position: relative; }
-.ql-wordmark { font-size: clamp(1.2rem, 2vw, 1.72rem); letter-spacing: -0.055em; color: var(--ql-ink); }
+.ql-wordmark { font-size: clamp(1.2rem, 2vw, 1.72rem); letter-spacing: -0.055em; line-height: 1; color: var(--ql-ink); }
+.ql-wordmark svg { width: 0.82em; height: 1em; margin: -0.2em 0.025em 0 0.05em; }
 .ql-nav { display: flex; align-items: center; gap: clamp(0.8rem, 2vw, 1.9rem); }
 .ql-nav > a { font-size: 0.875rem; font-weight: 750; text-decoration: none; }
 .ql-nav > a:hover { color: var(--ql-green); text-decoration: underline; text-underline-offset: 0.25em; }
@@ -5529,7 +5532,7 @@ p { line-height: 1.625; }
 .dark .ql-step-discuss h3 .ql-icon { color: #e8b75a; }
 .ql .ql-step-copy p { margin-top: 0.55rem; max-width: 22rem; }
 .ql-step-art { width: 100%; height: auto; aspect-ratio: 3 / 2; }
-.ql-step-example { position: relative; align-self: start; margin: -0.65rem 0.85rem 0; border: 1px solid var(--ql-card-line); border-radius: 0.65rem; padding: 0.65rem 0.75rem; background: var(--ql-card); color: var(--ql-ink); font-size: 0.875rem; line-height: 1.45; box-shadow: 0 0.25rem 0.7rem var(--ql-shadow); }
+.ql-step-example { position: relative; align-self: start; margin: -0.65rem 0.85rem 0; border: 1px solid var(--ql-step-line); border-radius: 0.65rem; padding: 0.65rem 0.75rem; background: var(--ql-card); color: var(--ql-ink); font-size: 0.875rem; line-height: 1.45; box-shadow: 0 0.25rem 0.7rem var(--ql-shadow); }
 .ql-step-label { color: var(--ql-ink); font-size: 0.8rem; }
 .ql-step-example > .ql-step-label { display: block; margin-bottom: 0.35rem; }
 .ql-step-replies blockquote + blockquote { border-top: 1px solid var(--ql-line); margin-top: 0.4rem; padding-top: 0.4rem; }
@@ -5545,13 +5548,13 @@ p { line-height: 1.625; }
 .ql .ql-passages { padding: 0; margin: 0.75rem 0 0.3rem; list-style: none; }
 .ql-passages li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.35rem 0.65rem; padding: 0.65rem 0; border-top: 1px solid var(--ql-row-line); }
 .ql .ql-passages p { color: var(--ql-passage); font-size: 0.9rem; }
-.ql mark { color: inherit; background: var(--ql-mark); padding: 0.08em 0.16em; border-radius: 0.22rem; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ql :where(mark) { color: inherit; background: var(--ql-mark); padding: 0.08em 0.16em; border-radius: 0.22rem; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .ql-counts { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .ql-tally { display: inline-flex; align-items: center; gap: 0.28rem; border-radius: 0.32rem; padding: 0.24rem 0.36rem; font-size: 0.77rem; font-weight: 700; white-space: nowrap; }
 .ql-tally .ql-icon { width: 0.85rem; height: 0.85rem; }
 .ql .ql-agree { color: var(--ql-agree-ink); background: var(--ql-agree-bg); }
 .ql .ql-disagree { color: var(--ql-disagree-ink); background: var(--ql-disagree-bg); }
-.ql summary { cursor: pointer; color: var(--ql-ink); font-weight: 800; }
+.ql :where(summary) { cursor: pointer; color: var(--ql-ink); font-weight: 800; }
 .ql-replies { border-top: 1px solid var(--ql-row-line); padding-top: 0.67rem; font-size: 0.88rem; color: var(--ql-body); }
 .ql .ql-replies summary { color: var(--ql-blue); }
 .ql .ql-replies figure { margin: 0.7rem 0 0; border-left: 2px solid #b3d9ca; padding: 0.15rem 0.6rem; }

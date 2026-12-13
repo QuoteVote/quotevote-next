@@ -16,12 +16,7 @@ export function PublicFooter({ exploreHref = "#feed" }: PublicFooterProps) {
             <Wordmark className="ql-wordmark" />
             <p>An open-source, ad-free civic platform for thoughtful public discussion.</p>
             <div className="ql-footer-social">
-              <a
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Quote.Vote on GitHub"
-              >
+              <a href={GITHUB_URL} aria-label="Quote.Vote on GitHub">
                 <svg
                   width="20"
                   height="20"
@@ -47,27 +42,18 @@ export function PublicFooter({ exploreHref = "#feed" }: PublicFooterProps) {
           <nav aria-label="About">
             <h2>About</h2>
             <Link href="/about">Our mission</Link>
-            <a href={DONATE_URL} target="_blank" rel="noopener noreferrer">
-              Donate
-            </a>
+            <a href={DONATE_URL}>Donate</a>
           </nav>
           <nav aria-label="Resources">
             <h2>Resources</h2>
             <Link href="/contributing">Contributing</Link>
-            <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-              GitHub
-            </a>
+            <a href={GITHUB_URL}>GitHub</a>
             <Link href="/code-of-conduct">Code of Conduct</Link>
           </nav>
           <div className="ql-footer-support">
             <h2>Support us</h2>
             <p>Donations help keep public access free.</p>
-            <a
-              className="ql-button ql-white-button"
-              href={DONATE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <a className="ql-button ql-white-button" href={DONATE_URL}>
               Donate
             </a>
           </div>

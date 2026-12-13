@@ -244,4 +244,15 @@ describe("Landing page (guests at /)", () => {
     await user.click(within(nav).getByRole("link", { name: "How it works" }));
     expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
+
+  it("closes the menu with Escape and returns focus to the Menu button", async () => {
+    const user = userEvent.setup();
+    render(<LandingPage />, { mocks: mocks() });
+    const toggle = screen.getByRole("button", { name: /menu/i });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
+  });
 });
