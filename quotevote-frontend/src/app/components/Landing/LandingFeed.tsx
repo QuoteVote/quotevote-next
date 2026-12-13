@@ -12,7 +12,8 @@ import { parseApiDate } from "@/lib/utils/apiDate";
 import type { PaginatedPostsListData, Post } from "@/types/post";
 import type { LandingPagerProps, LandingPostCardProps, LandingSort } from "@/types/access";
 
-const PAGE_SIZE = 20;
+// Two posts a page keeps the guest landing page short; the pager reaches the rest.
+const PAGE_SIZE = 2;
 const TAG_COLORS = ["green", "blue", "purple"] as const;
 
 /** A tag keeps the same colour everywhere: green, blue or purple. */
