@@ -328,7 +328,7 @@ export function LandingFeed() {
   return (
     <section
       id="feed"
-      className="mx-auto flex w-full max-w-[880px] scroll-mt-20 flex-col gap-3 px-4 pt-[124px] sm:px-8 lg:gap-4 lg:px-0 lg:pt-24"
+      className="mx-auto flex w-full max-w-[880px] scroll-mt-20 flex-col gap-3 px-4 pt-14 sm:px-8 lg:gap-4 lg:px-0 lg:pt-20"
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-3">

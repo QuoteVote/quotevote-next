@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Wordmark } from "@/components/AppShell/Wordmark";
 import { NewsletterForm } from "@/components/Public/NewsletterForm";
 import { Scene } from "@/components/Public/Scene";
-import { COMMUNITIES } from "@/app/components/Landing/LandingSections";
+import type { SceneProps } from "@/types/access";
 
 /* The About page from the updated design (About, 1440 wide: plain up and down votes,
    Avataaars people). Phones stack the
@@ -37,7 +37,73 @@ const VALUES = [
   { title: "Everyone welcome", text: "Diverse views. Shared future.", color: "#0e8e9c" },
 ];
 
-/* Same three audiences and scenes as the landing page, with About's shorter copy. */
+/* The three audience scenes the landing page used to share with About. */
+const TILE_SCENES: Omit<SceneProps, "size">[] = [
+  {
+    label: "Students voting on a class trip",
+    background: "linear-gradient(170deg, #FFF6DA, #FFFBEF)",
+    board: {
+      title: "Class vote: spring trip",
+      left: "5%",
+      top: "6%",
+      width: "62%",
+      rows: [
+        { text: "Science museum", up: 18, down: 3 },
+        { text: "City council visit", up: 14, down: 5 },
+      ],
+    },
+    bubbles: [{ text: "Council visit!", left: "69%", top: "10%", width: "28%", tail: "right" }],
+    people: [
+      { name: "g-glad", left: "4%", bottom: "-12%", width: "30%" },
+      { name: "m", left: "35%", bottom: "-12%", width: "30%" },
+      { name: "l-think", left: "66%", bottom: "-12%", width: "30%", flip: true },
+    ],
+  },
+  {
+    label: "A team deciding priorities together",
+    background: "linear-gradient(170deg, #E9F0FF, #F4F8FF)",
+    board: {
+      title: "Next quarter priorities",
+      left: "5%",
+      top: "6%",
+      width: "62%",
+      rows: [
+        { text: "Ship the mobile app", up: 9, down: 1 },
+        { text: "Fix onboarding first", up: 11, down: 2 },
+      ],
+    },
+    bubbles: [{ text: "Onboarding first.", left: "69%", top: "10%", width: "28%", tail: "right" }],
+    people: [
+      { name: "e", left: "4%", bottom: "-12%", width: "30%" },
+      { name: "f-think", left: "35%", bottom: "-12%", width: "30%" },
+      { name: "b-glad", left: "66%", bottom: "-12%", width: "30%", flip: true },
+    ],
+  },
+  {
+    label: "Residents weighing in on a city budget",
+    background: "linear-gradient(170deg, #E6F6EE, #F3FBF6)",
+    board: {
+      title: "Budget hearing: parks levy",
+      left: "5%",
+      top: "6%",
+      width: "62%",
+      rows: [
+        { text: "Fix the playgrounds", up: 64, down: 8 },
+        { text: "Extend library hours", up: 47, down: 12 },
+      ],
+    },
+    bubbles: [
+      { text: "Playgrounds, please.", left: "69%", top: "10%", width: "28%", tail: "right" },
+    ],
+    people: [
+      { name: "i", left: "4%", bottom: "-12%", width: "30%" },
+      { name: "h-glad", left: "35%", bottom: "-12%", width: "30%" },
+      { name: "k", left: "66%", bottom: "-12%", width: "30%", flip: true },
+    ],
+  },
+];
+
+/* The three audiences, with About's shorter copy. */
 const TILES = [
   { title: "Schools & universities", text: "Students lead. Ideas move. Change happens." },
   { title: "Teams & Enterprise", text: "Everyone’s voice. One game plan." },
@@ -45,7 +111,7 @@ const TILES = [
     title: "Organizations & government",
     text: "Stronger dialogue. Better decisions for everyone.",
   },
-].map((t, i) => ({ ...t, scene: COMMUNITIES[i].scene }));
+].map((t, i) => ({ ...t, scene: TILE_SCENES[i] }));
 
 function AboutHeader() {
   return (
