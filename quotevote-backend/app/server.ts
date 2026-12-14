@@ -24,6 +24,8 @@ import { flushErrorTracking, reportError, shouldReportHttpError } from '~/lib/er
 dotenv.config();
 
 const app = express();
+// Don't advertise the framework in every response.
+app.disable('x-powered-by');
 const httpServer = http.createServer(app);
 
 // Environment Variables
