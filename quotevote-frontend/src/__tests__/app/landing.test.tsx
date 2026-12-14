@@ -221,6 +221,25 @@ describe("Landing page (guests at /)", () => {
     expect(second).toHaveTextContent("0 comments");
   });
 
+  it.each(["javascript://planning.gov/%0aalert(1)", "JaVaScRiPt:alert(1)", "data:text/html,qv"])(
+    "does not link an unsafe stored source (%s)",
+    async (unsafe) => {
+      const base = mocks();
+      const unsafePost = {
+        ...post("p1", "Turning empty offices into homes", 46, 13),
+        citationUrl: unsafe,
+      };
+      render(<LandingPage />, {
+        mocks: [base[0], postsMock("", [unsafePost]), ...base.slice(2)],
+      });
+      const card = (
+        await screen.findByRole("link", { name: "Turning empty offices into homes" })
+      ).closest("article") as HTMLElement;
+      expect(within(card).queryByRole("link", { name: /source:/i })).not.toBeInTheDocument();
+      expect(document.querySelector('a[href^="javascript" i], a[href^="data" i]')).toBeNull();
+    }
+  );
+
   it("starts the search from ?q=, as the 404 search sends it", () => {
     mockSearch = "q=transit";
     render(<LandingPage />, { mocks: mocks("transit") });
