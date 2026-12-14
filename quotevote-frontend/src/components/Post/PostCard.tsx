@@ -16,7 +16,7 @@ import {
   Share2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { getDomain, toAppPostUrl, toAbsolutePostUrl } from '@/lib/utils/sanitizeUrl'
+import { getDomain, sanitizeUrl, toAppPostUrl, toAbsolutePostUrl } from '@/lib/utils/sanitizeUrl'
 import { useAppStore } from '@/store'
 import { GET_TAG } from '@/graphql/queries'
 import { UPDATE_POST_BOOKMARK } from '@/graphql/mutations'
@@ -92,6 +92,9 @@ function PostCardComponent({
   const [updateBookmark] = useMutation(UPDATE_POST_BOOKMARK)
 
   const isBookmarked = userId ? bookmarkedBy.includes(userId) : false
+
+  // Same check as Post.tsx: a stored citation is only linked if it is a plain http(s)/ftp URL.
+  const citationHref = citationUrl ? sanitizeUrl(citationUrl) : null
 
   const handleBookmark = async (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -338,21 +341,21 @@ function PostCardComponent({
           {displayText}
         </div>
 
-        {attribution || citationUrl ? (
+        {attribution || citationHref ? (
           <p className="-mt-1 text-[13px]! leading-normal! font-semibold text-[var(--shell-muted)]">
             {attribution ? <span>— {attribution}</span> : null}
-            {attribution && citationUrl ? <span aria-hidden="true"> · </span> : null}
-            {citationUrl ? (
+            {attribution && citationHref ? <span aria-hidden="true"> · </span> : null}
+            {citationHref ? (
               <a
-                href={citationUrl}
+                href={citationHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => e.stopPropagation()}
-                aria-label={`Source: ${getDomain(citationUrl)} (opens in a new tab)`}
+                aria-label={`Source: ${getDomain(citationHref)} (opens in a new tab)`}
                 className="inline-flex items-center gap-1 text-[var(--shell-blue)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1976d2]"
               >
-                {getDomain(citationUrl)}
+                {getDomain(citationHref)}
                 <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
               </a>
             ) : null}
