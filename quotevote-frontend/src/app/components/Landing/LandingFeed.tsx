@@ -9,10 +9,12 @@ import { DisplayAvatar } from "@/components/DisplayAvatar";
 import { GET_TAG, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
 import { createGraphQLVariables, extractPaginationData } from "@/lib/utils/pagination";
 import { parseApiDate } from "@/lib/utils/apiDate";
+import { sanitizeUrl } from "@/lib/utils/sanitizeUrl";
 import type { PaginatedPostsListData, Post } from "@/types/post";
 import type { LandingPagerProps, LandingPostCardProps, LandingSort } from "@/types/access";
 
-const PAGE_SIZE = 20;
+// Two posts a page keeps the guest landing page short; the pager reaches the rest.
+const PAGE_SIZE = 2;
 const TAG_COLORS = ["green", "blue", "purple"] as const;
 
 /** A tag keeps the same colour everywhere: green, blue or purple. */
@@ -55,7 +57,9 @@ function LandingPostCard({ post }: LandingPostCardProps) {
   const down = post.downvotes ?? 0;
   const comments = post.comments?.length ?? 0;
   const href = post.url || `/post/x/x/${post._id}`;
-  const domain = post.citationUrl ? sourceDomain(post.citationUrl) : "";
+  // Only a plain http(s)/ftp source is linked, the same check as PostCard and Post.
+  const citationHref = post.citationUrl ? sanitizeUrl(post.citationUrl) : null;
+  const domain = citationHref ? sourceDomain(citationHref) : "";
   const creator = post.creator;
 
   return (
@@ -79,7 +83,7 @@ function LandingPostCard({ post }: LandingPostCardProps) {
           {tag && <span className={`qv-pub-chip qv-pub-chip-${color}`}># {tag}</span>}
           {domain && (
             <a
-              href={post.citationUrl ?? undefined}
+              href={citationHref ?? undefined}
               target="_blank"
               rel="noopener noreferrer"
               className="qv-pub-chip-outline max-lg:hidden!"
@@ -328,7 +332,7 @@ export function LandingFeed() {
   return (
     <section
       id="feed"
-      className="mx-auto flex w-full max-w-[880px] scroll-mt-20 flex-col gap-3 px-4 pt-[124px] sm:px-8 lg:gap-4 lg:px-0 lg:pt-24"
+      className="mx-auto flex w-full max-w-[880px] scroll-mt-20 flex-col gap-3 px-4 pt-14 sm:px-8 lg:gap-4 lg:px-0 lg:pt-20"
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-col gap-3">

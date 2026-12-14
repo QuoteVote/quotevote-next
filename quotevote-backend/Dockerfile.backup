@@ -1,0 +1,45 @@
+# Scheduled database backup job (#870).
+#
+# A separate image from the API: it runs one backup and exits, so the platform's
+# scheduler (cron) starts it. It holds the MongoDB Database Tools, which the API
+# image does not need. See docs/deployment.md, "Scheduled backups".
+#
+#   docker build -f Dockerfile.backup -t quotevote-backup .
+#   docker run --rm -e DATABASE_URL=... -e BACKUP_PASSPHRASE=... \
+#     -v /path/on/host:/backups quotevote-backup
+
+FROM node:24-bookworm-slim
+
+ARG MONGODB_TOOLS_VERSION=100.10.0
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates curl openssl \
+  && arch="$(dpkg --print-architecture)" \
+  && if [ "$arch" != "amd64" ]; then echo "MongoDB Database Tools for Debian 12 are amd64 only (got $arch); build with --platform linux/amd64" >&2; exit 1; fi \
+  && curl -fsSL -o /tmp/mongodb-tools.deb \
+    "https://fastdl.mongodb.org/tools/db/mongodb-database-tools-debian12-x86_64-${MONGODB_TOOLS_VERSION}.deb" \
+  && apt-get install -y --no-install-recommends /tmp/mongodb-tools.deb \
+  && rm -f /tmp/mongodb-tools.deb \
+  && apt-get purge -y curl && apt-get autoremove -y \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN corepack enable && corepack prepare pnpm@9.15.9 --activate
+
+WORKDIR /app
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY prisma ./prisma
+RUN pnpm install --frozen-lockfile --ignore-workspace
+
+COPY tsconfig.json ./
+COPY app ./app
+COPY scripts ./scripts
+
+RUN mkdir -p /backups && chown node:node /backups
+USER node
+
+ENV NODE_ENV=production
+ENV BACKUP_DIR=/backups
+ENV BACKUP_KEEP_DAYS=14
+
+CMD ["sh", "scripts/backup-job.sh"]

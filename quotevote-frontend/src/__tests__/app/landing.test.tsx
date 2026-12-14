@@ -37,7 +37,7 @@ const postsMock = (searchKey: string, entities: unknown[]) => ({
     query: GET_TOP_POSTS,
     variables: createGraphQLVariables({
       page: 1,
-      pageSize: 20,
+      pageSize: 2,
       searchKey,
       sortOrder: "desc",
       interactions: false,
@@ -46,7 +46,7 @@ const postsMock = (searchKey: string, entities: unknown[]) => ({
   variableMatcher: () => true,
   result: {
     data: {
-      posts: { entities, pagination: { total_count: entities.length, limit: 20, offset: 0 } },
+      posts: { entities, pagination: { total_count: entities.length, limit: 2, offset: 0 } },
     },
   },
 });
@@ -95,59 +95,110 @@ describe("Landing page (guests at /)", () => {
   it("leads with the headline and the two ways in", () => {
     render(<LandingPage />, { mocks: mocks() });
     expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: /better conversations build stronger communities/i,
-      })
+      screen.getByRole("heading", { level: 1, name: /find common ground/i })
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /^request invite$/i })[0]).toHaveAttribute(
-      "href",
-      "/auths/request-access"
-    );
-    expect(screen.getAllByRole("link", { name: /explore discussions/i })[0]).toHaveAttribute(
-      "href",
-      "#feed"
-    );
+    for (const link of screen.getAllByRole("link", { name: /^request an invitation$/i }))
+      expect(link).toHaveAttribute("href", "/auths/request-access");
+    for (const link of screen.getAllByRole("link", { name: /^explore discussions$/i }))
+      expect(link).toHaveAttribute("href", "#feed");
   });
 
-  it("has every section of the design, with anchors the header links to", () => {
+  it("has every section of the design, with the anchors the links use", () => {
     const { container } = render(<LandingPage />, { mocks: mocks() });
     for (const name of [
-      /quote\. discuss\./i,
-      /vote on the words, not the person/i,
-      /built for every community/i,
-      /different views/i,
+      /vote on the exact words/i,
+      /see what people are discussing/i,
       /latest quotes/i,
-      /good to know/i,
+      /how quote\.vote works/i,
+      /a classroom talks through ai and schoolwork/i,
+      /discuss what matters to your community/i,
+      /help keep public access free/i,
+      /frequently asked questions/i,
+      /stay in touch/i,
+      /join the discussion/i,
     ]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
-    for (const id of ["how", "communities", "feed", "faq"])
+    for (const id of [
+      "main",
+      "discussions",
+      "feed",
+      "how-it-works",
+      "communities",
+      "faq",
+      "donate",
+    ])
       expect(container.querySelector(`#${id}`)).not.toBeNull();
+    expect(screen.getByRole("link", { name: /skip to content/i })).toHaveAttribute("href", "#main");
     expect(screen.getByRole("contentinfo", { name: /site footer/i })).toBeInTheDocument();
   });
 
-  it("puts Latest quotes right under the hero (updated design)", () => {
+  it("keeps the live posts right under See what people are discussing", () => {
     render(<LandingPage />, { mocks: mocks() });
-    const sections = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(sections[0]).toMatch(/latest quotes/i);
-    expect(screen.getAllByRole("link", { name: /request an invite/i })[0]).toHaveAttribute(
+    const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const discussing = headings.findIndex((t) => /see what people are discussing/i.test(t ?? ""));
+    expect(headings[discussing + 1]).toMatch(/latest quotes/i);
+  });
+
+  it("links everything inside the instance, with relative paths", () => {
+    render(<LandingPage />, { mocks: mocks() });
+    for (const link of screen.getAllByRole("link")) {
+      const href = link.getAttribute("href") ?? "";
+      expect(href).not.toMatch(/quote\.vote\//);
+    }
+    expect(screen.getByRole("link", { name: /see an example/i })).toHaveAttribute(
       "href",
-      "/auths/request-access"
+      "#how-it-works"
+    );
+    expect(screen.getByRole("link", { name: /^subscribe$/i })).toHaveAttribute(
+      "href",
+      "/about#about-newsletter"
     );
   });
 
-  it("shows plain up and down votes and the new labels, no agree bars", () => {
+  it("gives every illustration its description", () => {
     render(<LandingPage />, { mocks: mocks() });
-    expect(screen.getAllByText("No engagement algorithms")).toHaveLength(2);
-    expect(screen.queryByText("No algorithms")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Teams & Enterprise" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Government" })).toBeInTheDocument();
-    expect(screen.queryByText(/% agree/i)).not.toBeInTheDocument();
     expect(
-      screen.getAllByRole("img", { name: "Neighbors discussing a quote on a shared board" })
-    ).toHaveLength(2);
-    expect(screen.getAllByText("QUOTE.VOTE COMIC")).toHaveLength(2);
+      screen.getByRole("img", { name: /six people in conversation around a table/i })
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("img", { name: /.{20,}/ }).length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("lets visitors try the example vote without sending anything", async () => {
+    const user = userEvent.setup();
+    render(<LandingPage />, { mocks: mocks() });
+    const group = screen.getByRole("group", { name: /try voting on the highlighted passage/i });
+    const agree = within(group).getByRole("button", { name: "Agree" });
+    const disagree = within(group).getByRole("button", { name: "Disagree" });
+
+    await user.click(agree);
+    expect(agree).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("example-agree-total")).toHaveTextContent("22");
+    expect(screen.getByRole("status")).toHaveTextContent("Your example vote: Agree.");
+
+    await user.click(disagree);
+    expect(agree).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByTestId("example-agree-total")).toHaveTextContent("21");
+    expect(screen.getByTestId("example-disagree-total")).toHaveTextContent("8");
+
+    const tru = within(group).getByRole("button", { name: "True" });
+    await user.click(tru);
+    expect(disagree).toHaveAttribute("aria-pressed", "true");
+    await user.click(tru);
+    expect(tru).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("status")).toHaveTextContent("Example vote cleared.");
+  });
+
+  it("answers the four questions", () => {
+    render(<LandingPage />, { mocks: mocks() });
+    for (const q of [
+      "Why do I need an invitation?",
+      "Can I read without an account?",
+      "Is Quote.Vote free to use?",
+      "Is the code public?",
+    ])
+      expect(screen.getByText(q)).toBeInTheDocument();
+    expect(screen.getByText(/anyone can read public posts and discussions/i)).toBeInTheDocument();
   });
 
   it("lists the latest posts with their votes, comments and source", async () => {
@@ -170,21 +221,57 @@ describe("Landing page (guests at /)", () => {
     expect(second).toHaveTextContent("0 comments");
   });
 
+  it.each(["javascript://planning.gov/%0aalert(1)", "JaVaScRiPt:alert(1)", "data:text/html,qv"])(
+    "does not link an unsafe stored source (%s)",
+    async (unsafe) => {
+      const base = mocks();
+      const unsafePost = {
+        ...post("p1", "Turning empty offices into homes", 46, 13),
+        citationUrl: unsafe,
+      };
+      render(<LandingPage />, {
+        mocks: [base[0], postsMock("", [unsafePost]), ...base.slice(2)],
+      });
+      const card = (
+        await screen.findByRole("link", { name: "Turning empty offices into homes" })
+      ).closest("article") as HTMLElement;
+      expect(within(card).queryByRole("link", { name: /source:/i })).not.toBeInTheDocument();
+      expect(document.querySelector('a[href^="javascript" i], a[href^="data" i]')).toBeNull();
+    }
+  );
+
   it("starts the search from ?q=, as the 404 search sends it", () => {
     mockSearch = "q=transit";
     render(<LandingPage />, { mocks: mocks("transit") });
     expect(screen.getByLabelText(/search quotes, topics and sources/i)).toHaveValue("transit");
   });
 
-  it("opens the phone menu with the section links and Log in", async () => {
+  it("opens the menu with the section links, Request an invitation and Sign in", async () => {
     const user = userEvent.setup();
     render(<LandingPage />, { mocks: mocks() });
-    await user.click(screen.getByRole("button", { name: /open menu/i }));
-    const menu = screen.getByRole("navigation", { name: "Menu" });
-    expect(within(menu).getByRole("link", { name: "Log in" })).toHaveAttribute(
+    const toggle = screen.getByRole("button", { name: /menu/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const nav = screen.getByRole("navigation", { name: "Main navigation" });
+    expect(nav).toHaveAttribute("data-open", "true");
+    expect(within(nav).getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/auths/login"
     );
-    expect(within(menu).getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
+    expect(within(nav).getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
+    await user.click(within(nav).getByRole("link", { name: "How it works" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("closes the menu with Escape and returns focus to the Menu button", async () => {
+    const user = userEvent.setup();
+    render(<LandingPage />, { mocks: mocks() });
+    const toggle = screen.getByRole("button", { name: /menu/i });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
   });
 });

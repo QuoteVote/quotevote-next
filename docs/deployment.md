@@ -24,7 +24,7 @@ Without Docker, the same steps are `pnpm install --frozen-lockfile`, `pnpm build
 
 ### Environment
 
-The backend reads these settings. The first three are required.
+The backend requires `DATABASE_URL`, `MONGO_URI`, and `JWT_SECRET`. Transactional email has additional requirements noted below.
 
 | Variable | What it does |
 |---|---|
@@ -32,10 +32,11 @@ The backend reads these settings. The first three are required.
 | `MONGO_URI` | The same database, for the older Mongoose models. Use the same value as `DATABASE_URL`. |
 | `JWT_SECRET` | Signs sign-in tokens. The frontend needs the same value (see below). Without it, sign-in is insecure and the server logs an error. |
 | `NODE_ENV` | `production` in the image. The server only builds indexes when it starts with `development` or `test`; with any other value, or none, it never does (#730, #747). Elsewhere they're built on purpose with the steps below. |
-| `PORT` | Port to listen on. Defaults to 4000. |
+| `PORT` | Port to listen on. The server defaults to `4000`; set `PORT` explicitly when enabling transactional email because the mail helper requires it. |
 | `CLIENT_URL` | The frontend's address, such as `https://example.org`. It's the only origin CORS allows, and links in emails (invite approval, password reset) point at it. |
 | `TRUST_PROXY` | Set when the backend runs behind the hosting platform's proxy, usually `1`, so rate limits see each visitor's address instead of the proxy's. |
 | `SENDGRID_API_KEY`, `SENDGRID_SENDER_EMAIL` | Sending email: invites, invite approvals, password resets. |
+| `MONGODB_URI` | Set to the same value as `MONGO_URI` when enabling transactional email. The mail helper validates this alias before sending. |
 | `TO_INVESTOR_EMAIL` | Where the investor contact form is sent. Optional. |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | Error tracking, off unless `SENTRY_DSN` is set. See [error-tracking.md](backend/error-tracking.md). |
 | `LOG_LEVEL` | Defaults to `info`. |
@@ -156,6 +157,31 @@ RESTORE_DATABASE_URL=<empty database> BACKUP_PASSPHRASE=<passphrase> pnpm db:res
 - `--drop-after` removes the copy once the check is done.
 
 To recover data, restore into a separate database, check it, then copy back only the records that were lost. Never restore over the live database.
+
+### Scheduled backups
+
+`quotevote-backend/Dockerfile.backup` builds a small job image, separate from the API, with the backup scripts and the MongoDB Database Tools. Each run takes one backup and exits, so the platform's scheduler (cron) starts it, for example once a day at a quiet time.
+
+```bash
+docker build --platform linux/amd64 -f Dockerfile.backup -t quotevote-backup .
+```
+
+Settings:
+
+| Setting | Meaning |
+|---|---|
+| `DATABASE_URL` | The database to back up. Required. |
+| `BACKUP_PASSPHRASE` | Encrypts the archive. Required: the job refuses to run without it, so it never writes an unencrypted copy. |
+| `BACKUP_DIR` | Where the files go. Default `/backups`. Mount storage here that outlives the container, such as a volume, or the files are lost when the run ends. |
+| `BACKUP_KEEP_DAYS` | Backups older than this are removed after a good run. Default `14`. |
+
+A failed run exits with 1, so the scheduler shows it as failed. The same image runs a restore test against a separate, empty database:
+
+```bash
+docker run --rm -e RESTORE_DATABASE_URL=<empty database> -e BACKUP_PASSPHRASE=<passphrase> \
+  -v <backup storage>:/backups quotevote-backup \
+  node_modules/.bin/tsx scripts/db-restore.ts --from /backups/<archive> --drop-after
+```
 
 ### Restore test
 
