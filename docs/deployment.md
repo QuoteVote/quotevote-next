@@ -158,6 +158,31 @@ RESTORE_DATABASE_URL=<empty database> BACKUP_PASSPHRASE=<passphrase> pnpm db:res
 
 To recover data, restore into a separate database, check it, then copy back only the records that were lost. Never restore over the live database.
 
+### Scheduled backups
+
+`quotevote-backend/Dockerfile.backup` builds a small job image, separate from the API, with the backup scripts and the MongoDB Database Tools. Each run takes one backup and exits, so the platform's scheduler (cron) starts it, for example once a day at a quiet time.
+
+```bash
+docker build --platform linux/amd64 -f Dockerfile.backup -t quotevote-backup .
+```
+
+Settings:
+
+| Setting | Meaning |
+|---|---|
+| `DATABASE_URL` | The database to back up. Required. |
+| `BACKUP_PASSPHRASE` | Encrypts the archive. Required: the job refuses to run without it, so it never writes an unencrypted copy. |
+| `BACKUP_DIR` | Where the files go. Default `/backups`. Mount storage here that outlives the container, such as a volume, or the files are lost when the run ends. |
+| `BACKUP_KEEP_DAYS` | Backups older than this are removed after a good run. Default `14`. |
+
+A failed run exits with 1, so the scheduler shows it as failed. The same image runs a restore test against a separate, empty database:
+
+```bash
+docker run --rm -e RESTORE_DATABASE_URL=<empty database> -e BACKUP_PASSPHRASE=<passphrase> \
+  -v <backup storage>:/backups quotevote-backup \
+  node_modules/.bin/tsx scripts/db-restore.ts --from /backups/<archive> --drop-after
+```
+
 ### Restore test
 
 Run a restore with `--drop-after` into a temporary database after every change to how backups are taken, and on a regular schedule. A backup counts as good only once a restore of it has passed.
