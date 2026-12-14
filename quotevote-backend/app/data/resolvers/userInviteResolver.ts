@@ -35,6 +35,7 @@ import {
 } from '~/data/utils/userPrismaMapper';
 import { logger } from '~/data/utils/logger';
 import { checkRateLimit } from '~/data/utils/rateLimiter';
+import { visitorIp } from '~/data/utils/trustProxy';
 import { requireRole } from '~/data/utils/requireRole';
 import { recordStaffAction } from '~/data/utils/staffActions';
 import type * as Common from '~/types/common';
@@ -524,10 +525,11 @@ export const userInviteResolver = {
       context: GraphQLContext
     ): Promise<boolean> => {
       const email = validEmail(args.email);
-      if (context.req?.ip) {
+      const clientIp = visitorIp(context.req);
+      if (clientIp) {
         await enforceRateLimit(
           context.prisma,
-          `ip:${context.req.ip}`,
+          `ip:${clientIp}`,
           'sendInvestorMail',
           CONTACTS_PER_IP_PER_HOUR
         );
@@ -565,10 +567,11 @@ export const userInviteResolver = {
       // Public and it sends an email, so check the address and the limits before
       // anything is saved or sent.
       const email = validEmail(args.requestUserAccessInput.email);
-      if (context.req?.ip) {
+      const clientIp = visitorIp(context.req);
+      if (clientIp) {
         await enforceRateLimit(
           context.prisma,
-          `ip:${context.req.ip}`,
+          `ip:${clientIp}`,
           'requestUserAccess',
           ACCESS_REQUESTS_PER_IP_PER_HOUR
         );
