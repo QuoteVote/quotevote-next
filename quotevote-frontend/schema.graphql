@@ -259,9 +259,9 @@ type Post {
   messageRoom: MessageRoom
 
   """
-  How many comments the post has, counting plain comments posted in its discussion
+  How many items the post's discussion holds: comments, plain comments, votes and quotes
   """
-  commentCount: Int
+  discussionCount: Int
 }
 
 """Comment attached to a post, aligned with Prisma Comment."""

@@ -128,7 +128,7 @@ describe("HomePostCard", () => {
     expect(within(card).getByText("Author 4")).toBeInTheDocument();
     expect(card).toHaveTextContent("Approvals:4");
     expect(card).toHaveTextContent("Rejections:1");
-    expect(card).toHaveTextContent("Comments:2");
+    expect(card).toHaveTextContent("Discussion:2");
     expect(within(card).getByRole("link", { name: /open post/i })).toHaveAttribute(
       "href",
       "/post/t/post-4/p4"
@@ -147,11 +147,11 @@ describe("HomePostCard", () => {
     expect(card).toHaveTextContent("Rejections:0");
   });
 
-  it("counts plain discussion comments along with comments", () => {
+  it("counts the whole discussion, not just comments", () => {
     render(
-      <HomePostCard post={post(3, { comments: [{ _id: "c1" }], commentCount: 3 })} variant="feed" />
+      <HomePostCard post={post(3, { comments: [{ _id: "c1" }], discussionCount: 3 })} variant="feed" />
     );
-    expect(screen.getByTestId("home-post-card")).toHaveTextContent("Comments:3");
+    expect(screen.getByTestId("home-post-card")).toHaveTextContent("Discussion:3");
   });
 
   it("gives every feed card the standard blue edge and featured cards green", () => {

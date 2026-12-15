@@ -50,7 +50,7 @@ export const KEPT_FROM_TYPE_FILES: Readonly<Record<string, readonly string[]>> =
     'votedBy',
     'comments',
     'quotes',
-    'commentCount',
+    'discussionCount',
   ],
   Posts: ['entities'],
   Quote: ['quoter', 'post'],

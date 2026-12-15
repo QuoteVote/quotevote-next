@@ -267,7 +267,7 @@ describe("Post Component", () => {
       };
       const { getByRole } = render(<Post {...mockProps} post={postWithInteractions} />);
       const toolbar = getByRole("toolbar", { name: "Post actions" });
-      const indicator = within(toolbar).getByLabelText("1 comment");
+      const indicator = within(toolbar).getByLabelText("Discussion: 1 item");
       expect(indicator).toBeInTheDocument();
       expect(indicator).toHaveTextContent("1");
       expect(within(toolbar).getByLabelText("Save post")).toBeInTheDocument();
@@ -283,13 +283,21 @@ describe("Post Component", () => {
       };
       const { getByRole } = render(<Post {...mockProps} post={postWithComments} />);
       const toolbar = getByRole("toolbar", { name: "Post actions" });
-      expect(within(toolbar).getByLabelText("2 comments")).toBeInTheDocument();
+      expect(within(toolbar).getByLabelText("Discussion: 2 items")).toBeInTheDocument();
+    });
+
+    it("counts the whole discussion when the post has a discussion count", () => {
+      const { getByRole } = render(
+        <Post {...mockProps} post={{ ...mockPost, comments: [], discussionCount: 7 }} />
+      );
+      const toolbar = getByRole("toolbar", { name: "Post actions" });
+      expect(within(toolbar).getByLabelText("Discussion: 7 items")).toHaveTextContent("7");
     });
 
     it("shows zero comments when the post has none", () => {
       const { getByRole } = render(<Post {...mockProps} />);
       const toolbar = getByRole("toolbar", { name: "Post actions" });
-      expect(within(toolbar).getByLabelText("0 comments")).toHaveTextContent("0");
+      expect(within(toolbar).getByLabelText("Discussion: 0 items")).toHaveTextContent("0");
     });
 
     it("opens discussion when the comment-count action is clicked", () => {

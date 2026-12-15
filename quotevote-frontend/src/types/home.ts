@@ -44,8 +44,8 @@ export interface HomeFeaturedPost {
   approvedBy?: string[] | null;
   rejectedBy?: string[] | null;
   comments?: Array<{ _id: string }> | null;
-  /** Comments plus the plain comments posted in the discussion. */
-  commentCount?: number | null;
+  /** Everything in the discussion: comments, plain comments, votes and quotes. */
+  discussionCount?: number | null;
   creator?: {
     name?: string | null;
     username?: string | null;

@@ -90,8 +90,8 @@ export interface Post {
   enable_voting?: boolean | null
   creator?: PostCreator | null
   comments?: PostComment[] | null
-  /** Comments plus the plain comments posted in the discussion */
-  commentCount?: number | null
+  /** Everything in the discussion: comments, plain comments, votes and quotes */
+  discussionCount?: number | null
   votes?: PostVote[] | null
   quotes?: PostQuote[] | null
   messageRoom?: PostMessageRoom | null

@@ -450,7 +450,7 @@ export default function Post({
 
   const approveCount = localApprovedBy.length;
   const rejectCount = localRejectedBy.length;
-  const discussionCount = post.commentCount ?? post.comments?.length ?? 0;
+  const discussionCount = post.discussionCount ?? post.comments?.length ?? 0;
   const citationHref = post.citationUrl ? sanitizeUrl(post.citationUrl) : null;
   const citationDomain = citationHref ? getDomain(citationHref) : null;
   const communityTitle = tagData?.tag?.title;
@@ -602,7 +602,7 @@ export default function Post({
                 POST_ACTION_NEUTRAL_CLASS,
                 "hidden items-center gap-2 transition-colors shrink-0 sm:inline-flex"
               )}
-              aria-label={`${discussionCount} comment${discussionCount !== 1 ? "s" : ""}`}
+              aria-label={`Discussion: ${discussionCount} item${discussionCount !== 1 ? "s" : ""}`}
               data-testid="post-comment-count"
             >
               <MessageCircle className="size-4" />
@@ -615,7 +615,7 @@ export default function Post({
                 POST_ACTION_NEUTRAL_CLASS,
                 "inline-flex items-center gap-2 shrink-0"
               )}
-              aria-label={`${discussionCount} comment${discussionCount !== 1 ? "s" : ""}`}
+              aria-label={`Discussion: ${discussionCount} item${discussionCount !== 1 ? "s" : ""}`}
               data-testid="post-comment-count"
             >
               <MessageCircle className="size-4" />
