@@ -21,7 +21,7 @@ export function FeaturedBand() {
       <div className="mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-2">
         <h2
           id="home-featured"
-          className="m-0! inline-flex items-center gap-2.5 text-[25px]! leading-tight! font-extrabold! text-[var(--shell-ink)]"
+          className="m-0! inline-flex items-center gap-2.5 text-[25px]! leading-tight! font-black! text-[var(--shell-ink)]"
         >
           <Star
             className="size-[26px] fill-[var(--shell-green)] text-[var(--shell-green)]"
@@ -45,7 +45,7 @@ export function FeaturedBand() {
           </PopoverTrigger>
           <PopoverContent
             align="end"
-            className="font-redesign w-[320px] rounded-2xl border-[var(--shell-line)] bg-[var(--shell-surface)] p-4 text-sm leading-[1.5] text-[var(--shell-ink-2)]"
+            className="font-feed w-[320px] rounded-2xl border-[var(--shell-line)] bg-[var(--shell-surface)] p-4 text-sm leading-[1.5] text-[var(--shell-ink-2)]"
           >
             Admins pick up to three posts to feature here: noteworthy discussions, exemplary
             dialogue and platform updates.

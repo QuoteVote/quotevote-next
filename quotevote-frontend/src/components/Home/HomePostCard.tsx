@@ -65,7 +65,7 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
         className={cn(
           // Wide cards keep the design: one line, beside the topic chip. Narrow cards give the
           // title two lines and, on a feed card, move it below the chip.
-          "m-0! line-clamp-2 font-extrabold! tracking-[-0.01em]! text-[var(--shell-ink)] @min-[300px]:line-clamp-1",
+          "m-0! line-clamp-2 font-black! tracking-[-0.01em]! text-[var(--shell-ink)] @min-[300px]:line-clamp-1",
           featured
             ? "text-[20px]! leading-[25px]!"
             : "mt-4! text-[18px]! leading-[23px]! @min-[300px]:mt-0! @min-[300px]:pr-20"
@@ -78,7 +78,7 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
       {post.text && (
         <p
           className={cn(
-            "m-0! line-clamp-2! min-h-[44px] text-[17px]! leading-[22px]! text-[var(--shell-ink)]",
+            "qv-home-body m-0! line-clamp-2! min-h-[44px] text-[17px]! font-medium leading-[22px]!",
             featured ? "mt-1.5!" : "mt-[3px]!"
           )}
         >

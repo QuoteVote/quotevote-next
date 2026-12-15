@@ -63,7 +63,7 @@ function FilterMenu({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="font-redesign w-[300px] rounded-2xl border-[var(--shell-line)] bg-[var(--shell-surface)] p-3"
+        className="font-feed w-[300px] rounded-2xl border-[var(--shell-line)] bg-[var(--shell-surface)] p-3"
       >
         {children(() => setOpen(false))}
       </PopoverContent>
@@ -81,7 +81,7 @@ export function HomeFeedBar({ shown, total }: HomeFeedBarProps) {
   return (
     <div
       data-testid="home-feed-bar"
-      className="font-redesign flex flex-wrap items-center gap-x-4 gap-y-3 xl:gap-x-[26px]"
+      className="font-feed flex flex-wrap items-center gap-x-4 gap-y-3 xl:gap-x-[26px]"
     >
       <div
         role="group"

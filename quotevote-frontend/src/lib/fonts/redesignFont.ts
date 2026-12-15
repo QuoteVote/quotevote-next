@@ -1,4 +1,4 @@
-import { Montserrat, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import { Figtree, Montserrat, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 
 /** Body font of the approved redesign (app shell and redesigned pages). */
 export const redesignFont = Plus_Jakarta_Sans({
@@ -33,5 +33,13 @@ export const quoteFont = Newsreader({
   subsets: ["latin"],
   weight: ["500"],
   variable: "--font-quote",
+  display: "swap",
+});
+
+/** The signed-in home feed's font, from its design. */
+export const feedFont = Figtree({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  variable: "--font-feed",
   display: "swap",
 });

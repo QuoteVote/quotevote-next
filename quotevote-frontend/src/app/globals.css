@@ -2293,6 +2293,17 @@ p { line-height: 1.625; }
   font-family: var(--font-redesign), var(--font-sans), system-ui, sans-serif;
 }
 
+/* The signed-in home feed's font and card text colour, from its design. */
+.font-feed {
+  font-family: var(--font-feed), var(--font-redesign), system-ui, sans-serif;
+}
+.qv-home-body {
+  color: #0b0b3d;
+}
+.dark .qv-home-body {
+  color: var(--shell-ink);
+}
+
 .font-wordmark {
   font-family: var(--font-wordmark), var(--font-redesign), sans-serif;
 }

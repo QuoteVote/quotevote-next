@@ -30,6 +30,9 @@ jest.mock('next/font/google', () => ({
   Newsreader: jest.fn(() => ({
     variable: '--font-quote',
   })),
+  Figtree: jest.fn(() => ({
+    variable: '--font-feed',
+  })),
   Geist: jest.fn(() => ({
     variable: '--font-geist-sans',
   })),

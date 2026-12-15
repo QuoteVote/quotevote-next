@@ -34,7 +34,7 @@ function AuthenticatedFeed(): ReactElement {
     <DashboardShell>
       <div
         data-testid="authenticated-directory"
-        className="font-redesign flex h-full min-h-0 flex-col overflow-hidden md:h-auto md:overflow-visible"
+        className="font-feed flex h-full min-h-0 flex-col overflow-hidden md:h-auto md:overflow-visible"
       >
         <div
           data-testid="directory-sticky-chrome"
