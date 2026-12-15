@@ -91,6 +91,10 @@ export interface HomePostsResult {
   posts: HomeFeaturedPost[];
   total: number;
   totalPages: number;
+  /** How many feed posts come before this page. */
+  offset: number;
+  /** How many feed posts this page holds. */
+  pageSize: number;
   loading: boolean;
   error: boolean;
 }

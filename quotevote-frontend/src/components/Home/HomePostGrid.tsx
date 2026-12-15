@@ -3,7 +3,7 @@
 import { BarChart3 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHomeFilters } from "@/hooks/useHomeFilters";
-import { HOME_PAGE_SIZE, useHomePage, useHomePosts, useTopicTitles } from "@/hooks/useHomePosts";
+import { useHomePage, useHomePosts, useTopicTitles } from "@/hooks/useHomePosts";
 import { parseApiDate } from "@/lib/utils/apiDate";
 import { QUICK_RANGES, quickRangeDates } from "@/lib/utils/homeDates";
 import type { HomeCardMarker } from "@/types/home";
@@ -62,7 +62,7 @@ function rangePhrase(from: string, to: string): string {
 export function HomePostGrid() {
   const filters = useHomeFilters();
   const { page, setPage } = useHomePage();
-  const { posts, totalPages, loading, error } = useHomePosts();
+  const { posts, totalPages, offset, pageSize, loading, error } = useHomePosts();
   const topics = useTopicTitles();
   const popular = filters.sort === "popular";
 
@@ -103,7 +103,7 @@ export function HomePostGrid() {
 
       {loading && posts.length === 0 ? (
         <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-[19px] p-0 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: HOME_PAGE_SIZE }).map((_, i) => (
+          {Array.from({ length: pageSize }).map((_, i) => (
             <li key={i}>
               <Skeleton className="h-[200px] rounded-2xl" />
             </li>
@@ -128,7 +128,7 @@ export function HomePostGrid() {
               <CardMarker
                 marker={
                   popular
-                    ? { kind: "rank", value: (page - 1) * HOME_PAGE_SIZE + i + 1 }
+                    ? { kind: "rank", value: offset + i + 1 }
                     : {
                         kind: "date",
                         value: postDate(post.created),

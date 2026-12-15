@@ -3,6 +3,7 @@ import { useQuery } from "@apollo/client/react";
 import { FeaturedBand } from "@/components/Home/FeaturedBand";
 import { HomeFeedBar } from "@/components/Home/HomeFeedBar";
 import { HomePager, pageItems } from "@/components/Home/HomePager";
+import { homeTotalPages } from "@/hooks/useHomePosts";
 import { HomePostCard } from "@/components/Home/HomePostCard";
 import { HomePostGrid } from "@/components/Home/HomePostGrid";
 import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
@@ -106,6 +107,17 @@ describe("pageItems", () => {
   });
 });
 
+describe("homeTotalPages", () => {
+  it("counts a smaller first page, then pages of nine", () => {
+    expect(homeTotalPages(0, 6)).toBe(0);
+    expect(homeTotalPages(6, 6)).toBe(1);
+    expect(homeTotalPages(7, 6)).toBe(2);
+    expect(homeTotalPages(15, 6)).toBe(2);
+    expect(homeTotalPages(16, 6)).toBe(3);
+    expect(homeTotalPages(90, 9)).toBe(10);
+  });
+});
+
 describe("HomePager", () => {
   it("tells phones how many pages there are, since they only show the current one", () => {
     render(<HomePager page={1} totalPages={15} onPage={() => {}} />);
@@ -149,7 +161,10 @@ describe("HomePostCard", () => {
 
   it("counts the whole discussion, not just comments", () => {
     render(
-      <HomePostCard post={post(3, { comments: [{ _id: "c1" }], discussionCount: 3 })} variant="feed" />
+      <HomePostCard
+        post={post(3, { comments: [{ _id: "c1" }], discussionCount: 3 })}
+        variant="feed"
+      />
     );
     expect(screen.getByTestId("home-post-card")).toHaveTextContent("Discussion:3");
   });
@@ -201,9 +216,42 @@ describe("HomePostCard", () => {
 });
 
 describe("HomePostGrid", () => {
-  it("asks for six posts a page, newest first", () => {
+  it("asks for six posts on the first page when featured posts sit above them", () => {
     render(<HomePostGrid />);
     expect(topPostsVariables()).toMatchObject({ limit: 6, offset: 0, interactions: false });
+  });
+
+  it("asks for nine posts on the first page when there are no featured posts", () => {
+    featured = [];
+    render(<HomePostGrid />);
+    expect(topPostsVariables()).toMatchObject({ limit: 9, offset: 0 });
+  });
+
+  it("asks for nine posts on later pages, starting right after page 1", () => {
+    mockSearch = "page=3";
+    render(<HomePostGrid />);
+    // Page 1 held 6 under the featured posts and page 2 held 9.
+    expect(topPostsVariables()).toMatchObject({ limit: 9, offset: 15 });
+  });
+
+  it("starts later pages after a full first page when there are no featured posts", () => {
+    featured = [];
+    mockSearch = "page=2";
+    render(<HomePostGrid />);
+    expect(topPostsVariables()).toMatchObject({ limit: 9, offset: 9 });
+  });
+
+  it("waits for the featured posts before asking for the feed", () => {
+    (useQuery as unknown as jest.Mock).mockImplementation((doc) =>
+      doc === GET_FEATURED_POSTS
+        ? { data: undefined, loading: true }
+        : { data: undefined, loading: false }
+    );
+    render(<HomePostGrid />);
+    const call = (useQuery as unknown as jest.Mock).mock.calls.find(
+      ([doc]) => doc === GET_TOP_POSTS
+    );
+    expect(call?.[1]?.skip).toBe(true);
   });
 
   it("puts the date above each card on Latest", () => {
@@ -216,7 +264,7 @@ describe("HomePostGrid", () => {
   it("ranks the cards on Most popular, counting on from earlier pages", () => {
     mockSearch = "interactions=true&page=2";
     render(<HomePostGrid />);
-    expect(topPostsVariables()).toMatchObject({ limit: 6, offset: 6, interactions: true });
+    expect(topPostsVariables()).toMatchObject({ limit: 9, offset: 6, interactions: true });
     expect(screen.getByRole("heading", { name: "Most popular" })).toBeInTheDocument();
     const grid = screen.getByTestId("home-post-grid");
     expect(within(grid).getByText("7")).toBeInTheDocument();
