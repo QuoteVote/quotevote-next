@@ -185,6 +185,7 @@ export const GET_POST = gql`
       downvotes
       approvedBy
       rejectedBy
+      discussionCount
       reportedBy
       bookmarkedBy
       enable_voting
@@ -297,6 +298,7 @@ export const GET_TOP_POSTS = gql`
         attribution
         rejectedBy
         approvedBy
+        discussionCount
         enable_voting
         featuredSlot
         creator {
@@ -521,6 +523,7 @@ export const GET_FEATURED_POSTS = gql`
         downvotes
         approvedBy
         rejectedBy
+        discussionCount
         bookmarkedBy
         created
         url

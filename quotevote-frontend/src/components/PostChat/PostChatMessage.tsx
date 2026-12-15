@@ -5,6 +5,7 @@ import { useQuery, useMutation } from '@apollo/client/react'
 import { Trash2 } from 'lucide-react'
 
 import { DisplayAvatar } from '@/components/DisplayAvatar'
+import { avatarSeed } from '@/lib/avatar'
 import PostChatReactions from './PostChatReactions'
 import { useAppStore } from '@/store'
 import { toast } from 'sonner'
@@ -78,7 +79,7 @@ export default function PostChatMessage({ message }: PostChatMessageProps) {
       <div className="shrink-0 cursor-pointer" onClick={handleRedirectToProfile}>
         <DisplayAvatar
           avatar={message.user.avatar}
-          username={username}
+          username={avatarSeed(name, username)}
           size={50}
         />
       </div>

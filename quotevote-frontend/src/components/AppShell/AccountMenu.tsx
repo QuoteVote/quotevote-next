@@ -40,7 +40,7 @@ export function AccountMenu({ user, onLogout }: { user: ShellUser; onLogout: () 
               className="absolute -right-px -bottom-px size-3 rounded-full border-[2.5px] border-[var(--shell-surface)] bg-[#22c38e]"
             />
           </span>
-          <span className="max-w-[110px] truncate">{user.username}</span>
+          <span className="max-w-[110px] truncate">{user.avatarSeed || user.username}</span>
           <ChevronDown
             className="size-4 text-[var(--shell-muted)] transition-transform group-data-[state=open]:rotate-180"
             aria-hidden="true"

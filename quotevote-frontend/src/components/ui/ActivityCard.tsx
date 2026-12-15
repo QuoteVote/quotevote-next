@@ -6,6 +6,7 @@ import { isEmpty } from 'lodash'
 import { Bookmark, BookmarkCheck } from 'lucide-react'
 import { Card, CardContent, CardFooter } from '@/components/ui/card'
 import { DisplayAvatar } from '@/components/DisplayAvatar'
+import { avatarSeed } from '@/lib/avatar'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -64,6 +65,7 @@ function ActivityContent({
   avatar,
   handleRedirectToProfile,
   username,
+  seed,
   post,
   activityType,
 }: {
@@ -72,6 +74,8 @@ function ActivityContent({
   avatar?: string | Record<string, unknown> | { src?: string; alt?: string }
   handleRedirectToProfile?: (username: string) => void
   username: string
+  /** Seed for the default cartoon (see `avatarSeed`). */
+  seed: string
   post?: Partial<{ title?: string; [key: string]: unknown }>
   activityType?: string
 }) {
@@ -103,7 +107,7 @@ function ActivityContent({
           }
         }}
       >
-        <DisplayAvatar avatar={avatarValue} username={username} size={40} />
+        <DisplayAvatar avatar={avatarValue} username={seed} size={40} />
       </button>
       <div className="flex-1 min-w-0">
         <ActivityHeader
@@ -171,7 +175,7 @@ function ActivityActions({
 export const ActivityCard = memo(function ActivityCard({
   avatar = '',
   cardColor,
-  name: _name = 'Username',
+  name,
   username,
   date,
   content = '',
@@ -187,8 +191,7 @@ export const ActivityCard = memo(function ActivityCard({
   post = {},
   activityType = '',
 }: ActivityCardProps) {
-  // name prop is kept for API compatibility but username is used for display
-  void _name
+  // Display uses the username; the name only seeds the default avatar.
   const interactions: unknown[] = []
   // RC1-028 / #380: POSTED cards use the same blue chrome as feed PostCards.
   // Colored fills stay for voted/commented/quoted activity only.
@@ -273,6 +276,7 @@ export const ActivityCard = memo(function ActivityCard({
           content={content}
           avatar={avatar}
           username={username}
+          seed={avatarSeed(name, username)}
           handleRedirectToProfile={handleRedirectToProfile}
           post={post ? { ...post, title: post.title ?? undefined } : undefined}
           activityType={activityType}

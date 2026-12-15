@@ -450,7 +450,7 @@ export default function Post({
 
   const approveCount = localApprovedBy.length;
   const rejectCount = localRejectedBy.length;
-  const discussionCount = post.comments?.length || 0;
+  const discussionCount = post.discussionCount ?? post.comments?.length ?? 0;
   const citationHref = post.citationUrl ? sanitizeUrl(post.citationUrl) : null;
   const citationDomain = citationHref ? getDomain(citationHref) : null;
   const communityTitle = tagData?.tag?.title;
@@ -549,7 +549,7 @@ export default function Post({
         {/* Title */}
         <h1
           data-testid="post-detail-title"
-          className="max-w-[720px] text-[32px]! leading-[1.08]! font-extrabold! tracking-[-0.03em]! text-[var(--shell-ink)] md:text-[46px]!"
+          className="max-w-[720px] text-2xl! leading-[1.2]! font-bold! tracking-[-0.015em]! text-[var(--shell-ink)] md:text-[30px]!"
         >
           {title}
         </h1>
@@ -602,7 +602,7 @@ export default function Post({
                 POST_ACTION_NEUTRAL_CLASS,
                 "hidden items-center gap-2 transition-colors shrink-0 sm:inline-flex"
               )}
-              aria-label={`${discussionCount} comment${discussionCount !== 1 ? "s" : ""}`}
+              aria-label={`Discussion: ${discussionCount} item${discussionCount !== 1 ? "s" : ""}`}
               data-testid="post-comment-count"
             >
               <MessageCircle className="size-4" />
@@ -615,7 +615,7 @@ export default function Post({
                 POST_ACTION_NEUTRAL_CLASS,
                 "inline-flex items-center gap-2 shrink-0"
               )}
-              aria-label={`${discussionCount} comment${discussionCount !== 1 ? "s" : ""}`}
+              aria-label={`Discussion: ${discussionCount} item${discussionCount !== 1 ? "s" : ""}`}
               data-testid="post-comment-count"
             >
               <MessageCircle className="size-4" />
