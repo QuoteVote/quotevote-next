@@ -693,6 +693,8 @@ export interface SubmitPostPreviewProps {
   citationUrl?: string;
   attribution?: string;
   username: string;
+  /** Seed for the default cartoon when no avatar is saved (see `avatarSeed`). */
+  seed?: string;
   avatar?: string | Record<string, unknown> | null;
 }
 

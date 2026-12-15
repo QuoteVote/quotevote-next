@@ -9,6 +9,7 @@ import { usePresenceSubscription } from "@/hooks/usePresenceSubscription";
 import { useBuddyManagement } from "@/hooks/useBuddyManagement";
 import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { DisplayAvatar } from "@/components/DisplayAvatar";
+import { avatarSeed } from "@/lib/avatar";
 import BuddyItemList from "./BuddyItemList";
 import {
   Buddy,
@@ -188,7 +189,7 @@ export default function BuddyListWithPresence({ search = "" }: BuddyListWithPres
               <div key={req.id} className="qv-pending-row">
                 <DisplayAvatar
                   avatar={buddy.avatar as string | Record<string, unknown> | undefined}
-                  username={buddy.username}
+                  username={avatarSeed(buddy.name, buddy.username)}
                   size={36}
                 />
                 <div className="qv-pending-text">

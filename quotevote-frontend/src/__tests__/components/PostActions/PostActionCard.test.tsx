@@ -321,6 +321,18 @@ describe('PostActionCard', () => {
       expect(quoted.closest('blockquote')?.className).not.toContain('border-l-[#52b274]')
     })
 
+    it('seeds the avatar with the display name, like the profile page', () => {
+      render(
+        <PostActionCard
+          postAction={commentAction}
+          postUrl="/post/123"
+          refetchPost={mockRefetchPost}
+        />,
+      )
+
+      expect(screen.getByTestId('avatar')).toHaveTextContent('Commenter User')
+    })
+
     it('notifies parent when a linked comment is selected', () => {
       const onSelectAction = jest.fn()
       const linkedComment: PostAction = {

@@ -16,6 +16,7 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import { DisplayAvatar } from '@/components/DisplayAvatar'
+import { avatarSeed } from '@/lib/avatar'
 import { cn } from '@/lib/utils'
 import { USER_INVITE_REQUESTS } from '@/graphql/queries'
 import { useAppStore } from '@/store/useAppStore'
@@ -223,7 +224,12 @@ export default function ControlPanelClient() {
           <div className="mt-auto flex items-center gap-2.5 border-t border-[var(--anav-divider)] px-2 pt-3.5 text-[13px]">
             <DisplayAvatar
               avatar={userData?.avatar as string | Record<string, unknown> | undefined}
-              username={userData?.username || 'admin'}
+              username={
+                avatarSeed(
+                  typeof userData?.name === 'string' ? userData.name : undefined,
+                  typeof userData?.username === 'string' ? userData.username : undefined
+                ) || 'admin'
+              }
               size={32}
               className="size-8"
             />

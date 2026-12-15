@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, MessageSquare, Star, ThumbsDown, ThumbsUp } from "lucide-react";
 import { DisplayAvatar } from "@/components/DisplayAvatar";
+import { avatarSeed } from "@/lib/avatar";
 import { safePostPath } from "@/lib/utils/homeDiscussions";
 import { STANDARD_POST_CARD_THEME } from "@/lib/constants/postCardTheme";
 import { cn } from "@/lib/utils";
@@ -73,7 +74,7 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
         <div className="flex min-w-0 items-center gap-2.5">
           <DisplayAvatar
             avatar={post.creator?.avatar ?? undefined}
-            username={post.creator?.username || ""}
+            username={avatarSeed(post.creator?.name, post.creator?.username)}
             size={28}
             className="size-7"
           />

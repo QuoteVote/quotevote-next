@@ -7,6 +7,7 @@ import { get } from 'lodash'
 import { Link2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DisplayAvatar } from '@/components/DisplayAvatar'
+import { avatarSeed } from '@/lib/avatar'
 import CommentReactions from '@/components/Comment/CommentReactions'
 import PostChatMessage from '@/components/PostChat/PostChatMessage'
 import { parseCommentDate } from '@/lib/utils/momentUtils'
@@ -266,7 +267,7 @@ export default function PostActionCard({
       >
         <DisplayAvatar
           avatar={avatar as string | Record<string, unknown> | undefined}
-          username={username}
+          username={avatarSeed(name, username)}
           size={36}
           className="size-9 cursor-pointer"
         />
