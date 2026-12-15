@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUp, MessageSquare, Star } from "lucide-react";
+import { ArrowRight, MessageSquare, Star, ThumbsDown, ThumbsUp } from "lucide-react";
 import { DisplayAvatar } from "@/components/DisplayAvatar";
 import { safePostPath } from "@/lib/utils/homeDiscussions";
 import { cn } from "@/lib/utils";
@@ -10,12 +10,18 @@ import type { HomePostCardProps } from "@/types/home";
 /** Bottom accents of the feed cards, in grid order. */
 const ACCENTS = ["#2f8fe8", "#ec4899", "#22c55e", "#ef4444", "#a3acb9", "#e0399e"];
 
-/** A featured post or a feed post: topic, title, text, author, votes, comments and a link. */
+/**
+ * A featured post or a feed post: topic, title, text, author, approvals, rejections, comments
+ * and a link. The counts are the post's Approve and Reject, the same as on the post page;
+ * passage votes show on the post itself.
+ */
 export function HomePostCard({ post, topic, variant, index = 0 }: HomePostCardProps) {
   const featured = variant === "featured";
   const href = safePostPath(post.url) ?? `/post/x/x/${post._id}`;
   const name = post.creator?.name || post.creator?.username || "";
   const comments = post.comments?.length ?? 0;
+  const approvals = post.approvedBy?.length ?? 0;
+  const rejections = post.rejectedBy?.length ?? 0;
   const accent = featured ? "var(--shell-green)" : ACCENTS[index % ACCENTS.length];
 
   return (
@@ -76,14 +82,14 @@ export function HomePostCard({ post, topic, variant, index = 0 }: HomePostCardPr
         </div>
         <div className="relative flex items-center gap-5 text-[17px] font-bold">
           <span className="inline-flex items-center gap-1 text-[var(--shell-green)]">
-            <ArrowUp className="size-[18px]" strokeWidth={2.6} aria-hidden="true" />
-            <span className="sr-only">Up votes:</span>
-            {post.upvotes ?? 0}
+            <ThumbsUp className="size-[18px]" aria-hidden="true" />
+            <span className="sr-only">Approvals:</span>
+            {approvals}
           </span>
           <span className="inline-flex items-center gap-1 text-[var(--shell-down)]">
-            <ArrowDown className="size-[18px]" strokeWidth={2.6} aria-hidden="true" />
-            <span className="sr-only">Down votes:</span>
-            {post.downvotes ?? 0}
+            <ThumbsDown className="size-[18px]" aria-hidden="true" />
+            <span className="sr-only">Rejections:</span>
+            {rejections}
           </span>
           <span className="inline-flex items-center gap-1.5 text-[var(--shell-ink)]">
             <MessageSquare className="size-[18px]" aria-hidden="true" />

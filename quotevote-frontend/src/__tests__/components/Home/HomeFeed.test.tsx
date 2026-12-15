@@ -35,8 +35,10 @@ function post(n: number, extra: Partial<HomeFeaturedPost> = {}): HomeFeaturedPos
     tagId: "t1",
     created: "2026-12-06T14:17:00.000Z",
     url: `/post/t/post-${n}/p${n}`,
-    upvotes: n,
-    downvotes: 1,
+    upvotes: 0,
+    downvotes: 0,
+    approvedBy: Array.from({ length: n }, (_, i) => `a${i}`),
+    rejectedBy: ["r1"],
     comments: [{ _id: "c1" }, { _id: "c2" }],
     creator: { name: `Author ${n}`, username: `author${n}`, avatar: null },
     ...extra,
@@ -104,7 +106,7 @@ describe("pageItems", () => {
 });
 
 describe("HomePostCard", () => {
-  it("shows a featured post with its label, topic, quote, author and counts", () => {
+  it("shows a featured post with its label, topic, quote, author and approve and reject counts", () => {
     render(<HomePostCard post={post(4)} topic="Housing" variant="featured" />);
     const card = screen.getByTestId("home-featured-card");
     expect(within(card).getByText("Featured")).toBeInTheDocument();
@@ -115,13 +117,25 @@ describe("HomePostCard", () => {
     );
     expect(within(card).getByText("“Body of post 4”")).toBeInTheDocument();
     expect(within(card).getByText("Author 4")).toBeInTheDocument();
-    expect(card).toHaveTextContent("Up votes:4");
-    expect(card).toHaveTextContent("Down votes:1");
+    expect(card).toHaveTextContent("Approvals:4");
+    expect(card).toHaveTextContent("Rejections:1");
     expect(card).toHaveTextContent("Comments:2");
     expect(within(card).getByRole("link", { name: /open post/i })).toHaveAttribute(
       "href",
       "/post/t/post-4/p4"
     );
+  });
+
+  it("counts approvals and rejections, not passage votes", () => {
+    render(
+      <HomePostCard
+        post={post(2, { upvotes: 9, downvotes: 7, approvedBy: ["a"], rejectedBy: [] })}
+        variant="feed"
+      />
+    );
+    const card = screen.getByTestId("home-post-card");
+    expect(card).toHaveTextContent("Approvals:1");
+    expect(card).toHaveTextContent("Rejections:0");
   });
 
   it("leaves the label and quote marks off a feed card", () => {

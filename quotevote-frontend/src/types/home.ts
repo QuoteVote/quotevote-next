@@ -40,6 +40,9 @@ export interface HomeFeaturedPost {
   url?: string | null;
   upvotes?: number | null;
   downvotes?: number | null;
+  /** Members who approved or rejected the whole post; the cards count these. */
+  approvedBy?: string[] | null;
+  rejectedBy?: string[] | null;
   comments?: Array<{ _id: string }> | null;
   creator?: {
     name?: string | null;
