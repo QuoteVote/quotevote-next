@@ -27,10 +27,11 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
   return (
     <article
       data-testid={featured ? "home-featured-card" : "home-post-card"}
+      data-variant={variant}
       className={cn(
-        "relative flex h-full min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border-[length:var(--shell-border-w)] px-5 pb-3",
-        featured ? "pt-3.5" : "pt-8",
-        "border-b-[5px] [.neo-brutalism_&]:rounded-[4px]",
+        "qv-home-card relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border-[length:var(--shell-border-w)] px-7",
+        featured ? "pt-3 pb-[13px]" : "pt-[22px] pb-2.5",
+        "border-b-[5px]",
         featured
           ? "border-[var(--shell-green-line)] bg-[var(--shell-green-tint)]"
           : "border-[var(--shell-line)] bg-[var(--shell-surface)]"
@@ -40,65 +41,75 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
       {!featured && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-12 opacity-[0.07]"
+          className="qv-home-glow pointer-events-none absolute inset-x-0 bottom-0 h-12 opacity-[0.07]"
           style={{ background: `linear-gradient(to top, ${accent}, transparent)` }}
         />
       )}
       {featured && (
-        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--shell-green)]">
-          <Star className="size-4 fill-current" aria-hidden="true" />
+        <span className="qv-home-featured-label mb-1.5 -ml-1.5 inline-flex h-6 items-center gap-1.5 self-start rounded-md bg-[var(--shell-green-soft)]/60 px-1.5 text-[17px] font-bold text-[var(--shell-green)]">
+          <Star className="size-[18px] fill-current" aria-hidden="true" />
           Featured
         </span>
       )}
       {topic && (
-        <span className="absolute top-2.5 right-4 max-w-[55%] truncate rounded-full bg-[var(--shell-green-soft)] px-2.5 py-0.5 text-[13px] font-semibold text-[var(--shell-green)]">
+        <span
+          className={cn(
+            "qv-home-chip absolute flex h-6 max-w-[55%] items-center truncate rounded-full bg-[var(--shell-green-soft)] px-2.5 text-[15px] font-medium text-[var(--shell-green)]",
+            featured ? "top-3.5 right-6" : "top-2 right-4"
+          )}
+        >
           #{topic}
         </span>
       )}
       <h3
         className={cn(
-          "m-0! line-clamp-2 leading-[1.2]! font-extrabold! tracking-[-0.01em]! text-[var(--shell-ink)]",
-          featured ? "text-[21px]!" : "text-[19px]!"
+          "m-0! truncate font-extrabold! tracking-[-0.01em]! text-[var(--shell-ink)]",
+          featured ? "text-[22px]! leading-[27px]!" : "pr-24 text-[20px]! leading-[25px]!"
         )}
       >
-        <Link href={href} className="text-inherit no-underline hover:underline">
+        <Link href={href} title={post.title} className="text-inherit no-underline hover:underline">
           {post.title}
         </Link>
       </h3>
       {post.text && (
-        <p className="m-0 line-clamp-2 text-[15px] leading-[1.38] text-[var(--shell-ink-2)]">
+        <p
+          className={cn(
+            "m-0! line-clamp-2! min-h-[44px] text-[17px]! leading-[22px]! text-[var(--shell-ink)]",
+            featured ? "mt-1.5!" : "mt-[3px]!"
+          )}
+        >
           {featured ? `“${post.text}”` : post.text}
         </p>
       )}
-      <div className="mt-auto flex flex-col gap-1.5 pt-1">
-        <div className="flex min-w-0 items-center gap-2.5">
+      <div className="mt-auto flex flex-col gap-1 pt-1">
+        <div className="flex min-w-0 items-center gap-3.5">
           <DisplayAvatar
             avatar={post.creator?.avatar ?? undefined}
             username={avatarSeed(post.creator?.name, post.creator?.username)}
-            size={28}
-            className="size-7"
+            size={featured ? 36 : 28}
+            className={featured ? "size-9" : "size-7"}
           />
-          <span className="truncate text-sm font-semibold text-[var(--shell-ink)]">{name}</span>
+          <span className="truncate text-[15px] font-semibold text-[var(--shell-ink)]">{name}</span>
         </div>
-        <div className="relative flex items-center gap-5 text-[17px] font-bold">
+        <div className="relative flex h-6 items-center gap-7 text-lg font-bold">
           <span className="inline-flex items-center gap-1 text-[var(--shell-green)]">
-            <ThumbsUp className="size-[18px]" aria-hidden="true" />
+            <ThumbsUp className="size-5" aria-hidden="true" />
             <span className="sr-only">Approvals:</span>
             {approvals}
           </span>
           <span className="inline-flex items-center gap-1 text-[var(--shell-down)]">
-            <ThumbsDown className="size-[18px]" aria-hidden="true" />
+            <ThumbsDown className="size-5" aria-hidden="true" />
             <span className="sr-only">Rejections:</span>
             {rejections}
           </span>
           <span className="inline-flex items-center gap-1.5 text-[var(--shell-ink)]">
-            <MessageSquare className="size-[18px]" aria-hidden="true" />
+            <MessageSquare className="size-5" aria-hidden="true" />
             <span className="sr-only">Comments:</span>
             {comments}
           </span>
           <Link
             href={href}
-            className="ml-auto inline-flex items-center gap-1 rounded-md text-[15px] font-semibold text-[var(--shell-blue)] no-underline hover:underline"
+            className="ml-auto inline-flex items-center gap-1 rounded-md text-[17px] font-semibold text-[var(--shell-blue)] no-underline hover:underline"
           >
             Open post
             <ArrowRight className="size-4" aria-hidden="true" />

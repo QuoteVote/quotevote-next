@@ -18,7 +18,7 @@ const SORTS: Array<{ value: DirectorySort; label: string }> = [
 ];
 
 const PILL =
-  "inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl border-[length:var(--shell-border-w)] border-[var(--shell-line)] bg-[var(--shell-surface)] px-4 text-base font-semibold text-[var(--shell-ink)] hover:bg-[var(--shell-hover)] data-[state=open]:bg-[var(--shell-hover)]";
+  "qv-home-pill inline-flex h-[42px] cursor-pointer items-center gap-3 rounded-[14px] border-[length:var(--shell-border-w)] border-[var(--shell-line)] bg-[var(--shell-surface)] px-5 text-[17px] font-semibold text-[var(--shell-ink)] hover:bg-[var(--shell-hover)] data-[state=open]:bg-[var(--shell-hover)]";
 
 function formatDay(iso: string): string {
   const d = new Date(`${iso}T00:00:00`);
@@ -58,7 +58,7 @@ function FilterMenu({
         <button type="button" className={PILL} aria-label={`${title}: ${label}`}>
           {icon}
           <span className="max-w-[180px] truncate">{label}</span>
-          <ChevronDown className="size-4 text-[var(--shell-muted)]" aria-hidden="true" />
+          <ChevronDown className="size-5 text-[var(--shell-ink-2)]" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -81,12 +81,12 @@ export function HomeFeedBar({ shown, total }: HomeFeedBarProps) {
   return (
     <div
       data-testid="home-feed-bar"
-      className="font-redesign flex flex-wrap items-center gap-x-6 gap-y-3"
+      className="font-redesign flex flex-wrap items-center gap-x-[26px] gap-y-3"
     >
       <div
         role="group"
         aria-label="Sort by"
-        className="inline-flex rounded-xl border-[length:var(--shell-border-w)] border-[var(--shell-line)] bg-[var(--shell-surface)] p-0.5"
+        className="qv-home-segments inline-flex h-[42px] items-center rounded-[16px] border-[length:var(--shell-border-w)] border-[var(--shell-line)] bg-[var(--shell-surface)] p-0.5"
       >
         {SORTS.map((option) => {
           const on = filters.sort === option.value;
@@ -97,7 +97,7 @@ export function HomeFeedBar({ shown, total }: HomeFeedBarProps) {
               aria-pressed={on}
               onClick={() => filters.setSort(option.value)}
               className={cn(
-                "h-10 cursor-pointer rounded-[10px] px-6 text-base font-semibold text-[var(--shell-ink-2)] hover:text-[var(--shell-ink)]",
+                "qv-home-segment h-[36px] min-w-[122px] cursor-pointer rounded-[14px] px-6 text-[17px] font-semibold text-[var(--shell-ink-2)] hover:text-[var(--shell-ink)]",
                 on && "bg-[var(--shell-green-soft)] text-[var(--shell-ink)]"
               )}
             >
@@ -152,19 +152,19 @@ export function HomeFeedBar({ shown, total }: HomeFeedBarProps) {
         role="switch"
         aria-checked={filters.following}
         onClick={() => filters.setFollowing(!filters.following)}
-        className="inline-flex h-11 cursor-pointer items-center gap-4 rounded-xl px-1 text-base font-semibold text-[var(--shell-ink)]"
+        className="ml-2 inline-flex h-[42px] cursor-pointer items-center gap-4 rounded-xl px-1 text-[17px] font-semibold text-[var(--shell-ink)]"
       >
         Only people I follow
         <span
           aria-hidden="true"
           className={cn(
-            "relative h-7 w-12 shrink-0 rounded-full transition-colors",
+            "qv-home-track relative h-7 w-12 shrink-0 rounded-full transition-colors",
             filters.following ? "bg-[var(--shell-green)]" : "bg-[var(--shell-key-line)]"
           )}
         >
           <span
             className={cn(
-              "absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow transition-transform",
+              "qv-home-knob absolute top-0.5 left-0.5 size-6 rounded-full bg-white shadow transition-transform",
               filters.following && "translate-x-5"
             )}
           />
@@ -185,7 +185,10 @@ export function HomeFeedBar({ shown, total }: HomeFeedBarProps) {
         </span>
       )}
 
-      <p className="m-0 ml-auto text-base font-semibold text-[var(--shell-ink)]" aria-live="polite">
+      <p
+        className="m-0 ml-auto text-[17px] font-semibold text-[var(--shell-ink)]"
+        aria-live="polite"
+      >
         {shown} of {total} posts
       </p>
     </div>

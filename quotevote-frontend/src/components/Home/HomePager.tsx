@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import type { HomePagerProps } from "@/types/home";
 
 const BOX =
-  "inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[length:var(--shell-border-w)] border-[var(--shell-line)] bg-[var(--shell-surface)] px-3 text-base font-semibold text-[var(--shell-ink)] hover:bg-[var(--shell-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--shell-surface)]";
+  "qv-home-page inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-[length:var(--shell-border-w)] border-[var(--shell-line)] bg-[var(--shell-surface)] px-3 text-base font-semibold text-[var(--shell-ink)] hover:bg-[var(--shell-hover)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[var(--shell-surface)]";
 
 /** 1 2 3 4 5 … 16: the first pages around the current one, then the last. */
 export function pageItems(page: number, totalPages: number): (number | "gap")[] {

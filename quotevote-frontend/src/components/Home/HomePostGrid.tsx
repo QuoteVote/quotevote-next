@@ -19,15 +19,14 @@ function postDate(value: string | number | null | undefined): string {
   return `${day} · ${time}`;
 }
 
-const LINE = "h-px bg-[var(--shell-key-line)]";
+const LINE = "qv-home-line h-px bg-[var(--shell-key-line)]";
 
 /** The date (Latest) or rank (Most popular) on the line above a card. */
 function CardMarker({ marker }: { marker: HomeCardMarker }) {
   if (marker.kind === "rank") {
     return (
-      <div className="-mx-3 mb-2 flex items-center" aria-hidden="true">
-        <span className={`${LINE} w-6`} />
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--shell-primary)] text-[15px] font-bold text-[var(--shell-primary-ink)]">
+      <div className="-mr-6 -mb-px ml-[23px] flex items-center" aria-hidden="true">
+        <span className="qv-home-rank flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--shell-primary)] text-base font-bold text-[var(--shell-primary-ink)]">
           {marker.value}
         </span>
         <span className={`${LINE} flex-1`} />
@@ -35,10 +34,13 @@ function CardMarker({ marker }: { marker: HomeCardMarker }) {
     );
   }
   return (
-    <div className="-mx-3 mb-2 flex items-center gap-2.5">
-      <span className={`${LINE} w-[16%]`} aria-hidden="true" />
-      <span className="size-2.5 shrink-0 rounded-full bg-[var(--shell-green)]" aria-hidden="true" />
-      <span className="shrink-0 text-[15px] font-semibold text-[var(--shell-ink-2)]">
+    <div className="-mr-6 mb-2.5 flex h-5 items-center gap-3">
+      <span className={`${LINE} w-[78px]`} aria-hidden="true" />
+      <span
+        className="qv-home-dot size-3 shrink-0 rounded-full bg-[var(--shell-green)]"
+        aria-hidden="true"
+      />
+      <span className="shrink-0 text-base font-semibold text-[var(--shell-ink)]">
         {marker.value}
       </span>
       <span className={`${LINE} flex-1`} aria-hidden="true" />
@@ -74,13 +76,13 @@ export function HomePostGrid() {
       id="home-feed"
       aria-labelledby={popular ? "home-popular" : undefined}
       aria-label={popular ? undefined : "Latest posts"}
-      className="flex scroll-mt-24 flex-col gap-4"
+      className="flex scroll-mt-24 flex-col gap-2.5"
     >
       {popular && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[20px] bg-[var(--shell-surface)]/70 px-4 py-3">
+        <div className="qv-home-band flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[20px] bg-[var(--shell-surface)]/70 px-6 py-1.5">
           <h2
             id="home-popular"
-            className="m-0! inline-flex items-center gap-2 text-[22px]! leading-tight! font-extrabold! text-[var(--shell-ink)]"
+            className="m-0! inline-flex items-center gap-2.5 text-[25px]! leading-tight! font-extrabold! text-[var(--shell-ink)]"
           >
             <BarChart3
               className="size-6 text-[var(--shell-green)]"
@@ -93,14 +95,14 @@ export function HomePostGrid() {
             aria-hidden="true"
             className="hidden h-6 w-px bg-[var(--shell-key-line)] md:block"
           />
-          <p className="m-0 text-[15px] text-[var(--shell-muted)]">
+          <p className="m-0 text-base text-[var(--shell-ink-2)]">
             The posts with the most engagement{rangePhrase(filters.from, filters.to)}.
           </p>
         </div>
       )}
 
       {loading && posts.length === 0 ? (
-        <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-5 p-0 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-[19px] p-0 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: HOME_PAGE_SIZE }).map((_, i) => (
             <li key={i}>
               <Skeleton className="h-[200px] rounded-2xl" />
@@ -113,11 +115,16 @@ export function HomePostGrid() {
         </p>
       ) : (
         <ol
-          className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-5 p-0 md:grid-cols-2 xl:grid-cols-3"
+          className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-[19px] p-0 md:grid-cols-2 xl:grid-cols-3"
           data-testid="home-post-grid"
         >
           {posts.map((post, i) => (
-            <li key={post._id} className="flex min-w-0 flex-col">
+            <li
+              key={post._id}
+              // The marker line runs on into the gap before the next card, except after the
+              // last card of a row.
+              className="flex min-w-0 flex-col max-md:[&>div:first-child]:mr-0 md:max-xl:[&:nth-child(2n)>div:first-child]:mr-0 xl:[&:nth-child(3n)>div:first-child]:mr-0"
+            >
               <CardMarker
                 marker={
                   popular

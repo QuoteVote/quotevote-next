@@ -16,31 +16,31 @@ export function FeaturedBand() {
     <section
       aria-labelledby="home-featured"
       data-testid="home-featured"
-      className="rounded-[20px] bg-[var(--shell-surface)]/70 px-4 pt-3 pb-4 lg:px-4"
+      className="qv-home-band rounded-[20px] bg-[var(--shell-surface)]/70 px-4 pt-2.5 pb-4"
     >
-      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+      <div className="mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-2">
         <h2
           id="home-featured"
-          className="m-0! inline-flex items-center gap-2 text-[22px]! leading-tight! font-extrabold! text-[var(--shell-ink)]"
+          className="m-0! inline-flex items-center gap-2.5 text-[25px]! leading-tight! font-extrabold! text-[var(--shell-ink)]"
         >
           <Star
-            className="size-6 fill-[var(--shell-green)] text-[var(--shell-green)]"
+            className="size-[26px] fill-[var(--shell-green)] text-[var(--shell-green)]"
             aria-hidden="true"
           />
           Featured posts
         </h2>
         <span aria-hidden="true" className="hidden h-6 w-px bg-[var(--shell-key-line)] md:block" />
-        <p className="m-0 text-[15px] text-[var(--shell-muted)]">
+        <p className="m-0 text-base text-[var(--shell-ink-2)]">
           Noteworthy discussions, exemplary dialogue and platform updates.
         </p>
         <Popover>
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-md text-[15px] font-semibold text-[var(--shell-blue)] hover:underline"
+              className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-md text-base font-medium text-[var(--shell-blue)] hover:underline"
             >
               How featured posts are selected
-              <Info className="size-4" aria-hidden="true" />
+              <Info className="size-[18px]" aria-hidden="true" />
             </button>
           </PopoverTrigger>
           <PopoverContent
@@ -52,7 +52,7 @@ export function FeaturedBand() {
           </PopoverContent>
         </Popover>
       </div>
-      <ul className="m-0 grid list-none grid-cols-1 gap-6 p-0 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-4 p-0 md:grid-cols-2 xl:grid-cols-3">
         {loading && posts.length === 0
           ? Array.from({ length: 3 }).map((_, i) => (
               <li key={i}>

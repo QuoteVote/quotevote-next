@@ -155,6 +155,18 @@ describe("HomePostCard", () => {
     });
   });
 
+  it("marks each card's kind for the neobrutalism theme, and keeps the full title on hover", () => {
+    render(
+      <>
+        <HomePostCard post={post(1)} variant="feed" />
+        <HomePostCard post={post(2)} variant="featured" />
+      </>
+    );
+    expect(screen.getByTestId("home-post-card")).toHaveAttribute("data-variant", "feed");
+    expect(screen.getByTestId("home-featured-card")).toHaveAttribute("data-variant", "featured");
+    expect(screen.getByRole("link", { name: "Post 1" })).toHaveAttribute("title", "Post 1");
+  });
+
   it("leaves the label and quote marks off a feed card", () => {
     render(<HomePostCard post={post(4)} variant="feed" />);
     const card = screen.getByTestId("home-post-card");
