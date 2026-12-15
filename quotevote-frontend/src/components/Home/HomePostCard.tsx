@@ -18,7 +18,7 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
   const featured = variant === "featured";
   const href = safePostPath(post.url) ?? `/post/x/x/${post._id}`;
   const name = post.creator?.name || post.creator?.username || "";
-  const comments = post.comments?.length ?? 0;
+  const comments = post.commentCount ?? post.comments?.length ?? 0;
   const approvals = post.approvedBy?.length ?? 0;
   const rejections = post.rejectedBy?.length ?? 0;
   // Every feed card is the standard blue (#380); only featured posts, which are different, are green.

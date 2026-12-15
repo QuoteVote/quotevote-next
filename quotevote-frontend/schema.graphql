@@ -257,6 +257,11 @@ type Post {
   votes: [Vote]
   quotes: [Quote]
   messageRoom: MessageRoom
+
+  """
+  How many comments the post has, counting plain comments posted in its discussion
+  """
+  commentCount: Int
 }
 
 """Comment attached to a post, aligned with Prisma Comment."""

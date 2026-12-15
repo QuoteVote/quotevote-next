@@ -147,6 +147,13 @@ describe("HomePostCard", () => {
     expect(card).toHaveTextContent("Rejections:0");
   });
 
+  it("counts plain discussion comments along with comments", () => {
+    render(
+      <HomePostCard post={post(3, { comments: [{ _id: "c1" }], commentCount: 3 })} variant="feed" />
+    );
+    expect(screen.getByTestId("home-post-card")).toHaveTextContent("Comments:3");
+  });
+
   it("gives every feed card the standard blue edge and featured cards green", () => {
     render(
       <>

@@ -450,7 +450,7 @@ export default function Post({
 
   const approveCount = localApprovedBy.length;
   const rejectCount = localRejectedBy.length;
-  const discussionCount = post.comments?.length || 0;
+  const discussionCount = post.commentCount ?? post.comments?.length ?? 0;
   const citationHref = post.citationUrl ? sanitizeUrl(post.citationUrl) : null;
   const citationDomain = citationHref ? getDomain(citationHref) : null;
   const communityTitle = tagData?.tag?.title;
