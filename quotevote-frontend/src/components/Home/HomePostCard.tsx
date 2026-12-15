@@ -4,25 +4,24 @@ import Link from "next/link";
 import { ArrowRight, MessageSquare, Star, ThumbsDown, ThumbsUp } from "lucide-react";
 import { DisplayAvatar } from "@/components/DisplayAvatar";
 import { safePostPath } from "@/lib/utils/homeDiscussions";
+import { STANDARD_POST_CARD_THEME } from "@/lib/constants/postCardTheme";
 import { cn } from "@/lib/utils";
 import type { HomePostCardProps } from "@/types/home";
-
-/** Bottom accents of the feed cards, in grid order. */
-const ACCENTS = ["#2f8fe8", "#ec4899", "#22c55e", "#ef4444", "#a3acb9", "#e0399e"];
 
 /**
  * A featured post or a feed post: topic, title, text, author, approvals, rejections, comments
  * and a link. The counts are the post's Approve and Reject, the same as on the post page;
  * passage votes show on the post itself.
  */
-export function HomePostCard({ post, topic, variant, index = 0 }: HomePostCardProps) {
+export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
   const featured = variant === "featured";
   const href = safePostPath(post.url) ?? `/post/x/x/${post._id}`;
   const name = post.creator?.name || post.creator?.username || "";
   const comments = post.comments?.length ?? 0;
   const approvals = post.approvedBy?.length ?? 0;
   const rejections = post.rejectedBy?.length ?? 0;
-  const accent = featured ? "var(--shell-green)" : ACCENTS[index % ACCENTS.length];
+  // Every feed card is the standard blue (#380); only featured posts, which are different, are green.
+  const accent = featured ? "var(--shell-green)" : STANDARD_POST_CARD_THEME.borderColor;
 
   return (
     <article

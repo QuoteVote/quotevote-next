@@ -6,6 +6,7 @@ import { pageItems } from "@/components/Home/HomePager";
 import { HomePostCard } from "@/components/Home/HomePostCard";
 import { HomePostGrid } from "@/components/Home/HomePostGrid";
 import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
+import { STANDARD_POST_CARD_THEME } from "@/lib/constants/postCardTheme";
 import { quickRangeDates, QUICK_RANGES } from "@/lib/utils/homeDates";
 import type { HomeFeaturedPost } from "@/types/home";
 
@@ -136,6 +137,22 @@ describe("HomePostCard", () => {
     const card = screen.getByTestId("home-post-card");
     expect(card).toHaveTextContent("Approvals:1");
     expect(card).toHaveTextContent("Rejections:0");
+  });
+
+  it("gives every feed card the standard blue edge and featured cards green", () => {
+    render(
+      <>
+        <HomePostCard post={post(1)} variant="feed" />
+        <HomePostCard post={post(2)} variant="feed" />
+        <HomePostCard post={post(3)} variant="featured" />
+      </>
+    );
+    for (const card of screen.getAllByTestId("home-post-card")) {
+      expect(card).toHaveStyle({ borderBottomColor: STANDARD_POST_CARD_THEME.borderColor });
+    }
+    expect(screen.getByTestId("home-featured-card")).toHaveStyle({
+      borderBottomColor: "var(--shell-green)",
+    });
   });
 
   it("leaves the label and quote marks off a feed card", () => {

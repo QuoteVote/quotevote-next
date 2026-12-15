@@ -73,8 +73,6 @@ export interface HomePostCardProps {
   /** The topic title, without the `#`. */
   topic?: string;
   variant: "featured" | "feed";
-  /** Index in the grid; picks the bottom accent colour of a feed card. */
-  index?: number;
 }
 
 /** What sits above a feed card: its date (Latest) or its rank (Most popular). */

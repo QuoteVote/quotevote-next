@@ -132,7 +132,6 @@ export function HomePostGrid() {
                 post={post}
                 topic={post.tagId ? topics.get(post.tagId) : undefined}
                 variant="feed"
-                index={i}
               />
             </li>
           ))}
