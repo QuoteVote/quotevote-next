@@ -475,7 +475,7 @@ describe('PostActionCard', () => {
       },
     }
 
-    it('renders message action using PostChatMessage', () => {
+    it('shows a comment without a quote or vote on the same card as other comments', () => {
       render(
         <PostActionCard
           postAction={messageAction}
@@ -484,8 +484,34 @@ describe('PostActionCard', () => {
         />,
       )
 
-      expect(screen.getByTestId('post-chat-message')).toBeInTheDocument()
+      const card = screen.getByRole('button', { name: /This is a chat message/ })
+      expect(card).toHaveAttribute('data-post-action', 'true')
+      expect(card).toHaveAttribute('data-light', 'comment')
+      expect(screen.getByTestId('activity-label-button')).toHaveTextContent('Comment')
+      expect(screen.getAllByText('Messenger User').length).toBeGreaterThan(0)
       expect(screen.getByText('This is a chat message')).toBeInTheDocument()
+      expect(screen.queryByTestId('post-chat-message')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument()
+    })
+
+    it('lets only the author delete it', () => {
+      const { rerender } = render(
+        <PostActionCard
+          postAction={messageAction}
+          postUrl="/post/123"
+          refetchPost={mockRefetchPost}
+        />,
+      )
+      expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+
+      rerender(
+        <PostActionCard
+          postAction={{ ...messageAction, userId: 'user123', user: { ...messageAction.user, _id: 'user123' } }}
+          postUrl="/post/123"
+          refetchPost={mockRefetchPost}
+        />,
+      )
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
     })
   })
 
