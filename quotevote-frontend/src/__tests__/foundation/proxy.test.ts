@@ -7,8 +7,13 @@
  * @jest-environment node
  */
 
-jest.mock('next/server', () => ({
-  NextResponse: {
+jest.mock('next/server', () => {
+  // Stands in for `new NextResponse(body, init)`; the proxy builds one to turn a request away.
+  const NextResponse = jest.fn((_body: unknown, init?: { status?: number }) => ({
+    type: 'response',
+    status: init?.status,
+  }))
+  return { NextResponse: Object.assign(NextResponse, {
     redirect: jest.fn((url: { toString: () => string }) => ({
       type: 'redirect',
       url: url.toString(),
@@ -18,15 +23,20 @@ jest.mock('next/server', () => ({
       type: 'next',
       cookies: { set: jest.fn() },
     })),
-  },
-}))
+  }) }
+})
 
 import { createHmac } from 'crypto'
-import { proxy } from '@/proxy'
+import { config, proxy } from '@/proxy'
 import { NextResponse } from 'next/server'
 import { resolveJwtSession } from '@/lib/auth/jwtSession'
 
-function createMockRequest(pathname: string, tokenValue?: string, refreshValue?: string) {
+function createMockRequest(
+  pathname: string,
+  tokenValue?: string,
+  refreshValue?: string,
+  headers: Record<string, string> = {}
+) {
   const parsedUrl = new URL(pathname, 'http://localhost:3000')
   const cookies: Record<string, string | undefined> = {
     'qv-token': tokenValue,
@@ -39,6 +49,7 @@ function createMockRequest(pathname: string, tokenValue?: string, refreshValue?:
       searchParams: parsedUrl.searchParams,
     },
     url: parsedUrl.toString(),
+    headers: new Headers(headers),
     cookies: {
       get: (name: string) => (cookies[name] ? { value: cookies[name] } : undefined),
     },
@@ -340,6 +351,45 @@ describe('Middleware', () => {
       expect(NextResponse.redirect).toHaveBeenCalled()
       const redirectUrl = (NextResponse.redirect as jest.Mock).mock.calls[0][0] as URL
       expect(redirectUrl.pathname).toBe('/')
+    })
+  })
+
+  describe('Server Action probes', () => {
+    const probe = { 'next-action': '3bdec034ec2f2b25721cb7b2fe24d19f8e2e7476' }
+
+    it('turns away a request with a Next-Action header on a public page', async () => {
+      const response = await proxy(createMockRequest('/', undefined, undefined, probe))
+      expect(response).toEqual({ type: 'response', status: 400 })
+      expect(NextResponse.next).not.toHaveBeenCalled()
+    })
+
+    it('turns it away even with a valid sign-in, before any session work', async () => {
+      process.env.JWT_SECRET = 'test_secret'
+      const token = signedToken(
+        { admin: true, exp: Math.floor(Date.now() / 1000) + 3600 },
+        'test_secret',
+      )
+      const fetchSpy = jest.spyOn(global, 'fetch')
+
+      const response = await proxy(createMockRequest('/control-panel', token, 'refresh', probe))
+      expect(response).toEqual({ type: 'response', status: 400 })
+      expect(NextResponse.next).not.toHaveBeenCalled()
+      expect(NextResponse.redirect).not.toHaveBeenCalled()
+      expect(fetchSpy).not.toHaveBeenCalled()
+      fetchSpy.mockRestore()
+    })
+
+    it('leaves ordinary requests alone', async () => {
+      await proxy(createMockRequest('/auths/login', undefined, undefined, { accept: 'text/html' }))
+      expect(NextResponse).not.toHaveBeenCalled()
+      expect(NextResponse.next).toHaveBeenCalled()
+    })
+
+    it('runs on every path, but only for requests with the header', () => {
+      expect(config.matcher).toContainEqual({
+        source: '/:path*',
+        has: [{ type: 'header', key: 'next-action' }],
+      })
     })
   })
 })
