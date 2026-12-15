@@ -89,7 +89,16 @@ function resolveStoredUrl(value: string): string | undefined {
 }
 
 /**
- * Generates a deterministic avataaars qualities set from a seed string (username).
+ * The seed for a member's default cartoon: their display name, then their username. Every
+ * avatar uses it, so a member without a saved avatar looks the same on their profile, in
+ * comments, the feed, chat and notifications.
+ */
+export function avatarSeed(name?: string | null, username?: string | null): string {
+  return (typeof name === 'string' && name.trim()) || username || '';
+}
+
+/**
+ * Generates a deterministic avataaars qualities set from a seed string (see `avatarSeed`).
  * Same seed always produces the same avatar.
  */
 export function getDefaultAvatar(seed: string): AvatarQualities {

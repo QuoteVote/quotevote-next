@@ -38,6 +38,7 @@ import { TAGS_QUERY } from "@/graphql/queries";
 import { CITATION_URL_ERROR } from "@/lib/validation/submitPostSchema";
 import type { SubmitPostFormProps } from "@/types/components";
 import { SubmitPostPreview } from "./SubmitPostPreview";
+import { avatarSeed } from "@/lib/avatar";
 
 const formatCount = (n: number) => n.toLocaleString("en-US");
 
@@ -528,6 +529,10 @@ export function SubmitPostForm({ options = [], user, setOpen }: SubmitPostFormPr
         citationUrl={citation}
         attribution={attribution}
         username={String(user.username ?? user.name ?? "you")}
+        seed={avatarSeed(
+          typeof user.name === "string" ? user.name : undefined,
+          typeof user.username === "string" ? user.username : undefined
+        )}
         avatar={user.avatar as string | Record<string, unknown> | null | undefined}
       />
     </form>

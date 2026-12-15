@@ -173,3 +173,18 @@ export interface DeleteQuoteData {
     _id: string
   }
 }
+
+export interface DeleteMessageData {
+  deleteMessage: {
+    _id: string
+  }
+}
+
+export interface MessageReactionsData {
+  messageReactions: {
+    _id: string
+    userId: string
+    messageId: string
+    emoji: string
+  }[]
+}

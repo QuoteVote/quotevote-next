@@ -17,8 +17,13 @@ const EmojiPicker = lazy(() =>
   }))
 )
 import _ from 'lodash'
-import { ADD_ACTION_REACTION, UPDATE_ACTION_REACTION } from '@/graphql/mutations'
-import { GET_ACTION_REACTIONS } from '@/graphql/queries'
+import {
+  ADD_ACTION_REACTION,
+  ADD_MESSAGE_REACTION,
+  UPDATE_ACTION_REACTION,
+  UPDATE_MESSAGE_REACTION,
+} from '@/graphql/mutations'
+import { GET_ACTION_REACTIONS, GET_MESSAGE_REACTIONS } from '@/graphql/queries'
 import { useAppStore } from '@/store/useAppStore'
 import { Button } from '@/components/ui/button'
 import {
@@ -32,35 +37,35 @@ import useGuestGuard from '@/hooks/useGuestGuard'
 interface CommentReactionsProps {
   actionId: string
   reactions: Reaction[]
+  /** Discussion messages keep their reactions apart from votes, comments and quotes. */
+  kind?: 'action' | 'message'
 }
 
-export default function CommentReactions({ actionId, reactions }: CommentReactionsProps) {
+export default function CommentReactions({
+  actionId,
+  reactions,
+  kind = 'action',
+}: CommentReactionsProps) {
+  const isMessage = kind === 'message'
+  const reactionsQuery = isMessage
+    ? { query: GET_MESSAGE_REACTIONS, variables: { messageId: actionId } }
+    : { query: GET_ACTION_REACTIONS, variables: { actionId } }
   const userId = useAppStore((state) => state.user.data?.id || state.user.data?._id || '') as string
   const [open, setOpen] = useState(false)
   const ensureAuth = useGuestGuard()
 
-  const [addReaction] = useMutation(ADD_ACTION_REACTION, {
+  const [addReaction] = useMutation(isMessage ? ADD_MESSAGE_REACTION : ADD_ACTION_REACTION, {
     onError: (err: unknown) => {
       console.error(err)
     },
-    refetchQueries: [{
-      query: GET_ACTION_REACTIONS,
-      variables: {
-        actionId,
-      },
-    }],
+    refetchQueries: [reactionsQuery],
   })
 
-  const [updateReaction] = useMutation(UPDATE_ACTION_REACTION, {
+  const [updateReaction] = useMutation(isMessage ? UPDATE_MESSAGE_REACTION : UPDATE_ACTION_REACTION, {
     onError: (err: unknown) => {
       console.error(err)
     },
-    refetchQueries: [{
-      query: GET_ACTION_REACTIONS,
-      variables: {
-        actionId,
-      },
-    }],
+    refetchQueries: [reactionsQuery],
   })
 
   const groupedReactions = _.groupBy(reactions, 'emoji')
@@ -69,11 +74,9 @@ export default function CommentReactions({ actionId, reactions }: CommentReactio
   const handleEmojiSelect = useCallback(async (emoji: { native: string }) => {
     if (!ensureAuth()) return
     const newEmoji = emoji.native
-    const reaction = {
-      userId,
-      actionId,
-      emoji: newEmoji,
-    }
+    const reaction = isMessage
+      ? { userId, messageId: actionId, emoji: newEmoji }
+      : { userId, actionId, emoji: newEmoji }
 
     if (userReaction) {
       await updateReaction({
@@ -86,7 +89,7 @@ export default function CommentReactions({ actionId, reactions }: CommentReactio
     }
 
     setOpen(false)
-  }, [userId, actionId, userReaction, addReaction, updateReaction, ensureAuth])
+  }, [userId, actionId, isMessage, userReaction, addReaction, updateReaction, ensureAuth])
 
   return (
     <div className="flex items-start gap-2" onClick={(e) => e.stopPropagation()}>

@@ -2293,6 +2293,17 @@ p { line-height: 1.625; }
   font-family: var(--font-redesign), var(--font-sans), system-ui, sans-serif;
 }
 
+/* The signed-in home feed's font and card text colour, from its design. */
+.font-feed {
+  font-family: var(--font-feed), var(--font-redesign), system-ui, sans-serif;
+}
+.qv-home-body {
+  color: #0b0b3d;
+}
+.dark .qv-home-body {
+  color: var(--shell-ink);
+}
+
 .font-wordmark {
   font-family: var(--font-wordmark), var(--font-redesign), sans-serif;
 }
@@ -5683,4 +5694,121 @@ p { line-height: 1.625; }
 @media (prefers-reduced-motion: reduce) {
   .qv-land { scroll-behavior: auto; }
   .ql *, .ql *::before, .ql *::after { transition: none !important; }
+}
+
+/* ============================================================ */
+/* Neo Brutalism home feed: the same layout as the default       */
+/* theme, with ink borders, square corners and hard shadows.     */
+/* The 6px bottom edge keeps each card's colour (blue for posts, */
+/* green for featured).                                          */
+/* ============================================================ */
+.neo-brutalism .qv-home-card {
+  border: var(--shell-border-w) solid var(--shell-line);
+  border-bottom-width: 6px;
+  border-radius: 4px;
+  box-shadow: var(--shell-card-shadow);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.neo-brutalism .qv-home-card:hover,
+.neo-brutalism .qv-home-card:focus-within {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--shell-line);
+}
+.neo-brutalism .qv-home-card[data-variant="feed"] {
+  background-color: var(--shell-surface);
+}
+.neo-brutalism .qv-home-card[data-variant="featured"] {
+  background-color: #d7f9e6;
+}
+.dark.neo-brutalism .qv-home-card[data-variant="featured"],
+.neo-brutalism.dark .qv-home-card[data-variant="featured"] {
+  background-color: var(--shell-green-tint);
+}
+.neo-brutalism .qv-home-glow {
+  display: none;
+}
+
+/* Topic chip and Featured label */
+.neo-brutalism .qv-home-chip {
+  border: 2px solid var(--shell-line);
+  border-radius: 4px;
+  background-color: var(--shell-green-soft);
+  color: var(--shell-ink);
+  font-weight: 700;
+}
+.neo-brutalism .qv-home-featured-label {
+  background-color: transparent;
+}
+
+/* Section bands: Featured posts and Most popular */
+.neo-brutalism .qv-home-band {
+  border: var(--shell-border-w) solid var(--shell-line);
+  border-radius: 4px;
+  background-color: var(--shell-surface);
+}
+
+/* Date and rank markers */
+.neo-brutalism .qv-home-line {
+  height: 2px;
+}
+.neo-brutalism .qv-home-dot {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--shell-line);
+}
+.neo-brutalism .qv-home-rank {
+  border: 2px solid var(--shell-line);
+  box-shadow: var(--shell-shadow);
+}
+
+/* Filter bar */
+.neo-brutalism .qv-home-segments,
+.neo-brutalism .qv-home-pill {
+  border-radius: 4px;
+  box-shadow: var(--shell-shadow);
+}
+.neo-brutalism .qv-home-segment {
+  border: 2px solid transparent;
+  border-radius: 2px;
+}
+.neo-brutalism .qv-home-segment[aria-pressed="true"] {
+  border-color: var(--shell-line);
+  background-color: var(--shell-green-soft);
+  color: var(--shell-ink);
+}
+.neo-brutalism .qv-home-pill:active,
+.neo-brutalism .qv-home-page:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+.neo-brutalism .qv-home-track {
+  border: 2px solid var(--shell-line);
+}
+.neo-brutalism .qv-home-knob {
+  top: 0;
+  left: 0;
+  border: 2px solid var(--shell-line);
+  box-shadow: none;
+}
+
+/* Pager */
+.neo-brutalism .qv-home-page {
+  border-radius: 4px;
+  box-shadow: var(--shell-shadow);
+}
+.neo-brutalism .qv-home-page[aria-current="page"] {
+  border-color: var(--shell-line);
+}
+.neo-brutalism .qv-home-page:disabled {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .neo-brutalism .qv-home-card {
+    transition: none;
+  }
+  .neo-brutalism .qv-home-card:hover,
+  .neo-brutalism .qv-home-card:focus-within {
+    transform: none;
+  }
 }

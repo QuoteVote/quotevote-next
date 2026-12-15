@@ -6,6 +6,7 @@ import { useMutation, useApolloClient } from "@apollo/client/react";
 import moment from "moment";
 import { toast } from "sonner";
 import { DisplayAvatar } from "@/components/DisplayAvatar";
+import { avatarSeed } from "@/lib/avatar";
 import { DELETE_NOTIFICATION, MARK_NOTIFICATION_READ } from "@/graphql/mutations";
 import { GET_NOTIFICATIONS } from "@/graphql/queries";
 import { useAppStore } from "@/store";
@@ -270,7 +271,10 @@ export function NotificationLists({
                       <span className="qv-nrow-avatar" aria-hidden="true">
                         <DisplayAvatar
                           avatar={notification.userBy.avatar}
-                          username={notification.userBy.username}
+                          username={avatarSeed(
+                            notification.userBy.name,
+                            notification.userBy.username
+                          )}
                           size={24}
                         />
                       </span>

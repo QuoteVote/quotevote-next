@@ -40,6 +40,7 @@ export function SubmitPostPreview({
   citationUrl,
   attribution,
   username,
+  seed,
   avatar,
 }: SubmitPostPreviewProps) {
   const link = citationUrl ? previewLinkLabel(citationUrl) : null;
@@ -73,7 +74,7 @@ export function SubmitPostPreview({
           {text.trim() ? previewExcerpt(text) : "The quote you add shows here."}
         </p>
         <div className="qv-compose-card-foot">
-          <DisplayAvatar avatar={avatar} username={username} size={24} />
+          <DisplayAvatar avatar={avatar} username={seed ?? username} size={24} />
           <b>{username}</b>
           <span className="qv-compose-muted">· Just now</span>
         </div>

@@ -127,14 +127,11 @@ export default function PostChatSend({
     onCompleted: () => {
       setChatSubmitting(false)
     },
-    refetchQueries: messageRoomId
-      ? [
-          {
-            query: GET_ROOM_MESSAGES,
-            variables: { messageRoomId },
-          },
-        ]
-      : [],
+    // The post's comment count includes plain comments, so refresh the post too.
+    refetchQueries: [
+      ...(messageRoomId ? [{ query: GET_ROOM_MESSAGES, variables: { messageRoomId } }] : []),
+      ...(postId ? [{ query: GET_POST, variables: { postId } }] : []),
+    ],
   })
 
   const handleSubmit = async () => {

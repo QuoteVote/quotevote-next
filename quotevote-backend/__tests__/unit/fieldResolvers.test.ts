@@ -225,3 +225,43 @@ describe('domain type field resolvers (#842)', () => {
     expect(prisma.message.findMany).not.toHaveBeenCalled();
   });
 });
+
+describe('Post.discussionCount', () => {
+  it('counts live comments, votes, quotes and plain comments in the discussion', async () => {
+    const findRooms = jest.fn().mockResolvedValue([{ id: 'room1' }]);
+    const findMessages = jest.fn().mockResolvedValue([{ deleted: false }, { deleted: true }, {}]);
+    const ctx = contextWith({
+      // One live, one deleted, one older record with no deleted field
+      comment: {
+        findMany: jest.fn().mockResolvedValue([{ deleted: false }, { deleted: true }, {}]),
+      },
+      vote: { findMany: jest.fn().mockResolvedValue([{ deleted: false }, { deleted: true }]) },
+      quote: { findMany: jest.fn().mockResolvedValue([{ deleted: false }]) },
+      messageRoom: { findMany: findRooms },
+      message: { findMany: findMessages },
+    });
+
+    // 2 comments + 1 vote + 1 quote + 2 messages
+    await expect(run('Post', 'discussionCount', { _id: postId }, ctx)).resolves.toBe(6);
+    expect(findRooms).toHaveBeenCalledWith({ where: { postId }, select: { id: true } });
+    expect(findMessages).toHaveBeenCalledWith({
+      where: { messageRoomId: { in: ['room1'] } },
+      select: { deleted: true },
+    });
+  });
+
+  it('skips the discussion messages when the post has no discussion room yet', async () => {
+    const findMessages = jest.fn();
+    const none = { findMany: jest.fn().mockResolvedValue([]) };
+    const ctx = contextWith({
+      comment: { findMany: jest.fn().mockResolvedValue([{ deleted: false }]) },
+      vote: none,
+      quote: none,
+      messageRoom: none,
+      message: { findMany: findMessages },
+    });
+
+    await expect(run('Post', 'discussionCount', { _id: postId }, ctx)).resolves.toBe(1);
+    expect(findMessages).not.toHaveBeenCalled();
+  });
+});

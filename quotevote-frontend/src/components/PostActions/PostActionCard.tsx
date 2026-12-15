@@ -7,13 +7,13 @@ import { get } from 'lodash'
 import { Link2, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DisplayAvatar } from '@/components/DisplayAvatar'
+import { avatarSeed } from '@/lib/avatar'
 import CommentReactions from '@/components/Comment/CommentReactions'
-import PostChatMessage from '@/components/PostChat/PostChatMessage'
 import { parseCommentDate } from '@/lib/utils/momentUtils'
 import { useAppStore } from '@/store'
 import { toast } from 'sonner'
-import { DELETE_VOTE, DELETE_COMMENT, DELETE_QUOTE } from '@/graphql/mutations'
-import { GET_ACTION_REACTIONS } from '@/graphql/queries'
+import { DELETE_VOTE, DELETE_COMMENT, DELETE_QUOTE, DELETE_MESSAGE } from '@/graphql/mutations'
+import { GET_ACTION_REACTIONS, GET_MESSAGE_REACTIONS } from '@/graphql/queries'
 import { cn } from '@/lib/utils'
 import { toCommentDeepLink } from '@/lib/utils/sanitizeUrl'
 import { VOTE_LABELS } from '@/lib/constants/voteAxes'
@@ -25,6 +25,8 @@ import type {
   DeleteVoteData,
   DeleteCommentData,
   DeleteQuoteData,
+  DeleteMessageData,
+  MessageReactionsData,
 } from '@/types/postActions'
 
 // The vote's response (True, Like...); votes without a known response fall back to
@@ -104,13 +106,29 @@ export default function PostActionCard({
   const parsedDate = parseCommentDate(new Date(created))
   const voteType = get(postAction, 'type') as string | undefined
   const quote = get(postAction, 'quote') as string | undefined
-  const type = postAction.__typename
+  // A comment posted without a quote or vote is a discussion message. It gets the same card as
+  // a comment, with its own reactions and delete.
+  const isMessage = 'text' in postAction && !!postAction.text
+  const type = isMessage ? 'Message' : postAction.__typename
+  const messageText = isMessage && typeof postAction.text === 'string' ? postAction.text : ''
 
   const { loading, data } = useQuery<ActionReactionsData>(GET_ACTION_REACTIONS, {
     variables: { actionId: _id },
-    skip: type === 'Message',
+    skip: isMessage,
   })
-  const actionReactions = (!loading && data?.actionReactions) || []
+  const { loading: messageReactionsLoading, data: messageReactionsData } =
+    useQuery<MessageReactionsData>(GET_MESSAGE_REACTIONS, {
+      variables: { messageId: _id },
+      skip: !isMessage,
+    })
+  const actionReactions = isMessage
+    ? ((!messageReactionsLoading && messageReactionsData?.messageReactions) || []).map((r) => ({
+        _id: r._id,
+        userId: r.userId,
+        actionId: r.messageId,
+        emoji: r.emoji,
+      }))
+    : (!loading && data?.actionReactions) || []
 
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
 
@@ -162,10 +180,17 @@ export default function PostActionCard({
     },
   })
 
+  const [deleteMessage] = useMutation<DeleteMessageData>(DELETE_MESSAGE, {
+    refetchQueries: ['getRoomMessages'],
+  })
+
   const handleDelete = async () => {
     if (!ensureAuth()) return
     try {
-      if (type === 'Vote') {
+      if (type === 'Message') {
+        await deleteMessage({ variables: { messageId: _id } })
+        toast.success('Comment deleted')
+      } else if (type === 'Vote') {
         await deleteVote({ variables: { voteId: _id } })
         toast.success('Vote deleted')
         refetchPost?.()
@@ -209,28 +234,10 @@ export default function PostActionCard({
     }
   }, [selected, _id, setFocusedComment, setSharedComment])
 
-  // ── Chat messages render as speech bubbles ──────────────────────────────
-  if ('text' in postAction && postAction.text) {
-    const messageText = typeof postAction.text === 'string' ? postAction.text : ''
-    return (
-      <PostChatMessage
-        message={{
-          _id: postAction._id,
-          userId: (postAction as { userId?: string }).userId || '',
-          text: messageText,
-          created: typeof created === 'string' ? created : (created as Date).toISOString(),
-          user: {
-            username,
-            name: name || username || 'Unknown',
-            avatar: avatar as string | Record<string, unknown> | undefined,
-          },
-        }}
-      />
-    )
-  }
-
   const userId = user?._id || user?.id
-  const isOwner = userId === actionUser?._id || user?.admin
+  const isAuthor = !!userId && userId === actionUser?._id
+  // Only the author can delete their own discussion message (#576).
+  const isOwner = isMessage ? isAuthor : isAuthor || user?.admin
   const isPostOwner = !!postOwnerId && !!actionUser?._id && actionUser._id === postOwnerId
   const displayName = name || username || 'Unknown'
 
@@ -266,7 +273,7 @@ export default function PostActionCard({
       >
         <DisplayAvatar
           avatar={avatar as string | Record<string, unknown> | undefined}
-          username={username}
+          username={avatarSeed(name, username)}
           size={36}
           className="size-9 cursor-pointer"
         />
@@ -293,14 +300,12 @@ export default function PostActionCard({
             </span>
           )}
           <time className="shrink-0 text-[var(--shell-muted)]">· {parsedDate}</time>
-          {type !== 'Message' && (
-            <ActionTypeBadge
-              type={type}
-              voteType={voteType}
-              voteTags={get(postAction, 'tags')}
-              className="ml-auto shrink-0"
-            />
-          )}
+          <ActionTypeBadge
+            type={isMessage ? 'Comment' : type}
+            voteType={voteType}
+            voteTags={get(postAction, 'tags')}
+            className="ml-auto shrink-0"
+          />
         </div>
 
         {/* Vote: the passage it's about */}
@@ -320,6 +325,13 @@ export default function PostActionCard({
           </blockquote>
         )}
 
+        {/* Comment without a quote or vote: just what was written */}
+        {isMessage && (
+          <p className="whitespace-pre-wrap wrap-break-word text-[14.5px] leading-[1.55] text-[var(--shell-ink)]">
+            {messageText}
+          </p>
+        )}
+
         {/* Comment: the passage it answers, then the comment */}
         {type === 'Comment' && (
           <div className="flex flex-col gap-1.5">
@@ -334,7 +346,11 @@ export default function PostActionCard({
 
         {/* Footer: reactions, then Copy link and Delete */}
         <div className="flex items-center justify-between gap-2">
-          <CommentReactions actionId={_id} reactions={actionReactions} />
+          <CommentReactions
+            actionId={_id}
+            reactions={actionReactions}
+            kind={isMessage ? 'message' : 'action'}
+          />
           <div className="flex shrink-0 items-center gap-1">
             <Button
               variant="ghost"

@@ -15,6 +15,7 @@ import {
   redesignFont,
   redesignItalicFont,
   wordmarkFont,
+  feedFont,
 } from "@/lib/fonts/redesignFont";
 import { DEFAULT_DESCRIPTION, SITE_NAME, getSiteUrl } from "@/lib/seo/metadata";
 import "./globals.css";
@@ -77,6 +78,7 @@ export default function RootLayout({
           inter.variable,
           redesignFont.variable,
           wordmarkFont.variable,
+          feedFont.variable,
           redesignItalicFont.variable,
           quoteFont.variable,
           "font-sans antialiased"

@@ -51,7 +51,7 @@ export function AppHeader({ user, counts, panels, onCreate, onSignIn, onLogout }
           aria-label="Create new quote"
         >
           <Plus className="size-[18px]" strokeWidth={2.5} aria-hidden="true" />
-          Create
+          Create post
         </button>
 
         {user && (

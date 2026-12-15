@@ -46,6 +46,13 @@ function withRenewedToken(response: NextResponse, token: string | null): NextRes
 // Next.js 16 renamed the `middleware` file convention to `proxy` (same matcher and
 // behavior). It runs on the Node.js runtime.
 export async function proxy(request: NextRequest) {
+  // Quote.Vote has no Server Actions, so a request with a Next-Action header never comes
+  // from the app. Scanners send them, and Next.js logs each one as an error with a stack
+  // trace. Turn them away here, before Next.js handles them.
+  if (request.headers.has('next-action')) {
+    return new NextResponse(null, { status: 400 });
+  }
+
   const { pathname } = request.nextUrl;
   const token = request.cookies.get('qv-token')?.value;
   let session = await resolveJwtSession(token);
@@ -113,5 +120,7 @@ export const config = {
     '/control-panel/:path*',
     '/manage-invites/:path*',
     '/auths/:path*',
+    // Any path, but only when the request carries a Next-Action header (see above).
+    { source: '/:path*', has: [{ type: 'header', key: 'next-action' }] },
   ],
 };

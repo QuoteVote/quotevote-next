@@ -109,6 +109,29 @@ export const PostType: GraphQLObjectType<PostShape, GraphQLContext> = new GraphQ
     messageRoom: {
       type: MessageRoomType,
     },
+    discussionCount: {
+      type: GraphQLInt,
+      description:
+        "How many items the post's discussion holds: comments, plain comments, votes and quotes",
+      // Older records may have no `deleted` field, which Prisma filters drop, so count in code.
+      resolve: async (p, _args, context) => {
+        const byPost = { where: { postId: p._id }, select: { deleted: true } };
+        const [comments, votes, quotes, rooms] = await Promise.all([
+          context.prisma.comment.findMany(byPost),
+          context.prisma.vote.findMany(byPost),
+          context.prisma.quote.findMany(byPost),
+          context.prisma.messageRoom.findMany({ where: { postId: p._id }, select: { id: true } }),
+        ]);
+        const messages = rooms.length
+          ? await context.prisma.message.findMany({
+              where: { messageRoomId: { in: rooms.map((r) => r.id) } },
+              select: { deleted: true },
+            })
+          : [];
+        return [...comments, ...votes, ...quotes, ...messages].filter((row) => row.deleted !== true)
+          .length;
+      },
+    },
   }),
 });
 

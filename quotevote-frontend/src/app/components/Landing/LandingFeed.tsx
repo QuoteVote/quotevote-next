@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useQuery } from "@apollo/client/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DisplayAvatar } from "@/components/DisplayAvatar";
+import { avatarSeed } from "@/lib/avatar";
 import { GET_TAG, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
 import { createGraphQLVariables, extractPaginationData } from "@/lib/utils/pagination";
 import { parseApiDate } from "@/lib/utils/apiDate";
@@ -67,7 +68,7 @@ function LandingPostCard({ post }: LandingPostCardProps) {
       <div className="flex items-center gap-2.5 text-[13px] text-[var(--auth-muted)]">
         <DisplayAvatar
           avatar={creator?.avatar as string | Record<string, unknown> | undefined}
-          username={creator?.username || ""}
+          username={avatarSeed(creator?.name, creator?.username)}
           size={36}
           className="size-7 lg:size-9"
         />
