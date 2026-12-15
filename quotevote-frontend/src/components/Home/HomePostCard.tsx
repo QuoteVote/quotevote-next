@@ -1,0 +1,105 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowDown, ArrowRight, ArrowUp, MessageSquare, Star } from "lucide-react";
+import { DisplayAvatar } from "@/components/DisplayAvatar";
+import { safePostPath } from "@/lib/utils/homeDiscussions";
+import { cn } from "@/lib/utils";
+import type { HomePostCardProps } from "@/types/home";
+
+/** Bottom accents of the feed cards, in grid order. */
+const ACCENTS = ["#2f8fe8", "#ec4899", "#22c55e", "#ef4444", "#a3acb9", "#e0399e"];
+
+/** A featured post or a feed post: topic, title, text, author, votes, comments and a link. */
+export function HomePostCard({ post, topic, variant, index = 0 }: HomePostCardProps) {
+  const featured = variant === "featured";
+  const href = safePostPath(post.url) ?? `/post/x/x/${post._id}`;
+  const name = post.creator?.name || post.creator?.username || "";
+  const comments = post.comments?.length ?? 0;
+  const accent = featured ? "var(--shell-green)" : ACCENTS[index % ACCENTS.length];
+
+  return (
+    <article
+      data-testid={featured ? "home-featured-card" : "home-post-card"}
+      className={cn(
+        "relative flex h-full min-w-0 flex-col gap-1.5 overflow-hidden rounded-2xl border-[length:var(--shell-border-w)] px-5 pb-3",
+        featured ? "pt-3.5" : "pt-8",
+        "border-b-[5px] [.neo-brutalism_&]:rounded-[4px]",
+        featured
+          ? "border-[var(--shell-green-line)] bg-[var(--shell-green-tint)]"
+          : "border-[var(--shell-line)] bg-[var(--shell-surface)]"
+      )}
+      style={{ borderBottomColor: accent }}
+    >
+      {!featured && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-12 opacity-[0.07]"
+          style={{ background: `linear-gradient(to top, ${accent}, transparent)` }}
+        />
+      )}
+      {featured && (
+        <span className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--shell-green)]">
+          <Star className="size-4 fill-current" aria-hidden="true" />
+          Featured
+        </span>
+      )}
+      {topic && (
+        <span className="absolute top-2.5 right-4 max-w-[55%] truncate rounded-full bg-[var(--shell-green-soft)] px-2.5 py-0.5 text-[13px] font-semibold text-[var(--shell-green)]">
+          #{topic}
+        </span>
+      )}
+      <h3
+        className={cn(
+          "m-0! line-clamp-2 leading-[1.2]! font-extrabold! tracking-[-0.01em]! text-[var(--shell-ink)]",
+          featured ? "text-[21px]!" : "text-[19px]!"
+        )}
+      >
+        <Link href={href} className="text-inherit no-underline hover:underline">
+          {post.title}
+        </Link>
+      </h3>
+      {post.text && (
+        <p className="m-0 line-clamp-2 text-[15px] leading-[1.38] text-[var(--shell-ink-2)]">
+          {featured ? `“${post.text}”` : post.text}
+        </p>
+      )}
+      <div className="mt-auto flex flex-col gap-1.5 pt-1">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <DisplayAvatar
+            avatar={post.creator?.avatar ?? undefined}
+            username={post.creator?.username || ""}
+            size={28}
+            className="size-7"
+          />
+          <span className="truncate text-sm font-semibold text-[var(--shell-ink)]">{name}</span>
+        </div>
+        <div className="relative flex items-center gap-5 text-[17px] font-bold">
+          <span className="inline-flex items-center gap-1 text-[var(--shell-green)]">
+            <ArrowUp className="size-[18px]" strokeWidth={2.6} aria-hidden="true" />
+            <span className="sr-only">Up votes:</span>
+            {post.upvotes ?? 0}
+          </span>
+          <span className="inline-flex items-center gap-1 text-[var(--shell-down)]">
+            <ArrowDown className="size-[18px]" strokeWidth={2.6} aria-hidden="true" />
+            <span className="sr-only">Down votes:</span>
+            {post.downvotes ?? 0}
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-[var(--shell-ink)]">
+            <MessageSquare className="size-[18px]" aria-hidden="true" />
+            <span className="sr-only">Comments:</span>
+            {comments}
+          </span>
+          <Link
+            href={href}
+            className="ml-auto inline-flex items-center gap-1 rounded-md text-[15px] font-semibold text-[var(--shell-blue)] no-underline hover:underline"
+          >
+            Open post
+            <ArrowRight className="size-4" aria-hidden="true" />
+            <span className="sr-only">: {post.title}</span>
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
