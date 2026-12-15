@@ -549,7 +549,7 @@ export default function Post({
         {/* Title */}
         <h1
           data-testid="post-detail-title"
-          className="max-w-[720px] text-[32px]! leading-[1.08]! font-extrabold! tracking-[-0.03em]! text-[var(--shell-ink)] md:text-[46px]!"
+          className="max-w-[720px] text-2xl! leading-[1.2]! font-bold! tracking-[-0.015em]! text-[var(--shell-ink)] md:text-[30px]!"
         >
           {title}
         </h1>
