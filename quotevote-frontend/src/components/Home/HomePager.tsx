@@ -37,7 +37,11 @@ export function HomePager({ page, totalPages, onPage }: HomePagerProps) {
       <div className="flex items-center gap-1.5 sm:gap-3">
         {pageItems(page, totalPages).map((n, i) =>
           n === "gap" ? (
-            <span key={`gap-${i}`} aria-hidden="true" className="w-6 text-center font-bold">
+            <span
+              key={`gap-${i}`}
+              aria-hidden="true"
+              className="w-6 text-center font-bold max-sm:hidden"
+            >
               …
             </span>
           ) : (
@@ -58,6 +62,10 @@ export function HomePager({ page, totalPages, onPage }: HomePagerProps) {
             </button>
           )
         )}
+        {/* Phones show only the current page, so say how many there are. */}
+        <span className="text-base font-semibold whitespace-nowrap text-[var(--shell-ink-2)] sm:hidden">
+          of {totalPages}
+        </span>
       </div>
       <button
         type="button"

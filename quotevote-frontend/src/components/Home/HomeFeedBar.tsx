@@ -81,7 +81,7 @@ export function HomeFeedBar({ shown, total }: HomeFeedBarProps) {
   return (
     <div
       data-testid="home-feed-bar"
-      className="font-redesign flex flex-wrap items-center gap-x-[26px] gap-y-3"
+      className="font-redesign flex flex-wrap items-center gap-x-4 gap-y-3 xl:gap-x-[26px]"
     >
       <div
         role="group"
@@ -152,7 +152,7 @@ export function HomeFeedBar({ shown, total }: HomeFeedBarProps) {
         role="switch"
         aria-checked={filters.following}
         onClick={() => filters.setFollowing(!filters.following)}
-        className="ml-2 inline-flex h-[42px] cursor-pointer items-center gap-4 rounded-xl px-1 text-[17px] font-semibold text-[var(--shell-ink)]"
+        className="inline-flex h-[42px] xl:ml-2 cursor-pointer items-center gap-4 rounded-xl px-1 text-[17px] font-semibold text-[var(--shell-ink)]"
       >
         Only people I follow
         <span

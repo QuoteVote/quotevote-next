@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@/__tests__/utils/test-utils"
 import { useQuery } from "@apollo/client/react";
 import { FeaturedBand } from "@/components/Home/FeaturedBand";
 import { HomeFeedBar } from "@/components/Home/HomeFeedBar";
-import { pageItems } from "@/components/Home/HomePager";
+import { HomePager, pageItems } from "@/components/Home/HomePager";
 import { HomePostCard } from "@/components/Home/HomePostCard";
 import { HomePostGrid } from "@/components/Home/HomePostGrid";
 import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
@@ -103,6 +103,14 @@ describe("pageItems", () => {
 
   it("keeps the first and last page around a page in the middle", () => {
     expect(pageItems(8, 16)).toEqual([1, "gap", 6, 7, 8, 9, 10, "gap", 16]);
+  });
+});
+
+describe("HomePager", () => {
+  it("tells phones how many pages there are, since they only show the current one", () => {
+    render(<HomePager page={1} totalPages={15} onPage={() => {}} />);
+    expect(screen.getByText("of 15")).toHaveClass("sm:hidden");
+    expect(screen.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
   });
 });
 

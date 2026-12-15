@@ -46,7 +46,7 @@ function AuthenticatedFeed(): ReactElement {
           data-testid="directory-scroll"
           className="min-h-0 w-full flex-1 overflow-y-auto md:overflow-visible"
         >
-          <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 px-4 pt-4 pb-10 sm:px-6 lg:px-[52px]">
+          <div className="mx-auto flex w-full max-w-[1760px] flex-col gap-3 px-4 pt-4 pb-10 sm:px-6 lg:px-8 2xl:px-[52px]">
             <div className="hidden lg:block">
               <HomeFeedBar shown={posts.length + featured.posts.length} total={total} />
             </div>

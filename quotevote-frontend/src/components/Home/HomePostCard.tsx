@@ -29,7 +29,7 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
       data-testid={featured ? "home-featured-card" : "home-post-card"}
       data-variant={variant}
       className={cn(
-        "qv-home-card relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border-[length:var(--shell-border-w)] px-7",
+        "qv-home-card @container relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border-[length:var(--shell-border-w)] px-5 sm:px-7",
         featured ? "pt-3 pb-[13px]" : "pt-[22px] pb-2.5",
         "border-b-[5px]",
         featured
@@ -63,8 +63,12 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
       )}
       <h3
         className={cn(
-          "m-0! truncate font-extrabold! tracking-[-0.01em]! text-[var(--shell-ink)]",
-          featured ? "text-[22px]! leading-[27px]!" : "pr-24 text-[20px]! leading-[25px]!"
+          // Wide cards keep the design: one line, beside the topic chip. Narrow cards give the
+          // title two lines and, on a feed card, move it below the chip.
+          "m-0! line-clamp-2 font-extrabold! tracking-[-0.01em]! text-[var(--shell-ink)] @min-[440px]:line-clamp-1",
+          featured
+            ? "text-[22px]! leading-[27px]!"
+            : "mt-4! text-[20px]! leading-[25px]! @min-[440px]:mt-0! @min-[440px]:pr-24"
         )}
       >
         <Link href={href} title={post.title} className="text-inherit no-underline hover:underline">
@@ -91,7 +95,7 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
           />
           <span className="truncate text-[15px] font-semibold text-[var(--shell-ink)]">{name}</span>
         </div>
-        <div className="relative flex h-6 items-center gap-7 text-lg font-bold">
+        <div className="relative flex h-6 items-center gap-4 text-lg font-bold @min-[400px]:gap-7">
           <span className="inline-flex items-center gap-1 text-[var(--shell-green)]">
             <ThumbsUp className="size-5" aria-hidden="true" />
             <span className="sr-only">Approvals:</span>
@@ -109,7 +113,7 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
           </span>
           <Link
             href={href}
-            className="ml-auto inline-flex items-center gap-1 rounded-md text-[17px] font-semibold text-[var(--shell-blue)] no-underline hover:underline"
+            className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md text-[15px] font-semibold whitespace-nowrap text-[var(--shell-blue)] no-underline hover:underline @min-[400px]:text-[17px]"
           >
             Open post
             <ArrowRight className="size-4" aria-hidden="true" />

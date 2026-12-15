@@ -52,7 +52,7 @@ export function FeaturedBand() {
           </PopoverContent>
         </Popover>
       </div>
-      <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-4 p-0 md:grid-cols-2 xl:grid-cols-3">
+      <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-4 p-0 md:grid-cols-2 xl:grid-cols-3 md:max-xl:[&>li:last-child:nth-child(odd)]:col-span-2">
         {loading && posts.length === 0
           ? Array.from({ length: 3 }).map((_, i) => (
               <li key={i}>
