@@ -201,13 +201,24 @@ async function freshPage(browser, form, session) {
   return { context, page };
 }
 
+/**
+ * Whether the signed-in app shell is on the page. On beta `/` renders after the JavaScript
+ * runs, so this waits for the shell (up to 30 s) instead of looking once.
+ */
 const isSignedIn = (page) =>
-  page.evaluate(() =>
-    Boolean(
-      document.querySelector('[data-testid="desktop-messages-button"]') ||
-      document.querySelector('[data-testid="authenticated-navigation"]')
+  page
+    .waitForFunction(
+      () =>
+        Boolean(
+          document.querySelector('[data-testid="desktop-messages-button"]') ||
+          document.querySelector('[data-testid="authenticated-navigation"]')
+        ),
+      { timeout: 30_000 }
     )
-  );
+    .then(
+      () => true,
+      () => false
+    );
 
 async function measureNavigation(browser, target, form, session) {
   const { context, page } = await freshPage(browser, form, session);
@@ -284,7 +295,11 @@ async function measureMessages(browser, form, session) {
     const panelMs = await page.evaluate(
       () => window.__perfPanel.visibleAt - window.__perfPanel.clickedAt
     );
-    await page.waitForNetworkIdle({ idleTime: 1_000, timeout: 30_000 });
+    // The open panel keeps polling the API, and one request can stay open, so allow two in
+    // flight (like networkidle2) and end the timespan after 15 s if it never settles.
+    await page
+      .waitForNetworkIdle({ idleTime: 1_000, concurrency: 2, timeout: 15_000 })
+      .catch(() => undefined);
     await flow.endTimespan();
 
     const flowResult = await flow.createFlowResult();
