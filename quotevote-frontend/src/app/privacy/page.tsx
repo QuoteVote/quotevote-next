@@ -6,7 +6,9 @@ export const metadata: Metadata = {
 }
 
 // Founder-approved privacy copy (2026-10-09), tracked in issue #566; counsel redline applied.
-// Before release, set the actual effective date, fill bracketed retention periods, and verify operational claims.
+// DRAFT FOR LEGAL AND ENGINEERING REVIEW (2026-12-16): Sections 10–12 are being aligned with #576.
+// Do not publish before verifying actual deletion/retention handling and completing counsel review.
+// The proposed author-deleted-content quarantine remains unimplemented pending affirmative legal approval.
 export default function PrivacyPage() {
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
@@ -134,31 +136,31 @@ export default function PrivacyPage() {
         <p className="leading-7">{"We review each request and may object to requests that are overly broad or legally deficient."}</p>
         <p className="leading-7">{"Unless prohibited by law or court order, or where notice would create a risk of harm, we will try to notify affected participants before disclosing their information so that they have an opportunity to object."}</p>
         <h2 className="pt-6 text-xl font-semibold tracking-tight">{"10. Data Retention"}</h2>
-        <p className="leading-7">{"We keep information only as long as reasonably necessary for the purposes described in this Notice, unless a longer period is required by law. Our general retention periods are:"}</p>
+        <p className="leading-7">{"We retain information for the purposes described here, taking account of the type of information, technical deletion capabilities, applicable legal duties, and any narrowly justified security or investigative need. Retention schedules for different systems and providers may vary. The categories below describe how retention is assessed:"}</p>
         <ul className="ml-6 list-disc space-y-2">
-        <li className="pl-1"><strong>{"Account and profile information:"}</strong>{" while your account is active, and until deleted under Section 11."}</li>
-        <li className="pl-1"><strong>{"Public contributions:"}</strong>{" while they remain part of the platform, unless you delete them or request deletion under Section 11."}</li>
-        <li className="pl-1"><strong>{"Direct messages:"}</strong>{" while the conversation remains active for any participant."}</li>
-        <li className="pl-1"><strong>{"Content you delete:"}</strong>{" removed from view immediately and permanently deleted within [30 days]."}</li>
-        <li className="pl-1"><strong>{"IP addresses used for rate limiting:"}</strong>{" automatically deleted when the rate-limit window expires, generally within [24 hours]."}</li>
-        <li className="pl-1"><strong>{"Operational and security logs:"}</strong>{" up to [90 days], unless needed to investigate a specific security incident."}</li>
-        <li className="pl-1"><strong>{"Declined or expired invitation and access requests:"}</strong>{" up to [12 months]."}</li>
-        <li className="pl-1"><strong>{"Moderation reports and enforcement records:"}</strong>{" up to [3 years] after the report is resolved."}</li>
-        <li className="pl-1"><strong>{"Terms acceptance records:"}</strong>{" for as long as needed to show acceptance, generally up to [7 years]."}</li>
-        <li className="pl-1"><strong>{"Backups:"}</strong>{" overwritten on a rolling basis within [35 days]."}</li>
+        <li className="pl-1"><strong>{"Account and profile information:"}</strong>{" while your account is active, followed by verified account-closure processing and any separately justified limited legal or security retention."}</li>
+        <li className="pl-1"><strong>{"Public contributions:"}</strong>{" published posts, discussions and existing quotations may continue to be available after account closure, with account attribution disassociated where supported and appropriate. You may request removal or deletion of eligible content, subject to applicable rights and exceptions."}</li>
+        <li className="pl-1"><strong>{"Direct messages:"}</strong>{" shared one-to-one correspondence may remain accessible to the surviving recipient after another participant's account closes, subject to applicable privacy rights and lawful exceptions."}</li>
+        <li className="pl-1"><strong>{"Content you delete:"}</strong>{" eligible content removed through available controls may be hidden from ordinary public views while the underlying record remains in active systems or backups pending verified deletion or a lawful retention requirement. A fixed technical purge period must be verified before one is promised."}</li>
+        <li className="pl-1"><strong>{"IP addresses used for rate limiting:"}</strong>{" processed as necessary to apply rate limits and protect against abuse; the actual storage and expiration schedule depends on the verified production configuration."}</li>
+        <li className="pl-1"><strong>{"Operational and security logs:"}</strong>{" kept according to the applicable service-provider configurations and documented security purposes, with longer preservation requiring a specific justification."}</li>
+        <li className="pl-1"><strong>{"Declined or expired invitation and access requests:"}</strong>{" retained as needed to administer invitations, resolve requests and prevent abuse, subject to a documented retention schedule."}</li>
+        <li className="pl-1"><strong>{"Moderation reports and enforcement records:"}</strong>{" held for legitimate review, safety and legal purposes with access restrictions and retention periods appropriate to the particular record and applicable law. Any new incident-evidence retention or quarantine procedure will be reflected here when approved and operational."}</li>
+        <li className="pl-1"><strong>{"Terms acceptance records:"}</strong>{" retained as necessary to document which terms were accepted and when, and to address applicable legal obligations or claims, subject to legal review of their retention period."}</li>
+        <li className="pl-1"><strong>{"Backups:"}</strong>{" may retain information until the applicable provider-managed backup expires or is overwritten. Specific schedules and restoration safeguards are verified separately from active-system deletion."}</li>
         </ul>
         <p className="leading-7">{"Certain records may need to be preserved longer for security, legal compliance, dispute resolution, or other lawful purposes."}</p>
-        <h2 className="pt-6 text-xl font-semibold tracking-tight">{"11. Account Deactivation and Deletion"}</h2>
-        <p className="leading-7">{"You may request deactivation or deletion of your account by contacting "}<strong><a href="mailto:admin@quote.vote" className="underline underline-offset-2">{"admin@quote.vote"}</a></strong>{". We may ask for information reasonably necessary to verify that the request comes from the account holder."}</p>
-        <p className="leading-7"><strong>{"Deactivation:"}</strong>{" A deactivated account can no longer be used to sign in. Deactivation alone does not delete your information."}</p>
-        <p className="leading-7"><strong>{"Deletion:"}</strong>{" After verifying a deletion request, we will, within 45 days:"}</p>
+        <h2 className="pt-6 text-xl font-semibold tracking-tight">{"11. Account Closure and Deletion"}</h2>
+        <p className="leading-7">{"You may request permanent account closure or the deletion of eligible personal information by contacting "}<strong><a href="mailto:admin@quote.vote" className="underline underline-offset-2">{"admin@quote.vote"}</a></strong>{". We may request information reasonably necessary to verify that you are authorized to make the request. We will assess applicable rights and exceptions and explain the processing steps that are available."}</p>
+        <p className="leading-7">{"Member-requested permanent account closure is intended to end access to the former account without a voluntary reactivation period. The technical process and verification of full completion must be established before this capability is described as operational."}</p>
+        <p className="leading-7"><strong>{"Deletion and surviving material:"}</strong>{" The requested outcome depends on the information involved, independently authored material, our actual processing capabilities, and applicable legal rights. Our intended default treatment of account closure includes:"}</p>
         <ul className="ml-6 list-disc space-y-2">
-        <li className="pl-1">{"Delete your email address, profile information, authentication information, and account settings."}</li>
-        <li className="pl-1">{"Delete, or remove from public view and then permanently delete, the posts, comments, quotations, and direct messages you authored."}</li>
-        <li className="pl-1">{"Remove your account's association with your votes and reactions. Vote totals may continue to reflect votes in a form that no longer identifies you."}</li>
+        <li className="pl-1">{"Revoke access and remove or disassociate account credentials, profile information and related identifiers through verified deletion procedures, except where a narrowly justified lawful retention ground applies."}</li>
+        <li className="pl-1">{"Previously undeleted public posts or comments may survive with a generic attribution such as 'Deleted member'; independently authored quotations and responses may remain. One-to-one direct-message history may remain available to the surviving recipient. Any applicable erasure or other privacy request is evaluated individually."}</li>
+        <li className="pl-1">{"Disassociate voting history from the departing account where technically supported; unwithdrawn votes may continue to contribute to aggregate totals. These totals and surviving content can still reveal information in context."}</li>
         </ul>
-        <p className="leading-7">{"Other participants' independently authored contributions may remain, including passages they quoted from your content. On request, we will remove attribution to your account from those quotations where technically feasible."}</p>
-        <p className="leading-7">{"We may keep a limited record of your terms acceptance, moderation history, and any information we must retain by law, in a form that identifies you only where necessary. Information in backups is deleted when the backups are overwritten, as described in Section 10."}</p>
+        <p className="leading-7">{"Where your original post or message has been deleted, an independently authored quotation or response by another participant may still survive. Requests involving those materials are reviewed against privacy, intellectual-property, expression and other applicable rights."}</p>
+        <p className="leading-7">{"Some minimal records may be preserved where necessary and lawful for terms acceptance, legal obligations, security or specific credible moderation investigations. Existing backups may expire on a different schedule from active data. We will distinguish what was removed, what remains, and why when handling a verified request."}</p>
         <p className="leading-7">{"Information previously copied or shared outside Quote.Vote may remain beyond our control."}</p>
         <p className="leading-7">{"We will tell you if any part of your request cannot be fulfilled and why."}</p>
         <h2 className="pt-6 text-xl font-semibold tracking-tight">{"12. Your Privacy Rights and Choices"}</h2>
@@ -173,7 +175,7 @@ export default function PrivacyPage() {
         <li className="pl-1">{"Assistance with a privacy complaint or concern."}</li>
         </ul>
         <p className="leading-7">{"Depending on applicable law and your location, additional rights may include objecting to or restricting particular processing and withdrawing consent where processing relies on consent."}</p>
-        <p className="leading-7">{"We may request information reasonably necessary to verify your identity before processing certain requests. We aim to respond within 45 days and will tell you if we need more time."}</p>
+        <p className="leading-7">{"We may request information reasonably necessary to verify your identity before processing certain requests. We will respond within timeframes required by applicable law and explain any lawful extension and any information we are required or permitted to retain."}</p>
         <p className="leading-7">{"Requests will be evaluated and handled in accordance with applicable law. Some information may be subject to lawful exceptions."}</p>
         <p className="leading-7">{"We do not discriminate against participants for exercising privacy rights."}</p>
         <h2 className="pt-6 text-xl font-semibold tracking-tight">{"13. Information Security"}</h2>
