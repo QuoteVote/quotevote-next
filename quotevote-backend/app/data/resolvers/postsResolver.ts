@@ -15,6 +15,14 @@ import { logger } from '~/data/utils/logger';
 import { hasRole, requireRole } from '~/data/utils/requireRole';
 import { recordStaffAction } from '~/data/utils/staffActions';
 import { slugify } from '~/data/utils/urlSlug';
+import {
+  buildPostLink,
+  legacyLinkCandidates,
+  trailingPostId,
+  type PostLinkSource,
+} from '~/data/utils/postLink';
+import { checkRateLimit } from '~/data/utils/rateLimiter';
+import { visitorIp } from '~/data/utils/trustProxy';
 import type * as Common from '~/types/common';
 
 function requireUserId(context: GraphQLContext): string {
@@ -303,13 +311,22 @@ function reportCount(post: PostParent): number {
   return Math.max(post.reported ?? 0, listed);
 }
 
+/** How many old-link lookups one member, or one address when signed out, gets a minute. */
+export const LEGACY_LINK_LOOKUPS_PER_MINUTE = 30;
+
 export const postsResolver = {
   Post: {
+    // Built from the post instead of read from the stored link, so every post opens (#927).
+    url: (post: PostLinkSource): string => buildPostLink(post),
     reportedBy: (post: PostParent, _args: unknown, context: GraphQLContext): string[] =>
       visibleReporters(post, context),
     reportCount: (post: PostParent): number => reportCount(post),
     bookmarkedBy: (post: PostParent, _args: unknown, context: GraphQLContext): string[] =>
       visibleBookmarks(post, context),
+  },
+  // The post summary on chat rooms carries the same link.
+  PostDetails: {
+    url: (post: PostLinkSource): string => buildPostLink(post),
   },
   Query: {
     posts: async (
@@ -409,6 +426,47 @@ export const postsResolver = {
       if (!post || post.deleted === true) return null;
 
       return attachPostDetail(context.prisma, post);
+    },
+
+    /**
+     * The link an old, already shared post link should open, or null (#927).
+     *
+     * Old links are recognised by the link stored on the post, matched exactly (never as a
+     * pattern). A link that no longer matches but still ends with a post id (the browser
+     * collapsed its `//`, or a `?` moved the id into the query) falls back to that id. The
+     * post is then opened through `post`, so the same rules apply as opening it by id, and a
+     * post the viewer can't open gives the same null as a link that matches nothing.
+     */
+    legacyPostLink: async (
+      _parent: unknown,
+      args: { url: string },
+      context: GraphQLContext
+    ): Promise<string | null> => {
+      const candidates = legacyLinkCandidates(args.url);
+      if (!candidates) return null;
+
+      const userId = context.user?._id?.toString();
+      const ip = userId ? undefined : visitorIp(context.req);
+      const key = userId ?? (ip ? `ip:${ip}` : null);
+      if (key) {
+        await checkRateLimit(
+          context.prisma,
+          key,
+          'legacyPostLink',
+          LEGACY_LINK_LOOKUPS_PER_MINUTE,
+          60_000
+        );
+      }
+
+      const match = await context.prisma.post.findFirst({
+        where: { url: { in: candidates } },
+        select: { id: true },
+      });
+      const postId = match?.id ?? trailingPostId(candidates[candidates.length - 1]);
+      if (!postId) return null;
+
+      const post = await postsResolver.Query.post(null, { postId }, context);
+      return post ? buildPostLink(post) : null;
     },
   },
   Mutation: {
