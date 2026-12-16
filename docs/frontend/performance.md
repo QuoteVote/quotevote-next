@@ -22,7 +22,7 @@ Fixed in `scripts/perf/pages.mjs`, so every run measures the same thing:
 | `feed`     | `/` (signed in it's the feed)          | signed in  |
 | `messages` | opening the chat panel over the feed   | signed in  |
 
-Messages isn't a page of its own: it's a panel that slides over the feed. It's measured as a Lighthouse timespan, from the click on Messages until the network is quiet. Its results are the time from the click until the panel is visible, Total Blocking Time, Interaction to Next Paint, layout shift, and the JavaScript downloaded on opening. A timespan has no performance score.
+Messages isn't a page of its own: it's a panel that slides over the feed. It's measured as a Lighthouse timespan, from the click on Messages until the network is quiet. Its results are the time from the click until the panel is visible (timed inside the page, from the click event to the first frame that shows the panel), Total Blocking Time, Interaction to Next Paint, layout shift, and the JavaScript downloaded on opening. A timespan has no performance score.
 
 ## Running Lighthouse
 

@@ -231,6 +231,35 @@ async function measureNavigation(browser, target, form, session) {
   }
 }
 
+/**
+ * Runs in the page before the click on Messages. Times the panel inside the page, so DevTools
+ * round trips and polling don't count: from the click event's own timestamp to the first frame
+ * in which the panel is visible. The result is left on `window.__perfPanel`.
+ */
+function startPanelTimer() {
+  const isOpen = () =>
+    [...document.querySelectorAll('[data-testid="chat-page"]')].some((element) =>
+      element.checkVisibility()
+    );
+  if (isOpen()) throw new Error("The Messages panel was already open before the click");
+
+  const timer = { clickedAt: null, visibleAt: null };
+  window.__perfPanel = timer;
+  document.addEventListener(
+    "click",
+    (event) => {
+      // Same clock as performance.now(): both count from the page's time origin.
+      timer.clickedAt = event.timeStamp;
+      const check = () => {
+        if (isOpen()) timer.visibleAt = performance.now();
+        else requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    },
+    { capture: true, once: true }
+  );
+}
+
 /** Opens the chat panel on the signed-in feed and measures from the click until it settles. */
 async function measureMessages(browser, form, session) {
   const { context, page } = await freshPage(browser, form, session);
@@ -249,16 +278,12 @@ async function measureMessages(browser, form, session) {
       form === "mobile"
         ? 'nav[aria-label="Mobile navigation"] button[aria-label="Messages"]'
         : '[data-testid="desktop-messages-button"]';
-    const clickedAt = Date.now();
+    await page.evaluate(startPanelTimer);
     await page.click(button);
-    await page.waitForFunction(
-      () =>
-        [...document.querySelectorAll('[data-testid="chat-page"]')].some((element) =>
-          element.checkVisibility()
-        ),
-      { timeout: 30_000 }
+    await page.waitForFunction(() => window.__perfPanel.visibleAt !== null, { timeout: 30_000 });
+    const panelMs = await page.evaluate(
+      () => window.__perfPanel.visibleAt - window.__perfPanel.clickedAt
     );
-    const panelMs = Date.now() - clickedAt;
     await page.waitForNetworkIdle({ idleTime: 1_000, timeout: 30_000 });
     await flow.endTimespan();
 
