@@ -14,13 +14,15 @@ import type { PresenceSubscriptionResult } from '@/types/hooks'
  */
 export const usePresenceSubscription = (): void => {
     const user = useAppStore((state) => state.user)
+    const viewerId = user.data?._id || user.data?.id
+    const setUserStatus = useAppStore((state) => state.setUserStatus)
     const updatePresence = useAppStore((state) => state.updatePresence)
 
     // Subscribe to all presence updates (userId: null means all users)
     // Only skip if user is not logged in
     const { data, error } = useSubscription<PresenceSubscriptionResult>(PRESENCE_SUBSCRIPTION, {
         variables: { userId: null },
-        skip: !user.data?.id,
+        skip: !viewerId,
     })
 
     useEffect(() => {
@@ -33,13 +35,17 @@ export const usePresenceSubscription = (): void => {
 
         if (data?.presence) {
             const { userId, status, statusMessage, lastSeen } = data.presence
+            if (userId === viewerId) {
+                setUserStatus(status && status !== 'offline' ? status : 'invisible', statusMessage || '')
+                return
+            }
             updatePresence(userId, {
                 status: status || 'offline',
                 statusMessage: statusMessage || '',
                 lastSeen: lastSeen ? new Date(lastSeen).getTime() : Date.now(),
             })
         }
-    }, [data, error, updatePresence])
+    }, [data, error, updatePresence, viewerId, setUserStatus])
 }
 
 export default usePresenceSubscription

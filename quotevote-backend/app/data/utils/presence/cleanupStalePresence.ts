@@ -1,7 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { pubsub } from '../pubsub';
 import { logger } from '../../utils/logger';
-import { SUBSCRIPTION_EVENTS } from '../../../types/graphql';
 
 type PresencePrismaClient = Pick<PrismaClient, 'presence'>;
 
@@ -37,11 +35,10 @@ export const cleanupStalePresence = async (
       // Invisible. Marking them offline now would give away when they actually left, so
       // their lastSeen stays and no event goes out (#853).
       const invisible = presence.status === 'invisible';
-      // Mark offline for peers, but keep preferredStatus / preferredStatusMessage
-      // (and statusMessage) so a refresh can restore the user's chosen status.
+      // Only connection state changes. Never broadcast a change in availability.
       const lastSeen = new Date();
       await prismaClient.presence.update({
-        where: { id: presence.id },
+        where: { id: presence.id, lastHeartbeat: { lt: twoMinutesAgo } },
         select: { id: true },
         data: {
           status: 'offline',
@@ -52,17 +49,6 @@ export const cleanupStalePresence = async (
           ...(presence.preferredStatusMessage == null && {
             preferredStatusMessage: presence.statusMessage ?? '',
           }),
-        },
-      });
-
-      if (invisible) continue;
-
-      await pubsub.publish(SUBSCRIPTION_EVENTS.PRESENCE_UPDATED, {
-        presence: {
-          userId: presence.userId,
-          status: 'offline',
-          statusMessage: '',
-          lastSeen,
         },
       });
     }

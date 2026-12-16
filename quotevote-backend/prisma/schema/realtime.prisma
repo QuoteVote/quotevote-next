@@ -11,7 +11,7 @@ enum PresenceStatus {
 model Presence {
   id            String         @id @default(auto()) @map("_id") @db.ObjectId
   userId        String         @unique @db.ObjectId
-  status        PresenceStatus @default(offline)
+  status        PresenceStatus @default(invisible)
   statusMessage String?
   preferredStatus        PresenceStatus?
   preferredStatusMessage String?

@@ -315,7 +315,7 @@ describe("ChatContent", () => {
   it('opens status editor from the "Your status" line', () => {
     render(<ChatContent />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Your status: Online" }));
+    fireEvent.click(screen.getByRole("button", { name: "Your status: Available" }));
 
     expect(screen.getByTestId("status-editor")).toBeInTheDocument();
   });

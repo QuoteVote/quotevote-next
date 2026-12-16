@@ -31,6 +31,7 @@ jest.mock("@/lib/apollo", () => ({
   getApolloClient: () => ({ stop: jest.fn(), resetStore: jest.fn() }),
 }));
 
+jest.mock("@/hooks/useSavedPresence", () => ({ useSavedPresence: jest.fn() }));
 jest.mock("@/hooks/usePresenceHeartbeat", () => ({ usePresenceHeartbeat: jest.fn() }));
 jest.mock("@/hooks/usePresenceSubscription", () => ({ usePresenceSubscription: jest.fn() }));
 jest.mock("@/hooks/useSyncCurrentUserProfile", () => ({ useSyncCurrentUserProfile: jest.fn() }));

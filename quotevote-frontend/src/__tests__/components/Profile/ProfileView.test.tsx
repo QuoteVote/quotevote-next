@@ -16,6 +16,7 @@ import { ProfileView } from '../../../components/Profile/ProfileView';
 import { useAppStore } from '@/store';
 import type { ProfileUser } from '@/types/profile';
 
+jest.mock('@/hooks/useSavedPresence', () => ({ useSavedPresence: jest.fn() }));
 const mockOpenAuthModal = jest.fn();
 jest.mock('@/context/AuthModalContext', () => ({
   ...jest.requireActual('@/context/AuthModalContext'),
@@ -112,6 +113,23 @@ describe('ProfileView', () => {
     localStorage.clear();
     mockOpenAuthModal.mockClear();
     signIn();
+  });
+
+  it.each(['online', 'away', 'dnd'])('shows the %s message until the member goes invisible', (status) => {
+    useAppStore.getState().updatePresence('user1', { status, statusMessage: 'At lunch', lastSeen: 1 });
+    render(<ProfileView profileUser={mockProfileUser} />);
+    const banner = screen.getByLabelText('Profile banner');
+    expect(within(banner).getByText('At lunch')).toBeVisible();
+    act(() => useAppStore.getState().updatePresence('user1', {
+      status: 'invisible', statusMessage: 'At lunch', lastSeen: 2,
+    }));
+    expect(within(banner).queryByText('At lunch')).not.toBeInTheDocument();
+  });
+
+  it('leaves the banner empty for a blank message', () => {
+    useAppStore.getState().updatePresence('user1', { status: 'away', statusMessage: '  ', lastSeen: 1 });
+    render(<ProfileView profileUser={mockProfileUser} />);
+    expect(screen.getByLabelText('Profile banner').querySelector('p')).toBeNull();
   });
 
   describe('Loading State', () => {

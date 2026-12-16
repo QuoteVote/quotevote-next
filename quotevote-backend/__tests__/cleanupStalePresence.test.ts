@@ -4,7 +4,6 @@ import {
 } from '../app/data/utils/presence/cleanupStalePresence';
 import { pubsub } from '../app/data/utils/pubsub';
 import { logger } from '../app/data/utils/logger';
-import { SUBSCRIPTION_EVENTS } from '../app/types/graphql';
 
 jest.mock('../app/data/utils/pubsub', () => ({
   pubsub: {
@@ -56,7 +55,7 @@ describe('cleanupStalePresence', () => {
     await cleanupStalePresence(prismaClient);
 
     expect(update).toHaveBeenCalledWith({
-      where: { id: presenceId },
+      where: { id: presenceId, lastHeartbeat: { lt: expect.any(Date) } },
       select: { id: true },
       data: { status: 'offline' },
     });
@@ -92,7 +91,7 @@ describe('cleanupStalePresence', () => {
       },
     });
     expect(update).toHaveBeenCalledWith({
-      where: { id: presenceId },
+      where: { id: presenceId, lastHeartbeat: { lt: expect.any(Date) } },
       select: { id: true },
       data: {
         status: 'offline',
@@ -101,17 +100,7 @@ describe('cleanupStalePresence', () => {
         preferredStatusMessage: 'Back soon',
       },
     });
-    expect(pubsub.publish).toHaveBeenCalledWith(
-      SUBSCRIPTION_EVENTS.PRESENCE_UPDATED,
-      {
-        presence: {
-          userId,
-          status: 'offline',
-          statusMessage: '',
-          lastSeen: now,
-        },
-      }
-    );
+    expect(pubsub.publish).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith(
       '[Presence Cleanup] Marked 1 users as offline',
       { count: 1 }
@@ -133,7 +122,7 @@ describe('cleanupStalePresence', () => {
     await cleanupStalePresence(prismaClient);
 
     expect(update).toHaveBeenCalledWith({
-      where: { id: presenceId },
+      where: { id: presenceId, lastHeartbeat: { lt: expect.any(Date) } },
       select: { id: true },
       data: {
         status: 'offline',
@@ -159,7 +148,7 @@ describe('cleanupStalePresence', () => {
     await cleanupStalePresence(prismaClient);
 
     expect(update).toHaveBeenCalledWith({
-      where: { id: presenceId },
+      where: { id: presenceId, lastHeartbeat: { lt: expect.any(Date) } },
       select: { id: true },
       data: {
         status: 'offline',
