@@ -16,13 +16,13 @@ import { usePresenceHeartbeat } from '@/hooks/usePresenceHeartbeat';
 import { useOnTabVisible } from '@/hooks/useOnTabVisible';
 import { usePresenceSubscription } from '@/hooks/usePresenceSubscription';
 import { useSyncCurrentUserProfile } from '@/hooks/useSyncCurrentUserProfile';
-import ChatContent from '@/components/Chat/ChatContent';
 import { GET_NOTIFICATIONS, GET_CHAT_ROOMS } from '@/graphql/queries';
 import type { ChatRoom } from '@/types/chat';
 import { DisplayAvatar } from '@/components/DisplayAvatar';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { SubmitPost, SUBMIT_POST_DIALOG_CLASS, SUBMIT_POST_OVERLAY_CLASS } from '@/components/SubmitPost';
+import { SUBMIT_POST_DIALOG_CLASS, SUBMIT_POST_OVERLAY_CLASS } from '@/components/SubmitPost/submitPostDialog';
+import { LazyChatContent, LazySubmitPost, preloadShellPanels } from '@/components/AppShell/lazyPanels';
 import { NotificationsPanel } from '@/components/Notifications/NotificationsPanel';
 import { AppHeader } from '@/components/AppShell/AppHeader';
 import { MobileTopBar } from '@/components/AppShell/MobileTopBar';
@@ -77,7 +77,7 @@ function ChatPanel() {
           onInteractOutside={(e) => e.preventDefault()}
         >
           <SheetTitle className="sr-only">Messages</SheetTitle>
-          <ChatContent />
+          <LazyChatContent />
         </SheetContent>
       </Sheet>
     </>
@@ -247,6 +247,29 @@ export function DashboardShell({
     window.addEventListener(OPEN_ACCOUNT_MENU_EVENT, open);
     return () => window.removeEventListener(OPEN_ACCOUNT_MENU_EVENT, open);
   }, []);
+
+  // Messages, Notifications and Create Quote load their code on first open (#87). Fetch it
+  // once the page has loaded and the browser is idle, so that first open doesn't wait.
+  // Guests can't open them, so they never download it.
+  useEffect(() => {
+    if (!loggedIn) return;
+    let idleId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(preloadShellPanels, { timeout: 5000 });
+      } else {
+        timeoutId = setTimeout(preloadShellPanels, 2000);
+      }
+    };
+    if (document.readyState === 'complete') schedule();
+    else window.addEventListener('load', schedule, { once: true });
+    return () => {
+      window.removeEventListener('load', schedule);
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    };
+  }, [loggedIn]);
   const username =
     (typeof user?.username === 'string' ? user.username : undefined) || '';
   const avatarSeed =
@@ -497,7 +520,7 @@ export function DashboardShell({
         <DialogContent className={SUBMIT_POST_DIALOG_CLASS}
           overlayClassName={SUBMIT_POST_OVERLAY_CLASS} showCloseButton={false}>
           <DialogTitle className="sr-only">Create Quotes</DialogTitle>
-          <SubmitPost setOpen={setSubmitDialogOpen} />
+          <LazySubmitPost setOpen={setSubmitDialogOpen} />
         </DialogContent>
       </Dialog>
     </div>

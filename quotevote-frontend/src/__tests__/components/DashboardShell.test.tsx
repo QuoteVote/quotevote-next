@@ -11,6 +11,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { useAppStore } from "@/store";
 import { useQuery } from "@apollo/client/react";
 import { GET_CHAT_ROOMS, GET_NOTIFICATIONS } from "@/graphql/queries";
+import { preloadShellPanels } from "@/components/AppShell/lazyPanels";
 
 const mockUseQuery = useQuery as unknown as jest.Mock;
 
@@ -47,12 +48,15 @@ jest.mock("@/components/Navbars/NavSearch", () => ({
 jest.mock("@/components/Notifications/NotificationsPanel", () => ({
   NotificationsPanel: () => <div data-testid="notifications-panel-mount" />,
 }));
-jest.mock("@/components/SubmitPost", () => ({
+jest.mock("@/components/SubmitPost/SubmitPost", () => ({
   SubmitPost: () => null,
-  SUBMIT_POST_DIALOG_CLASS: "",
 }));
 jest.mock("@/components/DisplayAvatar", () => ({
   DisplayAvatar: () => <div data-testid="avatar" />,
+}));
+jest.mock("@/components/AppShell/lazyPanels", () => ({
+  ...jest.requireActual("@/components/AppShell/lazyPanels"),
+  preloadShellPanels: jest.fn(),
 }));
 
 const regularUser = {
@@ -394,5 +398,42 @@ describe("DashboardShell chat rooms in background tabs (#625)", () => {
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     document.dispatchEvent(new Event("visibilitychange"));
     expect(refetchRooms).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DashboardShell panel code (#87)", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    useAppStore.getState().resetStore();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("loads the Messages, Notifications and Create Quote code for members once the page is idle", () => {
+    useAppStore.getState().setUserData(regularUser);
+    render(
+      <DashboardShell>
+        <div>feed</div>
+      </DashboardShell>
+    );
+
+    // Not during the first render: only after the page has loaded and gone quiet.
+    expect(preloadShellPanels).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(2000);
+    expect(preloadShellPanels).toHaveBeenCalledTimes(1);
+  });
+
+  it("never loads it for guests, who can't open those panels", () => {
+    render(
+      <DashboardShell>
+        <div>feed</div>
+      </DashboardShell>
+    );
+
+    jest.advanceTimersByTime(10_000);
+    expect(preloadShellPanels).not.toHaveBeenCalled();
   });
 });
