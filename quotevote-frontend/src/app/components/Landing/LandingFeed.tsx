@@ -100,7 +100,7 @@ function LandingPostCard({ post }: LandingPostCardProps) {
         </Link>
       </h3>
       {post.text && (
-        <p className="m-0 line-clamp-3 hidden text-base leading-[1.65]! text-[var(--ra-body)] lg:block">
+        <p className="m-0 hidden text-base leading-[1.65]! text-[var(--ra-body)] lg:line-clamp-3">
           “{post.text}”
         </p>
       )}
