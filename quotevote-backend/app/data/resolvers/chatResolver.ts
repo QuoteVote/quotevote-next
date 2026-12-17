@@ -1,3 +1,4 @@
+import { markPostRoomRead } from '~/data/utils/postChatReads';
 import { GraphQLError } from 'graphql';
 import type { Prisma } from '@prisma/client';
 import type * as Common from '~/types/common';
@@ -475,6 +476,16 @@ export const chatResolver = {
       const room = await findRoom(context.prisma, args.messageRoomId);
       if (!room || !room.userIds.includes(userId)) return [];
 
+      // A post's discussion is public: nothing is written on its messages, only the
+      // reader's own position moves forward, for their unread count (#943).
+      if (room.messageType === 'POST') {
+        const read = await loadMessagesById(
+          context,
+          await markPostRoomRead(context.prisma, room.id, userId)
+        );
+        return read.map((m) => withoutReads(toMessageEntity(m)));
+      }
+
       // Only the messages the reader hasn't read, not the whole history (#796). Raw, because
       // `$ne` also matches legacy messages with no `readBy` or `deleted` field at all, which
       // Prisma's filters don't.
@@ -558,8 +569,6 @@ export const chatResolver = {
         });
       }
 
-      // In a post's chat the reads only clear the reader's own unread count (#852).
-      if (room.messageType === 'POST') return unread.map((m) => withoutReads(toMessageEntity(m)));
       return unread.map((message) => {
         const entity = toMessageEntity(message);
         return {
