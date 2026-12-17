@@ -1,9 +1,10 @@
+import { countPostRoomUnread } from '~/data/utils/postChatReads';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type * as Common from '~/types/common';
 import { isLive, unique, whenAny } from '~/data/resolvers/utils/batchLoad';
 import { UNFINISHED_SIGNUP_WHERE } from '~/data/utils/userPrismaMapper';
 
-type ChatRoomsPrisma = Pick<PrismaClient, 'user' | 'post' | 'message' | 'comment'>;
+type ChatRoomsPrisma = Pick<PrismaClient, 'user' | 'post' | 'message' | 'comment' | 'messageRoom'>;
 
 type RoomIdsPrisma = Pick<PrismaClient, 'messageRoom'>;
 
@@ -187,15 +188,20 @@ export async function loadRoomViews(
     whenAny(unique(rooms.map((room) => room.postId)), (ids) =>
       prisma.post.findMany({ where: { id: { in: ids } }, select: ROOM_POST_SELECT })
     ),
-    // `deleted` is checked in code: legacy messages may not have the field.
-    prisma.message.findMany({
-      where: {
-        messageRoomId: { in: roomIds },
-        userId: { not: viewerId },
-        NOT: { readBy: { has: viewerId } },
-      },
-      select: { messageRoomId: true, deleted: true },
-    }),
+    // Direct chats count unread by their per-message reads. `deleted` is checked in code:
+    // legacy messages may not have the field.
+    whenAny(
+      rooms.filter((room) => room.messageType !== 'POST').map((room) => room.id),
+      (ids) =>
+        prisma.message.findMany({
+          where: {
+            messageRoomId: { in: ids },
+            userId: { not: viewerId },
+            NOT: { readBy: { has: viewerId } },
+          },
+          select: { messageRoomId: true, deleted: true },
+        })
+    ),
     prisma.message.groupBy({
       by: ['messageRoomId'],
       where: { messageRoomId: { in: roomIds } },
@@ -237,7 +243,12 @@ export async function loadRoomViews(
   );
   const usersById = new Map<string, RoomUser>(users.map((user) => [user.id, user]));
 
-  const unreadByRoom = new Map<string, number>();
+  // A post's discussion counts from the viewer's own read position instead (#943).
+  const unreadByRoom = await countPostRoomUnread(
+    prisma,
+    rooms.filter((room) => room.messageType === 'POST').map((room) => room.id),
+    viewerId
+  );
   for (const message of unread.filter(isLive)) {
     unreadByRoom.set(message.messageRoomId, (unreadByRoom.get(message.messageRoomId) ?? 0) + 1);
   }
