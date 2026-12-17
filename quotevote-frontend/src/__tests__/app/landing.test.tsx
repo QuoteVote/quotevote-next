@@ -221,6 +221,17 @@ describe("Landing page (guests at /)", () => {
     expect(second).toHaveTextContent("0 comments");
   });
 
+  it("cuts a long post body to three lines on desktop (#926)", async () => {
+    render(<LandingPage />, { mocks: mocks() });
+    const card = (
+      await screen.findByRole("link", { name: "Turning empty offices into homes" })
+    ).closest("article") as HTMLElement;
+    const body = within(card).getByText(/Body of Turning empty offices into homes/);
+    // lg:block would reset display and switch the clamp off on desktop.
+    expect(body).toHaveClass("lg:line-clamp-3");
+    expect(body.className).not.toMatch(/(^|\s)lg:block(\s|$)/);
+  });
+
   it.each(["javascript://planning.gov/%0aalert(1)", "JaVaScRiPt:alert(1)", "data:text/html,qv"])(
     "does not link an unsafe stored source (%s)",
     async (unsafe) => {

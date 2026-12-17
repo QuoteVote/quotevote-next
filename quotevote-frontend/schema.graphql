@@ -713,6 +713,9 @@ type Query {
   """ This will query a post """
   post(postId: String!): Post
 
+  """The link an old, already shared post link should open, or null"""
+  legacyPostLink(url: String!): String
+
   """ Get latest quotes """
   latestQuotes(limit: Int!): [Quote!]!
 
