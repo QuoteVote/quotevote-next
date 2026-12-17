@@ -908,10 +908,11 @@ export const userInviteResolver = {
       const hashedPassword = await generateHashPassword(password);
 
       // Claim the invite in one conditional write, so of two requests at once only
-      // one gets through.
+      // one gets through. The account that claims it is recorded, so the invite stays
+      // tied to this account even if the email address later belongs to someone else (#944).
       const claimed = await context.prisma.userInvite.updateMany({
         where: { id: inviteId, status: 'pending', expiresAt: { gt: new Date() } },
-        data: { status: 'accepted' },
+        data: { status: 'accepted', acceptedById: existing.id },
       });
       if (claimed.count !== 1) throw badInput(INVITE_LINK_UNUSABLE);
 
@@ -942,8 +943,8 @@ export const userInviteResolver = {
         // Signup didn't finish, so the link stays usable.
         await context.prisma.userInvite
           .updateMany({
-            where: { id: inviteId, status: 'accepted' },
-            data: { status: 'pending' },
+            where: { id: inviteId, status: 'accepted', acceptedById: existing.id },
+            data: { status: 'pending', acceptedById: null },
           })
           .catch((releaseErr: unknown) => {
             logger.error('completeSignup could not release an invite', {
