@@ -384,16 +384,16 @@ describe('userResolver', () => {
           id: actorId,
           password: 'hash',
           status: null,
-          username: 'old.name@example.com',
+          username: 'old.name',
         });
         (ctx.prisma.user.update as jest.Mock).mockResolvedValue({
           id: actorId,
-          username: 'old.name@example.com',
+          username: 'old.name',
         });
 
         await userResolver.Mutation.updateUser(
           null,
-          { user: { _id: actorId, username: 'Old.Name@example.com', name: 'Old Name' } },
+          { user: { _id: actorId, username: 'Old.Name', name: 'Old Name' } },
           ctx
         );
 
@@ -401,6 +401,25 @@ describe('userResolver', () => {
           name: 'Old Name',
         });
         expect(ctx.prisma.user.findFirst).not.toHaveBeenCalled();
+      });
+
+      it('makes a member change a username that holds an @, even unchanged (#942)', async () => {
+        const ctx = mockContext();
+        (ctx.prisma.user.findUnique as jest.Mock).mockResolvedValue({
+          id: actorId,
+          password: 'hash',
+          status: null,
+          username: 'old.name@example.test',
+        });
+
+        await expect(
+          userResolver.Mutation.updateUser(
+            null,
+            { user: { _id: actorId, username: 'Old.Name@example.test', name: 'Old Name' } },
+            ctx
+          )
+        ).rejects.toThrow('Username must be 3 to 20 letters, digits or underscores');
+        expect(ctx.prisma.user.update).not.toHaveBeenCalled();
       });
 
       it('still saves an unchanged username with capitals in lowercase (#826)', async () => {
