@@ -345,7 +345,11 @@ function InteractionSection({
   // its room id) has loaded. Showing the post's own actions first and merging the messages
   // in later pushed every card down as older messages landed on top (CLS 0.155 on beta,
   // #87), so the list keeps its placeholder until that first response is in too.
-  const actionsLoading = postLoading || (Boolean(messageRoomId) && !messagesData && messagesLoading)
+  // Only the first load of each counts: Apollo 4 also sets `loading` during refetches
+  // (`notifyOnNetworkStatusChange` is on by default), and `refetchPost()` runs after a vote,
+  // comment or quote is deleted, which would blank the whole discussion and lose the scroll.
+  const actionsLoading =
+    (postLoading && !postData) || (Boolean(messageRoomId) && !messagesData && messagesLoading)
 
   return (
     <div className="flex flex-col h-full">

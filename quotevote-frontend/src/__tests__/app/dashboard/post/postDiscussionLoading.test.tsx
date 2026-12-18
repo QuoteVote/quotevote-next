@@ -92,6 +92,22 @@ describe("Post discussion loading (#87)", () => {
     expect(listLoading()).toBe("false");
   });
 
+  it("keeps the cards on screen while the post refetches", () => {
+    // Apollo 4 sets `loading` during refetches too, and refetchPost() runs after a vote,
+    // comment or quote is deleted: the discussion mustn't blank and lose its scroll.
+    postResult = { data: { post: POST }, loading: true, refetch };
+    messagesResult = { data: { messages: [] }, loading: false, refetch };
+    render(<PostDetailPage />);
+    expect(listLoading()).toBe("false");
+  });
+
+  it("shows the placeholder while the post itself is first loading", () => {
+    postResult = { data: undefined, loading: true, refetch };
+    messagesResult = { data: { messages: [] }, loading: false, refetch };
+    render(<PostDetailPage />);
+    expect(listLoading()).toBe("true");
+  });
+
   it("doesn't wait for messages on a post without a room", () => {
     postResult = { data: { post: { ...POST, messageRoom: null } }, loading: false, refetch };
     render(<PostDetailPage />);
