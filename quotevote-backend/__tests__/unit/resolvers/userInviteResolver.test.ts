@@ -201,7 +201,8 @@ describe('userInviteResolver', () => {
       // Every link claims its invite once (#704).
       expect(ctx.prisma.userInvite.updateMany).toHaveBeenCalledWith({
         where: { id: linkInviteId, status: 'pending', expiresAt: { gt: expect.any(Date) } },
-        data: { status: 'accepted' },
+        // The account that finished signup is recorded on the invite (#944).
+        data: { status: 'accepted', acceptedById: userId },
       });
     });
 
@@ -1029,7 +1030,8 @@ describe('userInviteResolver', () => {
 
       expect(ctx.prisma.userInvite.updateMany).toHaveBeenCalledWith({
         where: { id: inviteId, status: 'pending', expiresAt: { gt: expect.any(Date) } },
-        data: { status: 'accepted' },
+        // The account that finished signup is recorded on the invite (#944).
+        data: { status: 'accepted', acceptedById: userId },
       });
       expect(ctx.prisma.user.update).toHaveBeenCalledTimes(1);
     });
@@ -1089,8 +1091,8 @@ describe('userInviteResolver', () => {
 
       await expect(complete(ctx)).rejects.toThrow(/Username already exists/);
       expect(ctx.prisma.userInvite.updateMany).toHaveBeenLastCalledWith({
-        where: { id: inviteId, status: 'accepted' },
-        data: { status: 'pending' },
+        where: { id: inviteId, status: 'accepted', acceptedById: userId },
+        data: { status: 'pending', acceptedById: null },
       });
     });
 
