@@ -438,6 +438,40 @@ export async function commentOnPostViaApi(
   );
 }
 
+/** Quotes a passage of a post, as the member `token` belongs to. */
+export async function quoteOnPostViaApi(
+  token: string,
+  input: {
+    postId: string;
+    quoter: string;
+    quoted: string;
+    quote: string;
+    startWordIndex?: number;
+    endWordIndex?: number;
+  }
+): Promise<void> {
+  await graphqlRequest(
+    `
+      mutation addQuote($quote: QuoteInput!) {
+        addQuote(quote: $quote) {
+          _id
+        }
+      }
+    `,
+    {
+      quote: {
+        postId: input.postId,
+        quoter: input.quoter,
+        quoted: input.quoted,
+        quote: input.quote,
+        startWordIndex: input.startWordIndex ?? 0,
+        endWordIndex: input.endWordIndex ?? 3,
+      },
+    },
+    token
+  );
+}
+
 /** Follows or unfollows a member. */
 export async function setFollowViaApi(
   token: string,
