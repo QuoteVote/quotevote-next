@@ -11,6 +11,7 @@
 import { test, expect } from '@playwright/test';
 import { deletePostViaApi, loginViaApi } from './helpers/api';
 import { AUTHOR_PASSWORD, AUTHOR_USERNAME } from './helpers/auth';
+import { feedCards } from './helpers/feed';
 import {
   assertComposerRemainsOpen,
   assertInvalidPostNotPublished,
@@ -89,7 +90,7 @@ test.describe('E2E-POST-001: Create Public Post', () => {
 
     await page.goto('/');
     await expect(
-      page.getByTestId('post-card').filter({ hasText: postTitle }).first()
+      feedCards(page).filter({ hasText: postTitle }).first()
     ).toBeVisible({ timeout: 30_000 });
   });
 });
