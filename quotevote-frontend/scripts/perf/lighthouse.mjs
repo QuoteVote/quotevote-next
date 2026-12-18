@@ -201,13 +201,24 @@ async function freshPage(browser, form, session) {
   return { context, page };
 }
 
+/**
+ * Whether the signed-in app shell is on the page. On beta `/` renders after the JavaScript
+ * runs, so this waits for the shell (up to 30 s) instead of looking once.
+ */
 const isSignedIn = (page) =>
-  page.evaluate(() =>
-    Boolean(
-      document.querySelector('[data-testid="desktop-messages-button"]') ||
-      document.querySelector('[data-testid="authenticated-navigation"]')
+  page
+    .waitForFunction(
+      () =>
+        Boolean(
+          document.querySelector('[data-testid="desktop-messages-button"]') ||
+          document.querySelector('[data-testid="authenticated-navigation"]')
+        ),
+      { timeout: 30_000 }
     )
-  );
+    .then(
+      () => true,
+      () => false
+    );
 
 async function measureNavigation(browser, target, form, session) {
   const { context, page } = await freshPage(browser, form, session);
@@ -231,6 +242,35 @@ async function measureNavigation(browser, target, form, session) {
   }
 }
 
+/**
+ * Runs in the page before the click on Messages. Times the panel inside the page, so DevTools
+ * round trips and polling don't count: from the click event's own timestamp to the first frame
+ * in which the panel is visible. The result is left on `window.__perfPanel`.
+ */
+function startPanelTimer() {
+  const isOpen = () =>
+    [...document.querySelectorAll('[data-testid="chat-page"]')].some((element) =>
+      element.checkVisibility()
+    );
+  if (isOpen()) throw new Error("The Messages panel was already open before the click");
+
+  const timer = { clickedAt: null, visibleAt: null };
+  window.__perfPanel = timer;
+  document.addEventListener(
+    "click",
+    (event) => {
+      // Same clock as performance.now(): both count from the page's time origin.
+      timer.clickedAt = event.timeStamp;
+      const check = () => {
+        if (isOpen()) timer.visibleAt = performance.now();
+        else requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    },
+    { capture: true, once: true }
+  );
+}
+
 /** Opens the chat panel on the signed-in feed and measures from the click until it settles. */
 async function measureMessages(browser, form, session) {
   const { context, page } = await freshPage(browser, form, session);
@@ -249,17 +289,26 @@ async function measureMessages(browser, form, session) {
       form === "mobile"
         ? 'nav[aria-label="Mobile navigation"] button[aria-label="Messages"]'
         : '[data-testid="desktop-messages-button"]';
-    const clickedAt = Date.now();
+    await page.evaluate(startPanelTimer);
     await page.click(button);
-    await page.waitForFunction(
-      () =>
-        [...document.querySelectorAll('[data-testid="chat-page"]')].some((element) =>
-          element.checkVisibility()
-        ),
-      { timeout: 30_000 }
+    await page.waitForFunction(() => window.__perfPanel.visibleAt !== null, { timeout: 30_000 });
+    const panelMs = await page.evaluate(
+      () => window.__perfPanel.visibleAt - window.__perfPanel.clickedAt
     );
-    const panelMs = Date.now() - clickedAt;
-    await page.waitForNetworkIdle({ idleTime: 1_000, timeout: 30_000 });
+    // The open panel keeps polling the API, and one request can stay open, so allow two in
+    // flight (like networkidle2) and end the timespan after 15 s if it never settles. Whether
+    // it settled is kept, so a run that hit the limit shows in the results. Only the limit
+    // ends the wait quietly; any other error fails the run.
+    const settled = await page
+      .waitForNetworkIdle({ idleTime: 1_000, concurrency: 2, timeout: 15_000 })
+      .then(
+        () => true,
+        (error) => {
+          if (error?.name !== "TimeoutError") throw error;
+          return false;
+        }
+      );
+    if (!settled) console.warn(`Messages (${form}): the network didn't settle within 15 s`);
     await flow.endTimespan();
 
     const flowResult = await flow.createFlowResult();
@@ -271,6 +320,7 @@ async function measureMessages(browser, form, session) {
         cls: audit(lhr, "cumulative-layout-shift"),
         inp: audit(lhr, "interaction-to-next-paint"),
         jsBytes: scriptBytes(lhr),
+        settled,
       },
       report: flowResult,
     };
@@ -330,7 +380,11 @@ const messagesRows = [];
 for (const target of pages) {
   for (const form of forms) {
     const runsForKey = results.get(`${target.id}:${form}`) ?? [];
-    const metricNames = Object.keys(runsForKey[0]?.metrics ?? {});
+    // Medians for the numbers; `settled` (Messages) is counted instead.
+    const metricNames = Object.keys(runsForKey[0]?.metrics ?? {}).filter(
+      (name) => typeof runsForKey[0].metrics[name] !== "boolean"
+    );
+    const settledRuns = runsForKey.filter((run) => run.metrics.settled).length;
     const medians = Object.fromEntries(
       metricNames.map((name) => [name, median(runsForKey.map((run) => run.metrics[name]))])
     );
@@ -340,6 +394,7 @@ for (const target of pages) {
       signedIn: target.signedIn,
       form,
       median: medians,
+      ...(target.timespan ? { settledRuns } : {}),
       runs: runsForKey.map((run) => run.metrics),
     });
 
@@ -361,7 +416,8 @@ for (const target of pages) {
     if (target.timespan) {
       messagesRows.push(
         `| ${target.label} (${who}) | ${form} | ${ms(medians.panelMs)} | ${ms(medians.tbt)} | ` +
-          `${ms(medians.inp)} | ${cls(medians.cls)} | ${kb(medians.jsBytes)} |`
+          `${ms(medians.inp)} | ${cls(medians.cls)} | ${kb(medians.jsBytes)} | ` +
+          `${settledRuns}/${runsForKey.length} |`
       );
     } else {
       navigationRows.push(
@@ -392,10 +448,11 @@ if (navigationRows.length) {
 }
 if (messagesRows.length) {
   lines.push(
-    "Messages is measured from the click that opens the chat panel on the feed until the network is idle:",
+    "Messages is measured from the click that opens the chat panel on the feed until the network " +
+      "settles (at most 15 s); the last column counts the runs that settled before that limit:",
     "",
-    "| Panel | Form | Click to visible | TBT | INP | CLS | JS loaded on open |",
-    "| --- | --- | --- | --- | --- | --- | --- |",
+    "| Panel | Form | Click to visible | TBT | INP | CLS | JS loaded on open | Network settled |",
+    "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ...messagesRows,
     ""
   );
