@@ -3,7 +3,7 @@
 import { useEffect, useState, type ComponentType, type ReactElement } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SubmitPostSkeleton } from "@/components/SubmitPost/SubmitPostSkeleton";
-import type { LazyPanel } from "@/types/appShell";
+import type { LazyPanel, PanelPlaceholderState } from "@/types/appShell";
 import type { NotificationsInboxProps } from "@/types/notification";
 import type { SubmitPostProps } from "@/types/components";
 
@@ -12,20 +12,47 @@ import type { SubmitPostProps } from "@/types/components";
  * Each one's code loads the first time it opens instead of with every page (#87). While it
  * loads, a placeholder fills the panel in the content's own layout, so nothing moves when
  * the content arrives. The panels themselves (sheet, dialog, scrim) stay in the shell.
+ * If the code can't load, the placeholder says so; the next open tries again.
  */
 
-function ChatContentSkeleton(): ReactElement {
+/** Shown in place of a panel whose code couldn't load. */
+function PanelLoadFailed({ onClose }: { onClose?: () => void }): ReactElement {
   return (
-    <div className="qv-msg" aria-busy="true">
+    <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+      <p role="alert" className="text-sm text-muted-foreground">
+        Couldn&apos;t load. Close and open again to retry.
+      </p>
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-md border px-3 py-1.5 text-sm font-semibold"
+        >
+          Close
+        </button>
+      )}
+    </div>
+  );
+}
+
+function ChatContentSkeleton({ failed }: PanelPlaceholderState): ReactElement {
+  return (
+    <div className="qv-msg" aria-busy={!failed}>
       <section className="qv-msg-list">
-        <div className="qv-msg-head">
-          <Skeleton className="h-7 w-32" />
-        </div>
-        <div className="flex flex-col gap-3 p-4">
-          {[0, 1, 2, 3, 4].map((row) => (
-            <Skeleton key={row} className="h-14 w-full rounded-xl" />
-          ))}
-        </div>
+        {failed ? (
+          <PanelLoadFailed />
+        ) : (
+          <>
+            <div className="qv-msg-head">
+              <Skeleton className="h-7 w-32" />
+            </div>
+            <div className="flex flex-col gap-3 p-4">
+              {[0, 1, 2, 3, 4].map((row) => (
+                <Skeleton key={row} className="h-14 w-full rounded-xl" />
+              ))}
+            </div>
+          </>
+        )}
       </section>
     </div>
   );
@@ -35,24 +62,40 @@ function ChatContentSkeleton(): ReactElement {
 function NotificationsInboxSkeleton({
   TitleAs = "h1",
   DescriptionAs = "p",
-}: NotificationsInboxProps): ReactElement {
+  onClose,
+  failed,
+}: NotificationsInboxProps & PanelPlaceholderState): ReactElement {
   return (
-    <div className="qv-notif" aria-busy="true">
+    <div className="qv-notif" aria-busy={!failed}>
       <div className="qv-notif-head">
         <div className="qv-notif-titlebar">
           <div className="qv-notif-titles">
             <TitleAs className="qv-notif-title">Notifications</TitleAs>
-            <DescriptionAs className="qv-notif-sub">Loading…</DescriptionAs>
+            <DescriptionAs className="qv-notif-sub">
+              {failed ? "Couldn't load" : "Loading…"}
+            </DescriptionAs>
           </div>
         </div>
       </div>
-      <div className="flex flex-col gap-3 p-4">
-        {[0, 1, 2, 3, 4].map((row) => (
-          <Skeleton key={row} className="h-16 w-full rounded-xl" />
-        ))}
-      </div>
+      {failed ? (
+        <PanelLoadFailed onClose={onClose} />
+      ) : (
+        <div className="flex flex-col gap-3 p-4">
+          {[0, 1, 2, 3, 4].map((row) => (
+            <Skeleton key={row} className="h-16 w-full rounded-xl" />
+          ))}
+        </div>
+      )}
     </div>
   );
+}
+
+/** On phones the composer fills the screen and holds its own close button, so keep one here. */
+function SubmitPostPlaceholder({
+  setOpen,
+  failed,
+}: SubmitPostProps & PanelPlaceholderState): ReactElement {
+  return failed ? <PanelLoadFailed onClose={() => setOpen(false)} /> : <SubmitPostSkeleton />;
 }
 
 /**
@@ -63,7 +106,7 @@ function NotificationsInboxSkeleton({
  */
 export function lazyPanel<P extends object>(
   load: () => Promise<ComponentType<P>>,
-  Placeholder: (props: P) => ReactElement
+  Placeholder: (props: P & PanelPlaceholderState) => ReactElement
 ): LazyPanel<P> {
   let loaded: ComponentType<P> | null = null;
   let pending: Promise<ComponentType<P> | null> | null = null;
@@ -82,19 +125,22 @@ export function lazyPanel<P extends object>(
 
   function Panel(props: P): ReactElement {
     const [Component, setComponent] = useState<ComponentType<P> | null>(() => loaded);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
       if (Component) return;
       let mounted = true;
       void preload().then((component) => {
-        if (mounted && component) setComponent(() => component);
+        if (!mounted) return;
+        if (component) setComponent(() => component);
+        else setFailed(true);
       });
       return () => {
         mounted = false;
       };
     }, [Component]);
 
-    return Component ? <Component {...props} /> : <Placeholder {...props} />;
+    return Component ? <Component {...props} /> : <Placeholder {...props} failed={failed} />;
   }
 
   return { Panel, preload };
@@ -113,7 +159,7 @@ const notifications = lazyPanel<NotificationsInboxProps>(
 );
 const submitPost = lazyPanel<SubmitPostProps>(
   () => import("@/components/SubmitPost/SubmitPost").then((module) => module.SubmitPost),
-  SubmitPostSkeleton
+  SubmitPostPlaceholder
 );
 
 /** Messages: the chat list, conversations and buddies. */

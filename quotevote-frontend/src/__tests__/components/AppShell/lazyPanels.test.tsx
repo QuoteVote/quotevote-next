@@ -5,7 +5,14 @@
  */
 
 import { act, render, screen } from "@testing-library/react";
-import { lazyPanel } from "@/components/AppShell/lazyPanels";
+import userEvent from "@testing-library/user-event";
+import { LazySubmitPost, lazyPanel } from "@/components/AppShell/lazyPanels";
+import type { PanelPlaceholderState } from "@/types/appShell";
+
+// The composer's code fails to load, as when offline or after a deploy replaced it.
+jest.mock("@/components/SubmitPost/SubmitPost", () => {
+  throw new Error("Loading chunk failed");
+});
 
 interface GreetingProps {
   name: string;
@@ -15,8 +22,8 @@ function Greeting({ name }: GreetingProps) {
   return <p>Hello {name}</p>;
 }
 
-function GreetingPlaceholder({ name }: GreetingProps) {
-  return <p>Loading {name}</p>;
+function GreetingPlaceholder({ name, failed }: GreetingProps & PanelPlaceholderState) {
+  return <p>{failed ? `Couldn't load ${name}` : `Loading ${name}`}</p>;
 }
 
 /** A loader the test resolves or rejects by hand. */
@@ -74,18 +81,30 @@ describe("lazyPanel", () => {
     expect(screen.getByText("Hello Lin")).toBeInTheDocument();
   });
 
-  it("keeps the placeholder after a failed load and tries again on the next open", async () => {
+  it("tells the placeholder a load failed, and tries again on the next open", async () => {
     const { load, calls } = controlledLoader();
     const { Panel } = lazyPanel<GreetingProps>(load, GreetingPlaceholder);
 
     const first = render(<Panel name="Ada" />);
     await act(async () => calls[0].reject(new Error("offline")));
-    expect(screen.getByText("Loading Ada")).toBeInTheDocument();
+    expect(screen.getByText("Couldn't load Ada")).toBeInTheDocument();
     first.unmount();
 
     render(<Panel name="Ada" />);
+    expect(screen.getByText("Loading Ada")).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(2);
     await act(async () => calls[1].resolve(Greeting));
     expect(screen.getByText("Hello Ada")).toBeInTheDocument();
+  });
+
+  it("says when Create Quote couldn't load, with a way to close the dialog", async () => {
+    const setOpen = jest.fn();
+    render(<LazySubmitPost setOpen={setOpen} />);
+
+    expect(
+      await screen.findByText("Couldn't load. Close and open again to retry.")
+    ).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Close" }));
+    expect(setOpen).toHaveBeenCalledWith(false);
   });
 });

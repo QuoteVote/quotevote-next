@@ -68,3 +68,9 @@ export interface LazyPanel<P> {
   /** Starts loading the code without rendering anything. */
   preload: () => Promise<unknown>;
 }
+
+/** What a lazy panel's placeholder is told besides the panel's own props. */
+export interface PanelPlaceholderState {
+  /** The code couldn't load (offline, or a deploy replaced it): say so instead of loading. */
+  failed: boolean;
+}

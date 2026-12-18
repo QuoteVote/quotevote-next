@@ -5,7 +5,8 @@ import type { NoFollowersProps } from '@/types/profile';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
-import { SubmitPost, SUBMIT_POST_DIALOG_CLASS, SUBMIT_POST_OVERLAY_CLASS } from '@/components/SubmitPost';
+import { SUBMIT_POST_DIALOG_CLASS, SUBMIT_POST_OVERLAY_CLASS } from '@/components/SubmitPost/submitPostDialog';
+import { LazySubmitPost } from '@/components/AppShell/lazyPanels';
 
 export function NoFollowers({ filter }: NoFollowersProps) {
   const isFollowing = filter === 'following';
@@ -51,7 +52,7 @@ export function NoFollowers({ filter }: NoFollowersProps) {
         <DialogContent className={SUBMIT_POST_DIALOG_CLASS}
           overlayClassName={SUBMIT_POST_OVERLAY_CLASS} showCloseButton={false}>
           <DialogTitle className="sr-only">Create Quotes</DialogTitle>
-          <SubmitPost setOpen={setSubmitOpen} />
+          <LazySubmitPost setOpen={setSubmitOpen} />
         </DialogContent>
       </Dialog>
     </Card>
