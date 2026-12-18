@@ -19,6 +19,8 @@ const createContext = () => ({
     },
     message: {
       findMany: jest.fn().mockResolvedValue([]),
+      // Unread messages in post rooms, counted from the reader's position (#943).
+      findRaw: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn().mockResolvedValue(null),
       groupBy: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
@@ -253,14 +255,27 @@ describe('chatResolver Prisma queries', () => {
       postDetails: { _id: postId, title: 'A post', text: 'Body', userId: carolId, url: '/post/a' },
     });
     expect(rooms[2]).toMatchObject({ title: 'Carol', lastMessageTime: day(1), unreadMessages: 0 });
-    // Unread counts skip the viewer's own messages and ones they've read.
+    // Direct chats count unread by their per-message reads, skipping the viewer's own.
     expect(context.prisma.message.findMany).toHaveBeenCalledWith({
       where: {
-        messageRoomId: { in: [quietDmId, dmId, postRoomId] },
+        messageRoomId: { in: [quietDmId, dmId] },
         userId: { not: me },
         NOT: { readBy: { has: me } },
       },
       select: { messageRoomId: true, deleted: true },
+    });
+    // The post room counts from the viewer's own read position instead (#943).
+    expect(context.prisma.message.findRaw).toHaveBeenCalledWith({
+      filter: {
+        $or: [
+          {
+            messageRoomId: { $oid: postRoomId },
+            userId: { $ne: { $oid: me } },
+            deleted: { $ne: true },
+          },
+        ],
+      },
+      options: { projection: { messageRoomId: 1 } },
     });
     // One lookup for the members the list shows, one for unfinished accounts (#849).
     expect(context.prisma.user.findMany).toHaveBeenCalledTimes(2);

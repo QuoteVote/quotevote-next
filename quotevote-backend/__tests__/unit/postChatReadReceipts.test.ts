@@ -123,7 +123,7 @@ describe('post chat read receipts (#852)', () => {
     expect(reads(messages)).toEqual([[[], []]]);
   });
 
-  it("still marks a post chat read for the member's own unread count, but returns no reads", async () => {
+  it("marks a post chat read by moving the member's own position, writing nothing on messages (#943)", async () => {
     const context = createContext(me);
     context.prisma.messageRoom.findUnique.mockResolvedValue(postRoom());
     context.prisma.message.findRaw.mockResolvedValue([{ _id: { $oid: messageId } }]);
@@ -139,7 +139,8 @@ describe('post chat read receipts (#852)', () => {
     const commands = context.prisma.$runCommandRaw.mock.calls.map(
       ([command]: [{ update: string }]) => command.update
     );
-    expect(commands).toContain('messages');
+    expect(commands).toEqual(['messagerooms']);
+    expect(commands).not.toContain('messages');
   });
 
   it("shows no ✓✓ on a post chat's last message in the chat list, and keeps it for direct chats", async () => {

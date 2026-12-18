@@ -70,7 +70,7 @@ describe('reputation resolver utilities', () => {
     const ids = ['60d5ec49ad414d7a8d5464b1', '60d5ec49ad414d7a8d5464b2'];
 
     function invitePrisma(
-      invites: { email: string; status: string }[],
+      invites: { status: string; acceptedById?: string | null }[],
       joinedIds: string[] = [],
       storedRows: unknown[] = []
     ) {
@@ -86,16 +86,13 @@ describe('reputation resolver utilities', () => {
       await expect(calculateInviteNetworkScore(prisma, inviterId)).resolves.toBe(0);
       expect(prisma.userInvite.findMany).toHaveBeenCalledWith({
         where: { invitedById: inviterId },
-        select: { email: true, status: true },
+        select: { status: true, acceptedById: true },
       });
       expect(prisma.user.findMany).not.toHaveBeenCalled();
     });
 
     it('is 0 when no invite was accepted', async () => {
-      const prisma = invitePrisma([
-        { email: 'a@x.test', status: 'pending' },
-        { email: 'b@x.test', status: 'expired' },
-      ]);
+      const prisma = invitePrisma([{ status: 'pending' }, { status: 'expired' }]);
       await expect(calculateInviteNetworkScore(prisma, inviterId)).resolves.toBe(0);
     });
 
@@ -103,10 +100,10 @@ describe('reputation resolver utilities', () => {
       // 2 of 4 accepted: 100. Stored scores 250 and 500, average 375: 150. Two joined: 20.
       const prisma = invitePrisma(
         [
-          { email: 'A@x.test ', status: 'accepted' },
-          { email: 'b@x.test', status: 'accepted' },
-          { email: 'c@x.test', status: 'pending' },
-          { email: 'd@x.test', status: 'declined' },
+          { status: 'accepted', acceptedById: ids[0] },
+          { status: 'accepted', acceptedById: ids[1] },
+          { status: 'pending' },
+          { status: 'declined' },
         ],
         ids,
         [
@@ -118,7 +115,7 @@ describe('reputation resolver utilities', () => {
       await expect(calculateInviteNetworkScore(prisma, inviterId)).resolves.toBe(270);
       expect(prisma.user.findMany).toHaveBeenCalledWith({
         where: {
-          email: { in: ['a@x.test', 'b@x.test'] },
+          id: { in: ids },
           password: { isSet: true, not: null },
         },
         select: { id: true },
@@ -128,7 +125,7 @@ describe('reputation resolver utilities', () => {
     it('scores an invitee with no stored row on conduct and activity', async () => {
       // 1 of 1 accepted: 200. No stored row, so the invitee's conduct baseline is 300 and
       // activity 0: 300 * 0.4 = 120, which is 48 of 200. One joined: 10.
-      const prisma = invitePrisma([{ email: 'a@x.test', status: 'accepted' }], [ids[0]]);
+      const prisma = invitePrisma([{ status: 'accepted', acceptedById: ids[0] }], [ids[0]]);
       (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: ids[0], joined: new Date() });
 
       await expect(calculateInviteNetworkScore(prisma, inviterId)).resolves.toBe(258);
@@ -136,14 +133,34 @@ describe('reputation resolver utilities', () => {
     });
 
     it('gives no quality or size points for an accepted invite whose account is gone', async () => {
-      const prisma = invitePrisma([{ email: 'a@x.test', status: 'accepted' }], []);
+      const prisma = invitePrisma([{ status: 'accepted', acceptedById: ids[0] }], []);
       await expect(calculateInviteNetworkScore(prisma, inviterId)).resolves.toBe(200);
+    });
+
+    it('never links an invite by email: one accepted before the account was recorded counts only as accepted (#944)', async () => {
+      // A invited B; B's address now belongs to someone else. Without a recorded account the
+      // invite still counts toward the acceptance rate, but no account's score is used.
+      const prisma = invitePrisma([{ status: 'accepted', acceptedById: null }], [ids[0]]);
+      await expect(calculateInviteNetworkScore(prisma, inviterId)).resolves.toBe(200);
+      expect(prisma.user.findMany).not.toHaveBeenCalled();
+    });
+
+    it('uses only the recorded account, whoever has the invite address now (#944)', async () => {
+      const prisma = invitePrisma(
+        [{ status: 'accepted', acceptedById: ids[0] }],
+        [ids[0]],
+        [{ _userId: { $oid: ids[0] }, overallScore: 500 }]
+      );
+      await calculateInviteNetworkScore(prisma, inviterId);
+      const { where } = (prisma.user.findMany as jest.Mock).mock.calls[0][0];
+      expect(where.id).toEqual({ in: [ids[0]] });
+      expect(where).not.toHaveProperty('email');
     });
 
     it('never goes above 500', async () => {
       const many = Array.from({ length: 12 }, (_, i) => `60d5ec49ad414d7a8d5464c${i.toString(16)}`);
       const prisma = invitePrisma(
-        many.map((_, i) => ({ email: `m${i}@x.test`, status: 'accepted' })),
+        many.map((id) => ({ status: 'accepted', acceptedById: id })),
         many,
         many.map((id) => ({ _userId: { $oid: id }, overallScore: 900 }))
       );

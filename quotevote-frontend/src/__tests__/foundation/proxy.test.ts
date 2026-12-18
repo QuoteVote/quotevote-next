@@ -147,17 +147,111 @@ describe('resolveJwtSession', () => {
   })
 })
 
+/** The backend's answer to the old-link lookup (#927). */
+function lookupAnswer(link: unknown) {
+  return { ok: true, json: async () => ({ data: { legacyPostLink: link } }) } as Response
+}
+
 describe('Middleware', () => {
   const originalSecret = process.env.JWT_SECRET
+  const originalFetch = global.fetch
 
   beforeEach(() => {
     jest.clearAllMocks()
     delete process.env.JWT_SECRET
+    // No real network: an old-link lookup finds nothing unless a test says otherwise.
+    global.fetch = jest.fn().mockResolvedValue(lookupAnswer(null))
   })
 
   afterEach(() => {
     if (originalSecret === undefined) delete process.env.JWT_SECRET
     else process.env.JWT_SECRET = originalSecret
+    global.fetch = originalFetch
+  })
+
+  describe('Old post links (#927)', () => {
+    const postId = '687876a4b049060026d0256b'
+    const built = `/post/hot-takes/not-a-nicholas-winding-refn-fan/${postId}`
+    const fetchMock = () => global.fetch as jest.Mock
+
+    function sentAddress(): string {
+      const [, init] = fetchMock().mock.calls[0]
+      return JSON.parse(init.body).variables.url
+    }
+
+    it.each([
+      ['a short code where the id goes', '/post/hot-takes/not-a-nicholas-winding-refn-fan/WA9t4_'],
+      [
+        'a title cut off at ?',
+        '/post/neighborhood/what-makes-a-neighborhood-worth-living-in?/6aa5daac654f650027857754',
+      ],
+      [
+        'extra parts from a web address',
+        '/post/singularity/https:/www.goodfire.ai//68f80c41e1ca530026dcc664',
+      ],
+      ['a trailing slash', `/post/hot-takes/title/${postId}/`],
+    ])('redirects %s to the post link', async (_kind, address) => {
+      fetchMock().mockResolvedValueOnce(lookupAnswer(built))
+      const response = await proxy(createMockRequest(address))
+      const sent = new URL(address, 'http://localhost:3000')
+      expect(sentAddress()).toBe(`${sent.pathname}${sent.search}`)
+      expect(response).toMatchObject({ type: 'redirect', url: `http://localhost:3000${built}` })
+      expect(NextResponse.redirect).toHaveBeenCalledWith(expect.anything(), 307)
+    })
+
+    it('sends the member token, so hidden posts stay hidden', async () => {
+      process.env.JWT_SECRET = 'test_secret'
+      const token = signedToken({ exp: Math.floor(Date.now() / 1000) + 3600 }, 'test_secret')
+      await proxy(createMockRequest('/post/x/y/WA9t4_', token))
+      const [, init] = fetchMock().mock.calls[0]
+      expect(init.headers.authorization).toBe(`Bearer ${token}`)
+    })
+
+    it('leaves the page to show not found when nothing matches', async () => {
+      const response = await proxy(createMockRequest('/post/x/y/WA9t4_'))
+      expect(fetchMock()).toHaveBeenCalledTimes(1)
+      expect(response).toMatchObject({ type: 'next' })
+      expect(NextResponse.redirect).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['a normal post link', `/post/hot-takes/title/${postId}`],
+      ['a topic page path', '/post/hot-takes'],
+      ['an unknown last part that is not a short code', '/post/x/y/not-a-code'],
+      ['the posts list', '/post'],
+    ])('does not look anything up for %s', async (_kind, address) => {
+      await proxy(createMockRequest(address))
+      expect(fetchMock()).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      'https://evil.com/post/x/y/687876a4b049060026d0256b',
+      '//evil.com/post/x/y/687876a4b049060026d0256b',
+      '/\\\\evil.com',
+      '/post/x/y/687876a4b049060026d0256b?next=//evil.com',
+      '/post/x//687876a4b049060026d0256b',
+      '/profile/someone',
+      42,
+    ])('never follows an answer that is not a plain post link (%s)', async (answer) => {
+      fetchMock().mockResolvedValueOnce(lookupAnswer(answer))
+      const response = await proxy(createMockRequest('/post/x//evil.com'))
+      expect(NextResponse.redirect).not.toHaveBeenCalled()
+      expect(response).toMatchObject({ type: 'next' })
+    })
+
+    it('stays on the site for addresses that try to point elsewhere', async () => {
+      for (const address of ['/post/x//evil.com', '/post/x/%2F%2Fevil.com/WA9t4_']) {
+        fetchMock().mockResolvedValueOnce(lookupAnswer(built))
+        const response = (await proxy(createMockRequest(address))) as { url?: string }
+        expect(response.url).toBe(`http://localhost:3000${built}`)
+      }
+    })
+
+    it('carries on normally when the lookup fails or times out', async () => {
+      fetchMock().mockRejectedValueOnce(new Error('timeout'))
+      const response = await proxy(createMockRequest('/post/x/y/WA9t4_'))
+      expect(response).toMatchObject({ type: 'next' })
+    })
   })
 
   describe('Protected route gates', () => {

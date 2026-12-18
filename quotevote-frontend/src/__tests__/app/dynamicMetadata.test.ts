@@ -179,6 +179,19 @@ describe("robots and sitemap", () => {
     expect(urls.some((u) => u.includes("quote.vote/terms"))).toBe(false);
   });
 
+  it("never lists a profile whose username holds an @ (#942)", async () => {
+    mockedGetSitemapPosts.mockResolvedValueOnce([
+      { url: "/post/general/a/1", created: null, creator: { username: "someone@example.test" } },
+      { url: "/post/general/b/2", created: null, creator: { username: "sam" } },
+    ]);
+
+    const urls = (await sitemap()).map((entry) => entry.url);
+
+    expect(urls.some((u) => u.includes("example.test") || u.includes("%40"))).toBe(false);
+    expect(urls).toContain("https://next.quote.vote/profile/sam");
+    expect(urls).toContain("https://next.quote.vote/post/general/a/1");
+  });
+
   it("still returns static pages when the API is unavailable", async () => {
     mockedGetSitemapPosts.mockResolvedValueOnce([]);
 

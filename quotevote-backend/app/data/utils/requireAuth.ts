@@ -25,6 +25,7 @@ const PUBLIC_QUERIES: readonly string[] = [
   'posts',
   'featuredPosts',
   'post',
+  'legacyPostLink',
   'topPosts',
   'messages',
   'actionReactions',

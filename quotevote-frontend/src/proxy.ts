@@ -7,6 +7,11 @@ import { clearAuthCookie, resolveJwtSession } from '@/lib/auth/jwtSession';
 import { REFRESH_COOKIE_NAME } from '@/lib/auth';
 import { postRefresh } from '@/lib/auth/session';
 import { env } from '@/config/env';
+import {
+  isLegacyPostAddress,
+  lookupLegacyPostLink,
+  restoreLegacyQuery,
+} from '@/lib/legacyPostLink';
 
 // Routes that authenticated users should be redirected away from
 const AUTH_ROUTES = ['/auths/login', '/auths/signup', '/auths/request-access', '/auths/forgot-password'];
@@ -62,6 +67,18 @@ export async function proxy(request: NextRequest) {
   if (isProtected && session.status !== 'valid') {
     renewed = await renewFromCookie(request);
     if (renewed) session = await resolveJwtSession(renewed);
+  }
+
+  // An old post link that was shared before links were built from the post (#927): ask the
+  // backend which post it belongs to, as this viewer, and send them to that post's link.
+  // Only `/post/...` paths the backend built are followed, so this never leaves the site.
+  const search = restoreLegacyQuery(request.nextUrl.search);
+  if (isLegacyPostAddress(pathname, search)) {
+    const viewerToken = renewed ?? (session.status === 'valid' ? token : null);
+    const link = await lookupLegacyPostLink(env.graphqlEndpoint, `${pathname}${search}`, viewerToken);
+    if (link) {
+      return withRenewedToken(NextResponse.redirect(new URL(link, request.url), 307), renewed);
+    }
   }
 
   if (isProtected) {
