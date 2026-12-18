@@ -29,6 +29,7 @@ import { MobileTopBar } from '@/components/AppShell/MobileTopBar';
 import { OPEN_ACCOUNT_MENU_EVENT } from '@/lib/constants/accountMenu';
 import { MobileTabBar } from '@/components/AppShell/MobileTabBar';
 import type { ShellAvatar, ShellUser } from '@/types/appShell';
+import { hasStaffRole } from '@/lib/auth/staffRoles';
 
 /* ------------------------------------------------------------------ */
 
@@ -238,7 +239,7 @@ export function DashboardShell({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const loggedIn = !!(user?.id || user?._id);
-  const isAdmin = !!user?.admin;
+  const isAdmin = hasStaffRole(user, 'admin');
   // On a phone, a profile has no top bar: the menu button sits on its banner (redesign).
   const bannerMenu = loggedIn && /^\/profile(\/[^/]+)?\/?$/.test(pathname);
 
