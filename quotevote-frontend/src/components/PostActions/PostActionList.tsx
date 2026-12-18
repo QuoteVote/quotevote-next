@@ -62,7 +62,9 @@ export default function PostActionList({
         </div>
       )}
 
-      {!isEmpty(sortedActions) ? (
+      {/* The placeholder or the cards, never both: cards shown under the placeholder would
+          jump up when it goes (#87). */}
+      {loading ? null : !isEmpty(sortedActions) ? (
         <div className="flex flex-col gap-3 px-4 pt-1 pb-4 lg:px-6">
           {sortedActions.map((action) => (
             <div key={action._id} id={action._id}>
@@ -78,15 +80,13 @@ export default function PostActionList({
           ))}
         </div>
       ) : (
-        !loading && (
-          <div className="flex flex-col items-center gap-3 py-16 text-center">
-            <MessagesSquare className="size-10 text-muted-foreground/20" />
-            <div>
-              <p className="text-sm font-medium text-muted-foreground/50">No activity yet</p>
-              <p className="text-xs text-muted-foreground/35 mt-0.5">Be the first to vote, comment, or quote</p>
-            </div>
+        <div className="flex flex-col items-center gap-3 py-16 text-center">
+          <MessagesSquare className="size-10 text-muted-foreground/20" />
+          <div>
+            <p className="text-sm font-medium text-muted-foreground/50">No activity yet</p>
+            <p className="text-xs text-muted-foreground/35 mt-0.5">Be the first to vote, comment, or quote</p>
           </div>
-        )
+        </div>
       )}
     </div>
   )
