@@ -146,8 +146,9 @@ const MAX_OVERALL_SCORE = 500;
  *  - invitee quality (0-200): the average stored overall reputation of the members who joined
  *  - network size (0-100): 10 points per member who joined, up to 100
  *
- * An invite is `accepted` once its signup is finished; the invitee is the finished account with
- * the invite's email. An invitee's quality is their stored overall score, or for a member with no
+ * An invite is `accepted` once its signup is finished; the invitee is the account recorded on
+ * the invite when it was accepted, never whoever has its email address now (#944). Invites
+ * accepted before that was recorded still count as accepted, but aren't linked to anyone. An invitee's quality is their stored overall score, or for a member with no
  * stored row, their conduct and activity scores. The first version divided the invitee average by 1000, which capped the
  * quality bonus at 100 on a 0-500 overall scale; it's divided by the real maximum here.
  */
@@ -157,24 +158,24 @@ export const calculateInviteNetworkScore = async (
 ): Promise<number> => {
   const invites = await prisma.userInvite.findMany({
     where: { invitedById: userId },
-    select: { email: true, status: true },
+    select: { status: true, acceptedById: true },
   });
   if (invites.length === 0) return 0;
 
-  const acceptedEmails = [
-    ...new Set(
-      invites.filter((i) => i.status === 'accepted').map((i) => i.email.trim().toLowerCase())
-    ),
+  const accepted = invites.filter((i) => i.status === 'accepted');
+  const acceptedIds = [
+    ...new Set(accepted.flatMap((i) => (i.acceptedById ? [i.acceptedById] : []))),
   ];
+  // Only accounts that are still finished: a closed or reset account isn't counted.
   const joined =
-    acceptedEmails.length === 0
+    acceptedIds.length === 0
       ? []
       : await prisma.user.findMany({
-          where: { email: { in: acceptedEmails }, ...FINISHED_SIGNUP_WHERE },
+          where: { id: { in: acceptedIds }, ...FINISHED_SIGNUP_WHERE },
           select: { id: true },
         });
 
-  let score = Math.round((acceptedEmails.length / invites.length) * 200);
+  let score = Math.round((accepted.length / invites.length) * 200);
 
   if (joined.length > 0) {
     const ids = joined.map((u) => u.id);

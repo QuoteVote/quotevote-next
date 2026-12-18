@@ -49,7 +49,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
 
     const username = post.creator?.username;
-    if (username && !profileLastModified.has(username)) {
+    // A username with `@` may be an email address; never list it (#942).
+    if (username && !username.includes("@") && !profileLastModified.has(username)) {
       profileLastModified.set(username, toIsoDate(post.created));
     }
   }
