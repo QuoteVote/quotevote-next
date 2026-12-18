@@ -12,13 +12,16 @@
  *   quotevote-<database>-<time>.sha256           checksum of the archive
  *
  * --keep-days removes this database's backups older than that many days, after the new
- * one is written. Needs `mongodump` (MongoDB Database Tools). Never prints the connection
+ * one is written. --require-passphrase refuses to run without BACKUP_PASSPHRASE (the scheduled
+ * job sets it). If the run fails and BACKUP_ALERT_EMAILS is set, it emails those maintainers
+ * the time, the database and the reason, then exits 1. Needs `mongodump` (MongoDB Database Tools). Never prints the connection
  * string or the passphrase.
  */
 import fs from 'fs';
 import path from 'path';
 import { pipeline } from 'stream/promises';
 import { config } from 'dotenv';
+import { backupFailureReason, sendBackupFailureAlert } from '~/data/utils/backupAlert';
 import { formatSummary } from '~/data/utils/dataCheck';
 import {
   backupBaseName,
@@ -36,6 +39,17 @@ import {
 } from '~/data/utils/databaseBackupRun';
 
 config();
+
+const startedAt = new Date();
+
+/** The database name for the alert; `unknown` if DATABASE_URL is missing or unreadable. */
+function databaseName(): string {
+  try {
+    return parseMongoUrl(process.env.DATABASE_URL ?? '').database || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
 
 function argValue(args: string[], flag: string): string | undefined {
   const i = args.indexOf(flag);
@@ -59,6 +73,9 @@ async function main(): Promise<void> {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const base = path.join(dir, backupBaseName(database, new Date()));
   const passphrase = process.env.BACKUP_PASSPHRASE || undefined;
+  if (args.includes('--require-passphrase') && !passphrase) {
+    throw new Error('BACKUP_PASSPHRASE is not set; refusing to write an unencrypted backup');
+  }
   const archive = `${base}${passphrase ? '.archive.gz.enc' : '.archive.gz'}`;
 
   console.log(`Backing up ${database}${passphrase ? ' (encrypted)' : ''}...`);
@@ -112,7 +129,11 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err: unknown) => {
-  console.error('backup failed:', err instanceof Error ? err.message : 'unknown error');
+main().catch(async (err: unknown) => {
+  const reason = backupFailureReason(err);
+  console.error('backup failed:', reason);
+  const alert = await sendBackupFailureAlert({ database: databaseName(), startedAt, reason });
+  if (alert === 'sent') console.error('Failure alert sent to the maintainers.');
+  if (alert === 'failed') console.error('The failure alert could not be sent.');
   process.exit(1);
 });
