@@ -35,6 +35,7 @@ import {
   normalizeUsername,
   USERNAME_RULE_MESSAGE,
 } from '~/data/utils/usernames';
+import { isUnsafeUsername } from '~/data/utils/emailUsernames';
 
 /** Legacy invite codes: 1 = requested, 4 = approved (not yet signed up). */
 const UNFINISHED_INVITE_STATUSES = new Set([1, 4]);
@@ -806,10 +807,12 @@ export const userResolver = {
         const username = normalizeUsername(input.username);
         // A new username follows the signup rule, so it can't be an email address (#849).
         // Saving the same one again is fine, so members whose older username doesn't fit
-        // the rule can still save their other details.
+        // the rule can still save their other details, unless it holds an `@`: that one
+        // has to change (#942).
         const unchanged =
           targetBeforeUpdate?.username != null &&
-          normalizeUsername(targetBeforeUpdate.username) === username;
+          normalizeUsername(targetBeforeUpdate.username) === username &&
+          !isUnsafeUsername(username);
         if (!unchanged) {
           if (!isValidUsername(username)) {
             throw new GraphQLError(USERNAME_RULE_MESSAGE, {

@@ -55,15 +55,18 @@ model UserBlock {
 }
 
 model UserInvite {
-  id          String       @id @default(auto()) @map("_id") @db.ObjectId
-  email       String
-  invitedById String?      @map("invitedBy") @db.ObjectId
-  code        String?
-  status      InviteStatus @default(pending)
-  created     DateTime     @default(now())
-  expiresAt   DateTime?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  id           String       @id @default(auto()) @map("_id") @db.ObjectId
+  email        String
+  invitedById  String?      @map("invitedBy") @db.ObjectId
+  /// The account that finished signup with this invite, recorded at that moment (#944).
+  /// Invites accepted before it was recorded have none and aren't linked to any account.
+  acceptedById String?      @map("acceptedBy") @db.ObjectId
+  code         String?
+  status       InviteStatus @default(pending)
+  created      DateTime     @default(now())
+  expiresAt    DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   // Relations
   invitedBy User? @relation("InviteSender", fields: [invitedById], references: [id])
