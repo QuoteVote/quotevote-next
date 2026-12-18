@@ -1,7 +1,7 @@
 "use client";
 
 import { useAppStore } from "@/store";
-import { NotificationsInbox } from "@/components/Notifications/NotificationsInbox";
+import { LazyNotificationsInbox } from "@/components/AppShell/lazyPanels";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 
 /**
@@ -34,7 +34,7 @@ export function NotificationsPanel() {
           data-testid="notifications-panel"
           onInteractOutside={(e) => e.preventDefault()}
         >
-          <NotificationsInbox
+          <LazyNotificationsInbox
             TitleAs={SheetTitle}
             DescriptionAs={SheetDescription}
             onNavigate={() => setOpen(false)}

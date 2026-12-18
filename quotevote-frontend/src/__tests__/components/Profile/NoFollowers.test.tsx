@@ -30,7 +30,7 @@ describe('NoFollowers', () => {
       expect(container.querySelector('img')).toBeNull();
     });
 
-    it('opens the create-post dialog (navbar flow) for followers', () => {
+    it('opens the create-post dialog (navbar flow) for followers', async () => {
       render(<NoFollowers filter="followers" />);
       const button = screen.getByRole('button', { name: /Create a Post/i });
       expect(button).toBeInTheDocument();
@@ -40,7 +40,8 @@ describe('NoFollowers', () => {
       // Dialog is closed until the button is clicked
       expect(screen.queryByTestId('submit-post')).not.toBeInTheDocument();
       fireEvent.click(button);
-      expect(screen.getByTestId('submit-post')).toBeInTheDocument();
+      // The composer's code loads on first open (#87), so it arrives a moment later.
+      expect(await screen.findByTestId('submit-post')).toBeInTheDocument();
     });
   });
 
