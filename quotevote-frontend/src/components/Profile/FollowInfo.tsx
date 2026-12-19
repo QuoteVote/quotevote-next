@@ -29,7 +29,7 @@ import type { StagedChatRoom } from "@/types/chat";
    left, the list with tabs in the middle, and the viewer's buddies and activity on the right. */
 
 const PRESENCE: Record<string, { color: string; label: string }> = {
-  online: { color: "#22c38e", label: "Online" },
+  online: { color: "#22c38e", label: "Available" },
   away: { color: "#f6c343", label: "Away" },
   dnd: { color: "#e5484d", label: "Do Not Disturb" },
 };

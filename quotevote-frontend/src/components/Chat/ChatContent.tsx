@@ -14,18 +14,18 @@ import StatusEditor from "./StatusEditor";
 import { usePresenceHeartbeat } from "@/hooks/usePresenceHeartbeat";
 import { useAppStore } from "@/store";
 import { GET_BUDDY_REQUESTS } from "@/graphql/queries";
-import { PRESENCE_LABEL, toPresenceStatus } from "@/lib/constants/presence";
+import { ownStatusLabel, toPresenceStatus } from "@/lib/constants/presence";
 
 type ChatTabValue = "chats" | "groups" | "buddies";
 
-/** "Your status: Online · Reading the budget": opens the status editor (design). */
+/** "Your status: Available · Reading the budget": opens the status editor (design). */
 function UserStatusButton({ onClick }: { onClick: () => void }) {
-  const userStatus = useAppStore((state) => state.chat.userStatus || "online");
+  const userStatus = useAppStore((state) => state.chat.userStatus || "invisible");
   const userStatusMessage = useAppStore((state) => state.chat.userStatusMessage || "");
   const status = toPresenceStatus(userStatus);
   // Others see an invisible member as offline; the member sees their own choice.
-  const own = userStatus === "invisible" ? "Invisible" : PRESENCE_LABEL[status];
-  const label = `${own}${userStatusMessage ? ` · ${userStatusMessage}` : ""}`;
+  const own = ownStatusLabel(userStatus);
+  const label = `${own}${userStatus !== "invisible" && userStatusMessage ? ` · ${userStatusMessage}` : ""}`;
 
   return (
     <button type="button" className="qv-msg-status" onClick={onClick} title="Set status">

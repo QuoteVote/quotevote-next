@@ -13,6 +13,8 @@ import { ProfileActivitySignIn } from './ProfileActivitySignIn';
 import { useHasMounted } from '@/hooks/useMediaQuery';
 import { isAuthenticated } from '@/lib/utils/auth';
 import { cn } from '@/lib/utils';
+import { useSavedPresence } from '@/hooks/useSavedPresence';
+import { STATUS_MESSAGE_LIMIT } from '@/lib/constants/presence';
 import { useAppStore } from '@/store';
 
 export type ProfileActivityType = 'POSTED' | 'VOTED' | 'COMMENTED' | 'QUOTED';
@@ -69,6 +71,19 @@ export function ProfileView({
   const sessionUserId = useAppStore((state) => state.user.data._id || state.user.data.id);
   const sessionUsername = useAppStore((state) => state.user.data.username);
   const signedIn = hasMounted && (Boolean(sessionUserId) || isAuthenticated());
+
+  const profileId = profileUser?._id ? String(profileUser._id) : undefined;
+  const own = Boolean(
+    (sessionUserId && String(sessionUserId) === profileId) ||
+    (sessionUsername && sessionUsername.toLowerCase() === profileUser?.username?.toLowerCase())
+  );
+  useSavedPresence(signedIn && !own ? profileId : undefined, false);
+  const message = useAppStore(({ chat }) => {
+    const other = profileId ? chat.presenceMap[profileId] : undefined;
+    const status = own ? chat.userStatus : other?.status;
+    if (!signedIn || !status || !['online', 'away', 'dnd'].includes(status)) return undefined;
+    return (own ? chat.userStatusMessage : other?.statusMessage)?.trim().slice(0, STATUS_MESSAGE_LIMIT);
+  });
 
   const handleSelectAll = useCallback(() => {
     setSelectedFilters([]);
@@ -127,16 +142,9 @@ export function ProfileView({
     );
   }
 
-  const own =
-    Boolean(sessionUserId && String(sessionUserId) === String(profileUser._id)) ||
-    Boolean(
-      typeof sessionUsername === 'string' &&
-        sessionUsername.toLowerCase() === profileUser.username?.toLowerCase()
-    );
-
   return (
     <div className="qv-auth qv-pub min-h-[calc(100dvh-var(--app-header-h))] w-full bg-[var(--inv-ground)]! pb-10 font-redesign">
-      <ProfileBanner own={own} />
+      <ProfileBanner own={own} message={message} />
 
       <div className="relative mx-auto grid w-full max-w-[1240px] grid-cols-1 gap-4 lg:-mt-20 lg:grid-cols-[380px_minmax(0,1fr)] lg:gap-8 lg:px-8 xl:px-0">
         <aside className="flex min-w-0 flex-col gap-4" aria-label="About this member">
