@@ -227,7 +227,11 @@ function InteractionSection({
   // and see "Live updates paused". Their discussion refreshes on a timer instead.
   const signedIn = useAppStore((s) => Boolean(s.user.data?._id))
 
-  const { data: messagesData, refetch: refetchMessages } = useQuery<RoomMessagesData>(
+  const {
+    data: messagesData,
+    loading: messagesLoading,
+    refetch: refetchMessages,
+  } = useQuery<RoomMessagesData>(
     GET_ROOM_MESSAGES,
     {
       variables: { messageRoomId },
@@ -337,6 +341,16 @@ function InteractionSection({
     onCountChange?.(postActions.length)
   }, [postActions.length, onCountChange])
 
+  // The room's messages come from a second request that can only start once the post (and
+  // its room id) has loaded. Showing the post's own actions first and merging the messages
+  // in later pushed every card down as older messages landed on top (CLS 0.155 on beta,
+  // #87), so the list keeps its placeholder until that first response is in too.
+  // Only the first load of each counts: Apollo 4 also sets `loading` during refetches
+  // (`notifyOnNetworkStatusChange` is on by default), and `refetchPost()` runs after a vote,
+  // comment or quote is deleted, which would blank the whole discussion and lose the scroll.
+  const actionsLoading =
+    (postLoading && !postData) || (Boolean(messageRoomId) && !messagesData && messagesLoading)
+
   return (
     <div className="flex flex-col h-full">
       {/* The selected passage is highlighted in the post itself, so no summary card here (#773). */}
@@ -362,7 +376,7 @@ function InteractionSection({
       <div data-discussion-scroll="true" className="flex-1 overflow-y-auto overscroll-contain bg-background">
         <PostActionList
           postActions={postActions}
-          loading={postLoading}
+          loading={actionsLoading}
           postUrl={postUrl ?? undefined}
           refetchPost={() => refetchPost()}
           postOwnerId={post?.userId}
