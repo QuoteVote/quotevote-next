@@ -30,6 +30,7 @@ export const cleanupStalePresence = async (
       },
     });
 
+    let markedOffline = 0;
     for (const presence of stalePresences) {
       // An Invisible member already looks offline to everyone, since the moment they went
       // Invisible. Marking them offline now would give away when they actually left, so
@@ -37,9 +38,9 @@ export const cleanupStalePresence = async (
       const invisible = presence.status === 'invisible';
       // Only connection state changes. Never broadcast a change in availability.
       const lastSeen = new Date();
-      await prismaClient.presence.update({
+      // A heartbeat since findMany makes this a zero-row update. Continue with the next member.
+      const { count } = await prismaClient.presence.updateMany({
         where: { id: presence.id, lastHeartbeat: { lt: twoMinutesAgo } },
-        select: { id: true },
         data: {
           status: 'offline',
           ...(invisible ? {} : { lastSeen }),
@@ -51,11 +52,12 @@ export const cleanupStalePresence = async (
           }),
         },
       });
+      markedOffline += count;
     }
 
-    if (stalePresences.length > 0) {
-      logger.info(`[Presence Cleanup] Marked ${stalePresences.length} users as offline`, {
-        count: stalePresences.length,
+    if (markedOffline > 0) {
+      logger.info(`[Presence Cleanup] Marked ${markedOffline} users as offline`, {
+        count: markedOffline,
       });
     }
   } catch (error) {
