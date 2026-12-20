@@ -129,24 +129,25 @@ describe('Settings Page (#536: account and app preferences only)', () => {
     )
   })
 
-  it('has the section nav from the design, ending in Sign out', () => {
+  it('has the settings menu, ending in Sign out', () => {
     render(<SettingsPageClient />, { mocks: [getUserMock] })
-    const nav = screen.getByRole('complementary', { name: 'Settings sections' })
-    expect(within(nav).getByRole('link', { name: 'Account' })).toHaveAttribute('aria-current', 'true')
-    expect(within(nav).getByRole('link', { name: 'Appearance' })).toHaveAttribute('href', '#appearance')
-    expect(within(nav).getByRole('link', { name: 'Edit profile' })).toHaveAttribute('href', '/profile/testuser/edit')
-    expect(within(nav).getByRole('link', { name: 'Avatar' })).toHaveAttribute('href', '/profile/testuser/avatar')
+    const menu = screen.getByRole('complementary', { name: 'Settings menu' })
+    const nav = within(menu).getByRole('navigation', { name: 'Settings sections' })
+    expect(within(nav).getByRole('link', { name: /^Account/ })).toHaveAttribute('aria-current', 'location')
+    expect(within(nav).getByRole('link', { name: /^Appearance/ })).toHaveAttribute('href', '#appearance')
+    expect(within(nav).getByRole('link', { name: /^Edit profile/ })).toHaveAttribute('href', '/profile/testuser/edit')
+    expect(within(nav).getByRole('link', { name: /^Avatar/ })).toHaveAttribute('href', '/profile/testuser/avatar')
     // A link to the sign-out page, not a button that saves or submits anything here.
-    expect(within(nav).getByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/logout')
+    expect(within(menu).getByRole('link', { name: 'Sign out' })).toHaveAttribute('href', '/logout')
     expect(screen.queryByRole('button', { name: /sign out/i })).not.toBeInTheDocument()
   })
 
   it('marks the section you jump to', () => {
     render(<SettingsPageClient />, { mocks: [getUserMock] })
-    const nav = screen.getByRole('complementary', { name: 'Settings sections' })
-    fireEvent.click(within(nav).getByRole('link', { name: 'Appearance' }))
-    expect(within(nav).getByRole('link', { name: 'Appearance' })).toHaveAttribute('aria-current', 'true')
-    expect(within(nav).getByRole('link', { name: 'Account' })).not.toHaveAttribute('aria-current')
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' })
+    fireEvent.click(within(nav).getByRole('link', { name: /^Appearance/ }))
+    expect(within(nav).getByRole('link', { name: /^Appearance/ })).toHaveAttribute('aria-current', 'location')
+    expect(within(nav).getByRole('link', { name: /^Account/ })).not.toHaveAttribute('aria-current')
   })
 
   it('shows the account email and the theme and style choices', () => {

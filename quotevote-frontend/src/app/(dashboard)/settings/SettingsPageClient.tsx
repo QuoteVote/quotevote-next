@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useCallback, useEffect, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -13,6 +12,7 @@ import { toast } from 'sonner'
 import { AccessField } from '@/components/Access/AccessField'
 import { DisplayAvatar } from '@/components/DisplayAvatar'
 import ChangePasswordDialog from '@/components/settings/ChangePasswordDialog'
+import SettingsShell from '@/components/settings/SettingsShell'
 import { UPDATE_USER } from '@/graphql/mutations'
 import { GET_USER } from '@/graphql/queries'
 import { replaceGqlError } from '@/lib/utils/replaceGqlError'
@@ -176,47 +176,9 @@ export default function SettingsPageClient() {
   const displayName = (typeof userData?.name === 'string' && userData.name) || username
   const panel =
     'rounded-[16px] border border-[var(--inv-panel-line)] bg-[var(--auth-surface)] shadow-[var(--inv-panel-shadow)] [.neo-brutalism_&]:rounded-[4px] [.neo-brutalism_&]:border-2 [.neo-brutalism_&]:border-[var(--auth-line)] [.neo-brutalism_&]:shadow-[5px_5px_0_var(--auth-line)]'
-  const icon = (d: ReactNode) => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      {d}
-    </svg>
-  )
-  const navGroup = 'qv-auth-eyebrow mt-5 mb-1.5! ml-3.5 max-lg:hidden first:mt-0'
-  const navItem = 'qv-settings-nav shrink-0 whitespace-nowrap max-lg:h-10! max-lg:px-3!'
-
   return (
-    <div className="qv-auth qv-pub min-h-[calc(100dvh-var(--app-header-h))] bg-[var(--inv-ground)]! font-redesign">
-      <div className="mx-auto grid w-full max-w-[1080px] grid-cols-1 gap-5 px-4 pb-16 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-10 lg:px-6">
-        <aside
-          aria-label="Settings sections"
-          className="flex min-w-0 gap-1 overflow-x-auto pt-5 max-lg:-mx-4 max-lg:border-b max-lg:border-[var(--inv-panel-line)] max-lg:px-4 max-lg:pb-3 lg:sticky lg:top-[var(--app-header-h)] lg:flex-col lg:self-start lg:overflow-visible lg:pt-10"
-        >
-          <p className={navGroup}>Settings</p>
-          <a href="#account" className={navItem} aria-current={section === 'account' ? 'true' : undefined} onClick={() => setSection('account')}>
-            {icon(<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>)}
-            Account
-          </a>
-          <a href="#appearance" className={navItem} aria-current={section === 'appearance' ? 'true' : undefined} onClick={() => setSection('appearance')}>
-            {icon(<><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>)}
-            Appearance
-          </a>
-          <p className={navGroup}>Profile</p>
-          <Link href={username ? `/profile/${username}/edit` : '/profile'} className={navItem}>
-            {icon(<path d="M4 20h4L19 9l-4-4L4 16z" />)}
-            Edit profile
-          </Link>
-          <Link href={username ? `/profile/${username}/avatar` : '/profile'} className={navItem}>
-            {icon(<><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></>)}
-            Avatar
-          </Link>
-          <div className="mx-3.5 my-3 h-px shrink-0 bg-[var(--inv-panel-line)] max-lg:my-1.5 max-lg:mx-1 max-lg:h-auto max-lg:w-px" />
-          <Link href="/logout" className={cn(navItem, 'text-[#a12424]! [&>svg]:text-[#a12424]! dark:text-[#f19999]! dark:[&>svg]:text-[#f19999]!')}>
-            {icon(<path d="M15 4h4v16h-4M10 17l5-5-5-5M15 12H3" />)}
-            Sign out
-          </Link>
-        </aside>
-
-        <main className="flex min-w-0 flex-col gap-6 lg:max-w-[760px] lg:pt-10">
+    <SettingsShell active={section} onSectionSelect={(key) => setSection(key === 'appearance' ? 'appearance' : 'account')}>
+        <main className="flex min-w-0 flex-col gap-6 lg:max-w-[820px]">
           <header>
             <h1 className="qv-auth-display m-0 text-[30px]! lg:text-[34px]!">Settings</h1>
             <p className="qv-auth-muted mt-1 mb-0 font-semibold">Manage your account and how Quote.Vote looks for you.</p>
@@ -225,7 +187,7 @@ export default function SettingsPageClient() {
           <Link
             href={username ? `/profile/${username}/edit` : '/profile'}
             data-testid="settings-edit-profile-link"
-            className={cn(panel, 'group flex items-center gap-4 px-5 py-4 text-[var(--auth-ink)] no-underline transition-colors hover:border-[var(--auth-line-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--auth-focus-line)]')}
+            className={cn(panel, 'lg:hidden group flex items-center gap-4 px-5 py-4 text-[var(--auth-ink)] no-underline transition-colors hover:border-[var(--auth-line-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--auth-focus-line)]')}
           >
             <DisplayAvatar avatar={userData?.avatar as string | Record<string, unknown> | undefined} username={displayName} size={52} />
             <div className="min-w-0 flex-1">
@@ -335,8 +297,7 @@ export default function SettingsPageClient() {
             </div>
           </form>
         </main>
-      </div>
-    </div>
+    </SettingsShell>
   )
 }
 

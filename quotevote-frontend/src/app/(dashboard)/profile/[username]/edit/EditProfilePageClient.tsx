@@ -21,6 +21,7 @@ import { useAppStore } from "@/store/useAppStore";
 import { useProfileBackground } from "@/hooks/useProfileBackground";
 import { getProfileBackgroundStyle } from "@/lib/utils/profileBackground";
 import { PROFILE_BIO_HTML_PATTERN, PROFILE_BIO_MAX_LENGTH } from "@/lib/constants/profile";
+import SettingsShell from "@/components/settings/SettingsShell";
 import type { ProfileBackgroundPattern } from "@/types/profile";
 import type { SettingsUserData } from "@/types/settings";
 import type { UpdateUserResponse } from "@/types/test";
@@ -195,11 +196,8 @@ export default function EditProfilePageClient({
   const h2 = "m-0 text-base! leading-normal! font-bold tracking-normal!";
 
   return (
-    <div
-      className="qv-auth qv-pub min-h-[calc(100dvh-var(--app-header-h))] bg-[var(--inv-ground)]! font-redesign"
-      data-testid="edit-profile-page"
-    >
-      <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-[18px] px-4 pt-8 pb-12 xl:px-0">
+    <SettingsShell active="edit-profile">
+      <div className="flex w-full flex-col gap-[18px]" data-testid="edit-profile-page">
         <Link
           href={profileHref}
           className="inline-flex w-fit items-center gap-1.5 rounded-md text-sm font-bold text-[#2a3530] no-underline hover:underline [.dark_&]:text-[var(--auth-ink-2)]"
@@ -217,9 +215,9 @@ export default function EditProfilePageClient({
           </svg>
           Back to profile
         </Link>
-        <h1 className="qv-auth-display m-0 text-[34px]! lg:text-[44px]!">Edit profile</h1>
+        <h1 className="qv-auth-display m-0 text-[30px]! lg:text-[34px]!">Edit profile</h1>
 
-        <div className="flex flex-col-reverse gap-7 lg:flex-row lg:items-start">
+        <div className="flex flex-col-reverse gap-7 xl:flex-row xl:items-start">
           <form
             onSubmit={form.handleSubmit(onSubmit)}
             className="flex min-w-0 flex-1 flex-col gap-4"
@@ -335,7 +333,7 @@ export default function EditProfilePageClient({
 
           <aside
             aria-label="Live preview"
-            className="w-full shrink-0 lg:sticky lg:top-[calc(var(--app-header-h)+24px)] lg:w-[380px]"
+            className="w-full shrink-0 xl:sticky xl:top-[calc(var(--app-header-h)+24px)] xl:w-[340px]"
           >
             <span className="qv-auth-eyebrow">Live preview</span>
             <div className="mt-2.5 overflow-hidden rounded-[18px] border border-[var(--inv-panel-line)] bg-[var(--auth-surface)] shadow-[0_20px_40px_-24px_rgba(22,32,27,0.4)] [.neo-brutalism_&]:rounded-[4px] [.neo-brutalism_&]:border-2">
@@ -369,6 +367,6 @@ export default function EditProfilePageClient({
           </aside>
         </div>
       </div>
-    </div>
+    </SettingsShell>
   );
 }

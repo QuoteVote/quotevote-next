@@ -85,3 +85,15 @@ export interface SettingsThemePreviewProps {
 export interface SettingsStylePreviewProps {
   brutal: boolean
 }
+
+export type SettingsShellSection = 'account' | 'appearance' | 'edit-profile' | 'avatar'
+
+export interface SettingsShellProps {
+  /** The page or section shown on the right, highlighted in the menu. */
+  active: SettingsShellSection
+  children: React.ReactNode
+  /** Hide the menu on phones, for pages with their own full-screen header (the avatar editor). */
+  hideMenuOnPhone?: boolean
+  /** Called when a same-page section link (Account or Appearance) is picked. */
+  onSectionSelect?: (section: SettingsShellSection) => void
+}
