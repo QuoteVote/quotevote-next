@@ -1,10 +1,8 @@
 'use client'
 
 import { useState, useCallback, useEffect, useSyncExternalStore } from 'react'
+import type { FormEvent } from 'react'
 import Link from 'next/link'
-import { useForm, useWatch } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import * as z from 'zod'
 import { useMutation } from '@apollo/client/react'
 import { Check, ChevronRight, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -29,20 +27,13 @@ import type {
 } from '@/types/settings'
 import type { UpdateUserResponse } from '@/types/test'
 
-const settingsSchema = z.object({
-  email: z.string().trim().email('Please enter a valid email'),
-  // Asked for only when the email changes (#748).
-  currentPassword: z.string(),
-})
-
-type SettingsFormValues = z.infer<typeof settingsSchema>
-
 const noopSubscribe = () => () => {}
 
 /**
  * Settings (#536): account and app preferences only. Photo, name, username,
  * About and banner are edited from the profile (Edit profile). Sign out lives
  * in the account menu. The password is changed from Account, in its own dialog.
+ * The email is shown but can't be changed for now (the API refuses it too).
  */
 export default function SettingsPageClient() {
   const userData = useAppStore((state) => state.user.data) as SettingsUserData | undefined
@@ -64,13 +55,6 @@ export default function SettingsPageClient() {
 
   const [updateUser, { loading }] = useMutation<UpdateUserResponse>(UPDATE_USER)
 
-  const form = useForm<SettingsFormValues>({
-    resolver: zodResolver(settingsSchema),
-    defaultValues: { email, currentPassword: '' },
-    values: { email, currentPassword: '' },
-    resetOptions: { keepDirtyValues: true, keepErrors: true },
-  })
-
   useEffect(() => {
     setLocalDarkMode(isDarkMode)
   }, [isDarkMode])
@@ -88,37 +72,15 @@ export default function SettingsPageClient() {
     setLocalBrutalism(next)
   }, [toggleNeoBrutalism])
 
-  // Changing the email needs the current password, so a session alone can't (#748).
-  // Only once the member edits it, so the field doesn't flash while the account loads.
-  const typedEmail = useWatch({ control: form.control, name: 'email' }) ?? ''
-  const emailChanged =
-    !!form.formState.dirtyFields.email &&
-    typedEmail.trim().toLowerCase() !== email.trim().toLowerCase()
-
   const themeDirty = localDarkMode !== originalDarkMode
-  const isFormDirty = form.formState.isDirty || themeDirty
+  const isFormDirty = themeDirty
 
-  const onSubmit = async (values: SettingsFormValues) => {
-    const userInput: Record<string, unknown> = {
-      _id: userId,
-      themePreference: localDarkMode ? 'dark' : 'light',
-    }
-    if (emailChanged) {
-      if (!values.currentPassword) {
-        form.setError(
-          'currentPassword',
-          { message: 'Enter your current password to change your email' },
-          { shouldFocus: true }
-        )
-        return
-      }
-      userInput.email = values.email
-      userInput.currentPassword = values.currentPassword
-    }
-
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!isFormDirty) return
     try {
       const result = await updateUser({
-        variables: { user: userInput },
+        variables: { user: { _id: userId, themePreference: localDarkMode ? 'dark' : 'light' } },
         refetchQueries: [{ query: GET_USER, variables: { username } }],
         awaitRefetchQueries: true,
       })
@@ -127,31 +89,23 @@ export default function SettingsPageClient() {
         setUserData({
           ...userData,
           ...updated,
+          // updateUser answers with the public view, which has no email; keep ours.
+          email: userData?.email,
           avatar: userData?.avatar as string | undefined,
           themePreference: localDarkMode ? 'dark' : 'light',
         })
         setOriginalDarkMode(localDarkMode)
         toast.success('Settings saved')
-        form.reset({ email: updated.email ?? values.email, currentPassword: '' })
       }
     } catch (err) {
-      const message = replaceGqlError(err instanceof Error ? err.message : 'Failed to save settings')
-      if (/current password/i.test(message)) {
-        form.setError('currentPassword', { message }, { shouldFocus: true })
-      } else if (/email/i.test(message)) {
-        form.setError('email', { message }, { shouldFocus: true })
-      } else {
-        toast.error(message)
-      }
+      toast.error(replaceGqlError(err instanceof Error ? err.message : 'Failed to save settings'))
     }
   }
 
   const handleDiscard = () => {
-    form.reset({ email, currentPassword: '' })
     if (themeDirty) handleThemeToggle(originalDarkMode)
   }
 
-  const errors = form.formState.errors
   const [section, setSection] = useState<'account' | 'appearance'>('account')
 
   // Highlight the section in view as the member scrolls.
@@ -201,7 +155,7 @@ export default function SettingsPageClient() {
             <ChevronRight className="size-5 text-[var(--auth-muted)] sm:hidden" aria-hidden="true" />
           </Link>
 
-          <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="flex flex-col gap-6">
+          <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
             <section id="account" aria-labelledby="settings-account-heading" className={cn(panel, 'scroll-mt-28')}>
               <SettingsSectionHeader id="settings-account-heading" title="Account" description="How you sign in to Quote.Vote." />
               <SettingsRow title="Email" description="Used to sign in and for account emails. It isn't shown on your profile.">
@@ -210,24 +164,12 @@ export default function SettingsPageClient() {
                     id="settings-email"
                     type="email"
                     label="Email"
-                    autoComplete="email"
-                    error={errors.email?.message}
-                    {...form.register('email')}
+                    value={email}
+                    locked
+                    disabled
+                    hint="Email changes aren't available right now."
                   />
                 </div>
-                {emailChanged && (
-                  <div className="pt-3.5">
-                    <AccessField
-                      id="settings-current-password"
-                      type="password"
-                      label="Current password"
-                      autoComplete="current-password"
-                      hint={errors.currentPassword ? undefined : 'Needed to change your email'}
-                      error={errors.currentPassword?.message}
-                      {...form.register('currentPassword')}
-                    />
-                  </div>
-                )}
               </SettingsRow>
               <SettingsRow title="Password" description="Change the password you sign in with." last>
                 <div className="flex sm:justify-end">

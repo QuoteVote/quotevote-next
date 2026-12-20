@@ -168,6 +168,8 @@ export default function EditProfilePageClient({
       setUserData({
         ...userData,
         ...updated,
+        // updateUser answers with the public view, which has no email; keep ours.
+        email: userData?.email,
         avatar: userData?.avatar as string | undefined,
         bio: bioSupported ? values.bio : userData?.bio,
       });
