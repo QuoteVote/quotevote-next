@@ -49,3 +49,39 @@ export interface ChangePasswordDialogProps {
   userId: string
   username: string
 }
+
+/** Settings page redesign: a section's title bar. */
+export interface SettingsSectionHeaderProps {
+  id: string
+  title: string
+  description: string
+}
+
+/** Settings page redesign: one setting, its description and its control. */
+export interface SettingsRowProps {
+  title: string
+  description: string
+  children: React.ReactNode
+  /** Put the control under the description instead of beside it. */
+  stacked?: boolean
+  /** The last row of a section has no divider under it. */
+  last?: boolean
+}
+
+/** Settings page redesign: a radio option shown as a card with a preview. */
+export interface SettingsChoiceCardProps {
+  name: string
+  value: string
+  label: string
+  checked: boolean
+  onSelect: () => void
+  children: React.ReactNode
+}
+
+export interface SettingsThemePreviewProps {
+  dark: boolean
+}
+
+export interface SettingsStylePreviewProps {
+  brutal: boolean
+}

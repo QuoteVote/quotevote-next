@@ -101,6 +101,8 @@ describe('Settings Page (#536: account and app preferences only)', () => {
   beforeEach(() => {
     resetStore()
     mockPush.mockClear()
+    mockSetTheme.mockClear()
+    mockToggleNeoBrutalism.mockClear()
     useAppStore.getState().setUserData(mockUser)
   })
 
@@ -147,11 +149,22 @@ describe('Settings Page (#536: account and app preferences only)', () => {
     expect(within(nav).getByRole('link', { name: 'Account' })).not.toHaveAttribute('aria-current')
   })
 
-  it('shows the account email and the appearance switches', () => {
+  it('shows the account email and the theme and style choices', () => {
     render(<SettingsPageClient />, { mocks: [getUserMock] })
     expect(screen.getByLabelText('Email')).toHaveValue('test@example.com')
-    expect(screen.getByRole('switch', { name: 'Dark mode' })).toBeInTheDocument()
-    expect(screen.getByRole('switch', { name: 'Neo-Brutalism' })).toBeInTheDocument()
+    const theme = screen.getByRole('radiogroup', { name: 'Theme' })
+    expect(within(theme).getByRole('radio', { name: 'Light' })).toBeChecked()
+    expect(within(theme).getByRole('radio', { name: 'Dark' })).not.toBeChecked()
+    const style = screen.getByRole('radiogroup', { name: 'Style' })
+    expect(within(style).getByRole('radio', { name: 'Standard' })).toBeChecked()
+    expect(within(style).getByRole('radio', { name: 'Neo-Brutalism' })).not.toBeChecked()
+  })
+
+  it('switches the style right away without needing Save', () => {
+    render(<SettingsPageClient />, { mocks: [getUserMock] })
+    fireEvent.click(screen.getByRole('radio', { name: 'Neo-Brutalism' }))
+    expect(mockToggleNeoBrutalism).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled()
   })
 
   it('keeps Save disabled until something changes', async () => {
@@ -165,11 +178,26 @@ describe('Settings Page (#536: account and app preferences only)', () => {
 
   it('enables Save when only dark mode changes', async () => {
     render(<SettingsPageClient />, { mocks: [getUserMock] })
-    fireEvent.click(screen.getByRole('switch', { name: 'Dark mode' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
     expect(mockSetTheme).toHaveBeenCalledWith('dark')
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /save changes/i })).not.toBeDisabled()
     })
+    expect(screen.getByRole('status')).toHaveTextContent('You have unsaved changes')
+  })
+
+  it('Discard puts back the email and the theme', async () => {
+    render(<SettingsPageClient />, { mocks: [getUserMock] })
+    expect(screen.getByRole('status')).toHaveTextContent('All changes saved')
+    expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'new@example.com' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }))
+    await waitFor(() => {
+      expect(screen.getByLabelText('Email')).toHaveValue('test@example.com')
+    })
+    expect(mockSetTheme).toHaveBeenLastCalledWith('light')
+    expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled()
   })
 
   it('shows an error for an invalid email and does not save', async () => {
