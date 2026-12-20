@@ -167,7 +167,9 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: "rlig" 1, "calt" 1;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden turns the body into its own scroll box, which stops
+     position: sticky (the settings menu, for one) from sticking to the window. */
+  overflow-x: clip;
 }
 
 
