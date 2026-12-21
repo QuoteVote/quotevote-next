@@ -134,6 +134,41 @@ describe('PostActionList', () => {
       expect(skeletons).toHaveLength(3)
     })
 
+    it('shows only the skeletons while loading, not cards it already has (#87)', () => {
+      // Cards under the skeletons would jump up when the skeletons go.
+      const actions = [
+        {
+          _id: 'action1',
+          __typename: 'Comment' as const,
+          content: 'First',
+          created: '2024-01-01T00:00:00Z',
+          user: { _id: 'user1', username: 'user1', name: 'User 1' },
+        },
+      ]
+      const { rerender } = render(
+        <PostActionList
+          postActions={actions}
+          loading={true}
+          postUrl="/post/123"
+          refetchPost={mockRefetchPost}
+        />,
+      )
+
+      expect(screen.getAllByTestId('skeleton-loader')).toHaveLength(3)
+      expect(screen.queryByTestId('post-action-card-action1')).not.toBeInTheDocument()
+
+      rerender(
+        <PostActionList
+          postActions={actions}
+          loading={false}
+          postUrl="/post/123"
+          refetchPost={mockRefetchPost}
+        />,
+      )
+      expect(screen.queryAllByTestId('skeleton-loader')).toHaveLength(0)
+      expect(screen.getByTestId('post-action-card-action1')).toBeInTheDocument()
+    })
+
     it('does not render skeletons when not loading', () => {
       render(
         <PostActionList
