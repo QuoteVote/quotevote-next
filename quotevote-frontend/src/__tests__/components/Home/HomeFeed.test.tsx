@@ -127,16 +127,15 @@ describe("HomePager", () => {
 });
 
 describe("HomePostCard", () => {
-  it("shows a featured post with its label, topic, quote, author and approve and reject counts", () => {
+  it("shows a featured post with its topic, text, author and approve and reject counts", () => {
     render(<HomePostCard post={post(4)} topic="Housing" variant="featured" />);
     const card = screen.getByTestId("home-featured-card");
-    expect(within(card).getByText("Featured")).toBeInTheDocument();
     expect(within(card).getByText("#Housing")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: "Post 4" })).toHaveAttribute(
       "href",
       "/post/t/post-4/p4"
     );
-    expect(within(card).getByText("“Body of post 4”")).toBeInTheDocument();
+    expect(within(card).getByText("Body of post 4")).toBeInTheDocument();
     expect(within(card).getByText("Author 4")).toBeInTheDocument();
     expect(card).toHaveTextContent("Approvals:4");
     expect(card).toHaveTextContent("Rejections:1");
@@ -197,11 +196,23 @@ describe("HomePostCard", () => {
     expect(screen.getByRole("link", { name: "Post 1" })).toHaveAttribute("title", "Post 1");
   });
 
-  it("leaves the label and quote marks off a feed card", () => {
-    render(<HomePostCard post={post(4)} variant="feed" />);
-    const card = screen.getByTestId("home-post-card");
-    expect(within(card).queryByText("Featured")).not.toBeInTheDocument();
-    expect(within(card).getByText("Body of post 4")).toBeInTheDocument();
+  it("styles a featured card like a feed card, with no label, star or quote marks (#929)", () => {
+    render(
+      <>
+        <HomePostCard post={post(4)} topic="Housing" variant="feed" />
+        <HomePostCard post={post(4)} topic="Housing" variant="featured" />
+      </>
+    );
+    const feed = screen.getByTestId("home-post-card");
+    const featuredCard = screen.getByTestId("home-featured-card");
+    expect(within(featuredCard).queryByText("Featured")).not.toBeInTheDocument();
+    expect(featuredCard.querySelector("svg.lucide-star")).toBeNull();
+    expect(within(featuredCard).getByText("Body of post 4")).toBeInTheDocument();
+    // Same classes on the card and every part of it; only the bottom edge colour differs.
+    expect(featuredCard.className).toBe(feed.className);
+    const parts = (card: HTMLElement) =>
+      Array.from(card.querySelectorAll("*")).map((el) => el.getAttribute("class"));
+    expect(parts(featuredCard)).toEqual(parts(feed));
   });
 
   it("falls back to the username when the author has no name", () => {

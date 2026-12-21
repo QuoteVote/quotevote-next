@@ -5760,30 +5760,20 @@ p { line-height: 1.625; }
   transform: translate(-2px, -2px);
   box-shadow: 7px 7px 0 var(--shell-line);
 }
-.neo-brutalism .qv-home-card[data-variant="feed"] {
+.neo-brutalism .qv-home-card {
   background-color: var(--shell-surface);
-}
-.neo-brutalism .qv-home-card[data-variant="featured"] {
-  background-color: #d7f9e6;
-}
-.dark.neo-brutalism .qv-home-card[data-variant="featured"],
-.neo-brutalism.dark .qv-home-card[data-variant="featured"] {
-  background-color: var(--shell-green-tint);
 }
 .neo-brutalism .qv-home-glow {
   display: none;
 }
 
-/* Topic chip and Featured label */
+/* Topic chip */
 .neo-brutalism .qv-home-chip {
   border: 2px solid var(--shell-line);
   border-radius: 4px;
   background-color: var(--shell-green-soft);
   color: var(--shell-ink);
   font-weight: 700;
-}
-.neo-brutalism .qv-home-featured-label {
-  background-color: transparent;
 }
 
 /* Section bands: Featured posts and Most popular */
