@@ -263,3 +263,14 @@ export interface ComicStripProps {
   caption: string;
   panels: Omit<SceneProps, "size">[];
 }
+
+/** A suggested topic on the landing page and its posts in the last 24 hours (#933). */
+export interface LandingPopularTag {
+  _id: string;
+  title: string;
+  postCount: number;
+}
+
+export interface LandingPopularTagsData {
+  popularTags: LandingPopularTag[];
+}

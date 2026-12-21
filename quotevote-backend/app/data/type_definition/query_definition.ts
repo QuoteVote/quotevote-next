@@ -14,6 +14,8 @@ type Query {
 
   " Get all tags "
   tags(created: String, key: String, title: String, limit: Int): [Tag]
+  " Public topics with the most live posts in the last hours given (default 24), most first (#933) "
+  popularTags(hours: Int, limit: Int): [PopularTag!]!
 
   " Get a specific tag by ID "
   tag(tagId: String!): Tag
