@@ -7,6 +7,7 @@
 
 import type { ReactNode } from "react";
 import { AvatarEditor } from "@/components/AvatarEditor/AvatarEditor";
+import SettingsShell from "@/components/settings/SettingsShell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHasMounted } from "@/hooks/useMediaQuery";
 import { completeDraft, readAvatarQualities } from "@/lib/avatar";
@@ -27,22 +28,26 @@ export default function AvatarEditorPage(): ReactNode {
 
   if (!mounted || !userId || !username) {
     return (
-      <div className="py-6" aria-busy="true" aria-label="Loading the avatar editor">
-        <Skeleton className="mb-4 h-8 w-64" />
-        <Skeleton className="h-[520px] w-full rounded-[20px]" />
-      </div>
+      <SettingsShell active="avatar" hideMenuOnPhone>
+        <div aria-busy="true" aria-label="Loading the avatar editor">
+          <Skeleton className="mb-4 h-8 w-64" />
+          <Skeleton className="h-[520px] w-full rounded-[20px]" />
+        </div>
+      </SettingsShell>
     );
   }
 
   const avatar = userData.avatar as StoredAvatar;
   const initial = completeDraft(readAvatarQualities(avatar), username);
   return (
-    <AvatarEditor
-      key={userId}
-      initial={initial}
-      userId={userId}
-      username={username}
-      hasImageAvatar={isImageAvatar(avatar)}
-    />
+    <SettingsShell active="avatar" hideMenuOnPhone>
+      <AvatarEditor
+        key={userId}
+        initial={initial}
+        userId={userId}
+        username={username}
+        hasImageAvatar={isImageAvatar(avatar)}
+      />
+    </SettingsShell>
   );
 }
