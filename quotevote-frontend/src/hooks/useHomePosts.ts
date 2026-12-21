@@ -7,7 +7,12 @@ import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries
 import { useHomeFilters } from "@/hooks/useHomeFilters";
 import { createGraphQLVariables, extractPaginationData } from "@/lib/utils/pagination";
 import { safePostPath } from "@/lib/utils/homeDiscussions";
-import type { HomeFeaturedData, HomeFeaturedPost, HomePostsResult } from "@/types/home";
+import type {
+  HomeFeaturedData,
+  HomeFeaturedPost,
+  HomePostsResult,
+  UseHomeFiltersResult,
+} from "@/types/home";
 import type { PaginatedPostsListData } from "@/types/post";
 import type { Tag } from "@/types/components";
 
@@ -33,16 +38,28 @@ export function homeTotalPages(total: number, firstPageSize: number): number {
   return 1 + Math.ceil((total - firstPageSize) / HOME_PAGE_SIZE);
 }
 
-/** The featured posts with a safe link. Not shown while a search is running. */
-function useFeaturedList(q: string): { posts: HomeFeaturedPost[]; loading: boolean } {
+/**
+ * Whether a search or filter narrows the feed (#928). The sort order alone doesn't, since it
+ * only reorders the same posts.
+ */
+export function isHomeFeedFiltered(
+  filters: Pick<UseHomeFiltersResult, "q" | "from" | "to" | "following" | "tagId">
+): boolean {
+  return Boolean(filters.q || filters.from || filters.to || filters.following || filters.tagId);
+}
+
+/** The featured posts with a safe link. Not shown while a search or filter is active. */
+function useFeaturedList(filtered: boolean): { posts: HomeFeaturedPost[]; loading: boolean } {
   const { data, loading } = useQuery<HomeFeaturedData>(GET_FEATURED_POSTS, {
     variables: { limit: 3, offset: 0 },
     fetchPolicy: "cache-first",
     errorPolicy: "all",
-    skip: !!q,
+    skip: filtered,
   });
-  const posts = q ? [] : (data?.featuredPosts?.entities ?? []).filter((p) => safePostPath(p.url));
-  return { posts, loading: !q && loading };
+  const posts = filtered
+    ? []
+    : (data?.featuredPosts?.entities ?? []).filter((p) => safePostPath(p.url));
+  return { posts, loading: !filtered && loading };
 }
 
 /** The home page number, kept in the URL as `?page=`; filters reset it. */
@@ -71,7 +88,7 @@ export function useHomePage(): { page: number; setPage: (page: number) => void }
 export function useHomePosts(): HomePostsResult {
   const filters = useHomeFilters();
   const { page } = useHomePage();
-  const featured = useFeaturedList(filters.q);
+  const featured = useFeaturedList(isHomeFeedFiltered(filters));
   const firstPageSize = featured.posts.length > 0 ? HOME_FIRST_PAGE_WITH_FEATURED : HOME_PAGE_SIZE;
   const { limit, offset } = homePageWindow(page, firstPageSize);
   const { data, loading, error } = useQuery<PaginatedPostsListData>(GET_TOP_POSTS, {
@@ -111,7 +128,7 @@ export function useHomePosts(): HomePostsResult {
   };
 }
 
-/** The featured posts, shown on the first page unless a search is running. */
+/** The featured posts, shown on the first page unless a search or filter is active. */
 export function useHomeFeatured(): {
   posts: HomeFeaturedPost[];
   loading: boolean;
@@ -119,8 +136,9 @@ export function useHomeFeatured(): {
 } {
   const filters = useHomeFilters();
   const { page } = useHomePage();
-  const visible = page === 1 && !filters.q;
-  const { posts, loading } = useFeaturedList(filters.q);
+  const filtered = isHomeFeedFiltered(filters);
+  const visible = page === 1 && !filtered;
+  const { posts, loading } = useFeaturedList(filtered);
   return { posts: visible ? posts : [], loading, visible };
 }
 

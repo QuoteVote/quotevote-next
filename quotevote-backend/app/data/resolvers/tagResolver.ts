@@ -38,6 +38,17 @@ export interface TagArgs {
   tagId: string;
 }
 
+const POPULAR_TAGS_DEFAULT_HOURS = 24;
+const POPULAR_TAGS_MAX_HOURS = 168;
+const POPULAR_TAGS_DEFAULT_LIMIT = 5;
+const POPULAR_TAGS_MAX_LIMIT = 20;
+
+/** A whole number from `value`, kept between `min` and `max`, or `fallback` when missing. */
+function clampInt(value: number | null | undefined, fallback: number, min: number, max: number) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(Math.max(Math.trunc(value), min), max);
+}
+
 export interface TagsArgs {
   limit?: number;
   created?: string;
@@ -124,6 +135,47 @@ export const tagResolver = {
       });
 
       return tags.map(toCommonTag);
+    },
+
+    /**
+     * Public topics ranked by their live posts created in the last `hours` (#933): the most
+     * posts first, ties by title. Private and restricted topics never appear, and topics with
+     * no recent posts are left out. Counts use the same live-post rule as the posts feed.
+     */
+    popularTags: async (
+      _parent: unknown,
+      args: Common.PopularTagsArgs,
+      context: GraphQLContext
+    ): Promise<Common.PopularTag[]> => {
+      const hours = clampInt(args.hours, POPULAR_TAGS_DEFAULT_HOURS, 1, POPULAR_TAGS_MAX_HOURS);
+      const limit = clampInt(args.limit, POPULAR_TAGS_DEFAULT_LIMIT, 1, POPULAR_TAGS_MAX_LIMIT);
+      const since = new Date(Date.now() - hours * 60 * 60 * 1000);
+
+      const counts = await context.prisma.post.groupBy({
+        by: ['tagId'],
+        where: { deleted: { not: true }, created: { gte: since } },
+        _count: { _all: true },
+      });
+      if (counts.length === 0) return [];
+
+      const tags = await context.prisma.tag.findMany({
+        where: { id: { in: counts.map((c) => c.tagId) } },
+        select: { id: true, title: true, privacy: true },
+      });
+      // Filtered here, not in the query: legacy topics may have no `privacy` field at all.
+      const publicTitles = new Map(
+        tags.filter((t) => (t.privacy ?? 'public') === 'public').map((t) => [t.id, t.title])
+      );
+
+      return counts
+        .filter((c) => publicTitles.has(c.tagId))
+        .map((c) => ({
+          _id: c.tagId,
+          title: publicTitles.get(c.tagId) as string,
+          postCount: c._count._all,
+        }))
+        .sort((a, b) => b.postCount - a.postCount || a.title.localeCompare(b.title))
+        .slice(0, limit);
     },
   },
 
