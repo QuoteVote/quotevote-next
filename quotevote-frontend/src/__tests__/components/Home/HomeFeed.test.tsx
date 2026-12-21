@@ -5,7 +5,7 @@ import { HomeFeedBar } from "@/components/Home/HomeFeedBar";
 import { HomePager, pageItems } from "@/components/Home/HomePager";
 import { homeTotalPages, isHomeFeedFiltered } from "@/hooks/useHomePosts";
 import { HomePostCard } from "@/components/Home/HomePostCard";
-import { HomePostGrid } from "@/components/Home/HomePostGrid";
+import { HomePostGrid, postDate } from "@/components/Home/HomePostGrid";
 import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
 import { STANDARD_POST_CARD_THEME } from "@/lib/constants/postCardTheme";
 import { quickRangeDates, QUICK_RANGES } from "@/lib/utils/homeDates";
@@ -226,6 +226,22 @@ describe("HomePostCard", () => {
   });
 });
 
+describe("postDate", () => {
+  // Local times, so the result doesn't depend on the machine's time zone.
+  it.each([
+    [new Date(2026, 11, 8, 13, 30), "12/8/26 @ 1:30PM"],
+    [new Date(2026, 9, 11, 20, 44), "10/11/26 @ 8:44PM"],
+    [new Date(2026, 8, 30, 21, 9), "9/30/26 @ 9:09PM"],
+    [new Date(2026, 0, 2, 0, 5), "1/2/26 @ 12:05AM"],
+  ])("writes %s as %s (#931)", (date, expected) => {
+    expect(postDate(date.toISOString())).toBe(expected);
+  });
+
+  it("is empty without a date", () => {
+    expect(postDate(null)).toBe("");
+  });
+});
+
 describe("HomePostGrid", () => {
   it("asks for six posts on the first page when featured posts sit above them", () => {
     render(<HomePostGrid />);
@@ -274,7 +290,7 @@ describe("HomePostGrid", () => {
   it("puts the date above each card on Latest", () => {
     render(<HomePostGrid />);
     expect(screen.getAllByTestId("home-post-card")).toHaveLength(3);
-    expect(screen.getAllByText(/Dec 6, 2026 · /)).toHaveLength(3);
+    expect(screen.getAllByText(/^12\/6\/26 @ \d{1,2}:\d{2}(AM|PM)$/)).toHaveLength(3);
     expect(screen.queryByRole("heading", { name: "Most popular" })).not.toBeInTheDocument();
   });
 
