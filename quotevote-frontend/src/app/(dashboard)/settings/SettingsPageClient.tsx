@@ -4,7 +4,7 @@ import { useState, useCallback, useEffect, useSyncExternalStore } from 'react'
 import type { FormEvent } from 'react'
 import Link from 'next/link'
 import { useMutation } from '@apollo/client/react'
-import { Check, ChevronRight, Loader2 } from 'lucide-react'
+import { Check, ChevronRight, Loader2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { AccessField } from '@/components/Access/AccessField'
@@ -34,6 +34,7 @@ const noopSubscribe = () => () => {}
  * About and banner are edited from the profile (Edit profile). Sign out lives
  * in the account menu. The password is changed from Account, in its own dialog.
  * The email is shown but can't be changed for now (the API refuses it too).
+ * Delete account is shown but turned off until account deletion is built (#576).
  */
 export default function SettingsPageClient() {
   const userData = useAppStore((state) => state.user.data) as SettingsUserData | undefined
@@ -171,9 +172,31 @@ export default function SettingsPageClient() {
                   />
                 </div>
               </SettingsRow>
-              <SettingsRow title="Password" description="Change the password you sign in with." last>
+              <SettingsRow title="Password" description="Change the password you sign in with.">
                 <div className="flex sm:justify-end">
                   <ChangePasswordDialog userId={userId} username={username} />
+                </div>
+              </SettingsRow>
+              <SettingsRow
+                title="Delete account"
+                description="Permanently close your account and remove your personal data."
+                last
+              >
+                <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                  {/* Off until account deletion is built (#576); nothing is sent. */}
+                  <button
+                    type="button"
+                    disabled
+                    aria-describedby="settings-delete-account-hint"
+                    data-testid="settings-delete-account"
+                    className="qv-auth-btn inline-flex items-center gap-2 border-[#d92d20]! px-4! text-[#b42318]! disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#ff8a80]!"
+                  >
+                    <Trash2 className="size-4" aria-hidden="true" />
+                    Delete account
+                  </button>
+                  <p id="settings-delete-account-hint" className="qv-auth-hint m-0 font-semibold">
+                    Account deletion isn&apos;t available yet.
+                  </p>
                 </div>
               </SettingsRow>
             </section>
