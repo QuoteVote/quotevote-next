@@ -3,7 +3,7 @@ import { useQuery } from "@apollo/client/react";
 import { FeaturedBand } from "@/components/Home/FeaturedBand";
 import { HomeFeedBar } from "@/components/Home/HomeFeedBar";
 import { HomePager, pageItems } from "@/components/Home/HomePager";
-import { homeTotalPages } from "@/hooks/useHomePosts";
+import { homeTotalPages, isHomeFeedFiltered } from "@/hooks/useHomePosts";
 import { HomePostCard } from "@/components/Home/HomePostCard";
 import { HomePostGrid } from "@/components/Home/HomePostGrid";
 import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
@@ -221,6 +221,12 @@ describe("HomePostGrid", () => {
     expect(topPostsVariables()).toMatchObject({ limit: 6, offset: 0, interactions: false });
   });
 
+  it("asks for nine posts on the first page while a filter hides the featured posts (#928)", () => {
+    mockSearch = "following=true";
+    render(<HomePostGrid />);
+    expect(topPostsVariables()).toMatchObject({ limit: 9, offset: 0, friendsOnly: true });
+  });
+
   it("asks for nine posts on the first page when there are no featured posts", () => {
     featured = [];
     render(<HomePostGrid />);
@@ -322,6 +328,44 @@ describe("FeaturedBand", () => {
     featured = [];
     render(<FeaturedBand />);
     expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["following=true"],
+    ["tag=t1"],
+    ["from=2026-12-01"],
+    ["to=2026-12-20"],
+    ["q=parking&following=true"],
+  ])("stays off while a filter is active (%s) (#928)", (search) => {
+    mockSearch = search;
+    render(<FeaturedBand />);
+    expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+    expect(
+      (useQuery as unknown as jest.Mock).mock.calls.find(([doc]) => doc === GET_FEATURED_POSTS)?.[1]
+    ).toMatchObject({ skip: true });
+  });
+
+  it("stays on when only the sort order changes (#928)", () => {
+    mockSearch = "interactions=true";
+    render(<FeaturedBand />);
+    expect(screen.getByTestId("home-featured")).toBeInTheDocument();
+  });
+});
+
+describe("isHomeFeedFiltered", () => {
+  const none = { q: "", from: "", to: "", following: false, tagId: "" };
+
+  it("is false for the plain feed", () => {
+    expect(isHomeFeedFiltered(none)).toBe(false);
+  });
+
+  it("is true for each search or filter, and stays true until all are cleared", () => {
+    expect(isHomeFeedFiltered({ ...none, q: "parking" })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, following: true })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, tagId: "t1" })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, from: "2026-12-01" })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, to: "2026-12-20" })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, q: "parking", following: true })).toBe(true);
   });
 });
 
