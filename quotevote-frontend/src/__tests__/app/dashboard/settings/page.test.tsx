@@ -173,6 +173,18 @@ describe('Settings Page (#536: account and app preferences only)', () => {
     expect(screen.queryByLabelText('Current password')).not.toBeInTheDocument()
   })
 
+  it('shows Delete account under Account, turned off until deletion is built', () => {
+    render(<SettingsPageClient />, { mocks: [getUserMock] })
+    const account = screen.getByRole('region', { name: 'Account' })
+    const button = within(account).getByRole('button', { name: /delete account/i })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAccessibleDescription("Account deletion isn't available yet.")
+    fireEvent.click(button)
+    // Nothing opens and the form stays clean.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('All changes saved')
+  })
+
   it('keeps Save disabled until something changes', () => {
     render(<SettingsPageClient />, { mocks: [getUserMock] })
     expect(screen.getByRole('button', { name: /save changes/i })).toBeDisabled()
