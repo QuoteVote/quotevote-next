@@ -1,7 +1,7 @@
 import { render, screen, within } from "@/__tests__/utils/test-utils";
 import userEvent from "@testing-library/user-event";
 import { LandingPage } from "@/app/components/Landing/LandingPage";
-import { GET_TAG, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
+import { GET_TAG, GET_TOP_POSTS, POPULAR_TAGS_QUERY } from "@/graphql/queries";
 import { createGraphQLVariables } from "@/lib/utils/pagination";
 
 let mockSearch = "";
@@ -51,25 +51,15 @@ const postsMock = (searchKey: string, entities: unknown[]) => ({
   },
 });
 
-const mocks = (searchKey = "") => [
+const POPULAR = [
+  { _id: "t1", title: "Housing", postCount: 3 },
+  { _id: "t2", title: "Climate", postCount: 1 },
+];
+
+const mocks = (searchKey = "", popular: unknown[] = POPULAR) => [
   {
-    request: { query: TAGS_QUERY, variables: { limit: 5 } },
-    result: {
-      data: {
-        tags: [
-          {
-            _id: "t1",
-            creatorId: "u1",
-            adminIds: [],
-            allowedUserIds: [],
-            privacy: "public",
-            title: "Housing",
-            url: "/housing",
-            description: "",
-          },
-        ],
-      },
-    },
+    request: { query: POPULAR_TAGS_QUERY, variables: { hours: 24, limit: 5 } },
+    result: { data: { popularTags: popular } },
   },
   postsMock(searchKey, [
     post("p1", "Turning empty offices into homes", 46, 13),
@@ -250,6 +240,20 @@ describe("Landing page (guests at /)", () => {
       expect(document.querySelector('a[href^="javascript" i], a[href^="data" i]')).toBeNull();
     }
   );
+
+  it("suggests the popular topics in their order, all in purple (#933)", async () => {
+    render(<LandingPage />, { mocks: mocks() });
+    const row = await screen.findByRole("group", { name: "Popular topics" });
+    const pills = within(row).getAllByRole("button");
+    expect(pills.map((b) => b.textContent)).toEqual(["# Housing", "# Climate"]);
+    for (const pill of pills) expect(pill).toHaveClass("qv-pub-chip-purple");
+  });
+
+  it("leaves the topic row out when no topic had posts in the last day (#933)", async () => {
+    render(<LandingPage />, { mocks: mocks("", []) });
+    await screen.findByText("Turning empty offices into homes");
+    expect(screen.queryByRole("group", { name: "Popular topics" })).not.toBeInTheDocument();
+  });
 
   it("starts the search from ?q=, as the 404 search sends it", () => {
     mockSearch = "q=transit";

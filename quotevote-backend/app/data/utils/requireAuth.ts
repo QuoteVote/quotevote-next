@@ -37,6 +37,7 @@ const PUBLIC_QUERIES: readonly string[] = [
   'getUserFollowInfo',
   'tag',
   'tags',
+  'popularTags',
   'searchUser',
 ] as const;
 

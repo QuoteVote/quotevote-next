@@ -2,6 +2,13 @@ export const CommonDefinitions = `
   scalar DateTime
   scalar ObjectId
 
+  " A public topic and how many live posts it got in the period asked for (#933) "
+  type PopularTag {
+    _id: String!
+    title: String!
+    postCount: Int!
+  }
+
   " Where a member stands with the Terms of Service (#723) "
   type TermsStatus {
     currentVersion: String!
