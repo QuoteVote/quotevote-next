@@ -174,8 +174,9 @@ Settings:
 | `BACKUP_PASSPHRASE` | Encrypts the archive. Required: the job refuses to run without it, so it never writes an unencrypted copy. |
 | `BACKUP_DIR` | Where the files go. Default `/backups`. Mount storage here that outlives the container, such as a volume, or the files are lost when the run ends. |
 | `BACKUP_KEEP_DAYS` | Backups older than this are removed after a good run. Default `14`. |
+| `BACKUP_ALERT_EMAILS` | Maintainers to email when a run fails, separated by commas. Optional. Also needs `SENDGRID_API_KEY` and `SENDGRID_SENDER_EMAIL`. |
 
-A failed run exits with 1, so the scheduler shows it as failed. The same image runs a restore test against a separate, empty database:
+A failed run exits with 1, so the scheduler shows it as failed. With `BACKUP_ALERT_EMAILS` set, it also emails each maintainer separately with the time the run started, the database name and the reason. The email never includes the connection string, the passphrase or any backup contents, and a reason that quotes a database address or a password has it replaced. A missing `DATABASE_URL` or `BACKUP_PASSPHRASE` is alerted the same way. If the alert can't be sent, the job's log says so and the run still exits with 1. The same image runs a restore test against a separate, empty database:
 
 ```bash
 docker run --rm -e RESTORE_DATABASE_URL=<empty database> -e BACKUP_PASSPHRASE=<passphrase> \
