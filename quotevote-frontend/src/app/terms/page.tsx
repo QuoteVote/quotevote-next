@@ -154,7 +154,7 @@ export default function TermsPage() {
         <h2 className="pt-6 text-xl font-semibold tracking-tight">{"16. Changes to These Terms"}</h2>
         <p className="leading-7">{"We may update these Terms to reflect changes in the service, applicable law, or our operational practices."}</p>
         <p className="leading-7">{"The current version and its effective date will be available on Quote.Vote, and we will keep prior versions available for reference."}</p>
-        <p className="leading-7">{"We will give at least 30 days' notice of material changes by email to the address on your account and by a notice on Quote.Vote. For material changes, we will ask you to accept the updated Terms when you next sign in. If you do not accept them, you may close your account under Section 7, and the previous Terms will continue to apply to you until your account is closed."}</p>
+        <p className="leading-7">{"We will provide any advance notice required by applicable law. For material changes, we will show you the updated Terms and ask you to accept them when you next sign in after the new version takes effect. If you do not accept them, you may close your account under Section 7, and the previous Terms will continue to apply to you until your account is closed."}</p>
         <p className="leading-7">{"Changes to these Terms do not apply to disputes that arose before the change took effect."}</p>
         <h2 className="pt-6 text-xl font-semibold tracking-tight">{"17. Governing Law, Disputes, and General Provisions"}</h2>
         <p className="leading-7">{"These Terms are governed by the laws of the State of Delaware, United States, without regard to its conflict-of-laws rules, except where applicable law requires otherwise."}</p>
