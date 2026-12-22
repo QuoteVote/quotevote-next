@@ -47,11 +47,22 @@ describe('model index run (#716)', () => {
     }
   });
 
-  it('covers messages, posts, users and rosters without the GraphQL schema loaded (#169)', () => {
+  it('covers every collection the switch doc lists, without the GraphQL schema loaded (#169)', () => {
     const collections = registeredIndexSources().map((s) => s.collection);
-    for (const name of ['messages', 'posts', 'users', 'rosters']) {
+    for (const name of [
+      'messages',
+      'posts',
+      'users',
+      'rosters',
+      'votes',
+      'messagerooms',
+      'presences',
+      'typings',
+    ]) {
       expect(collections).toContain(name);
     }
+    const typings = registeredIndexSources().find((s) => s.collection === 'typings');
+    expect(typings?.indexes).toContainEqual([{ expiresAt: 1 }, { expireAfterSeconds: 0 }]);
     const posts = registeredIndexSources().find((s) => s.collection === 'posts');
     expect(posts?.indexes.map(([key]) => key)).toContainEqual({ title: 'text', text: 'text' });
   });
