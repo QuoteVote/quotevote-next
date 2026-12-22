@@ -1,10 +1,11 @@
 /**
- * Types for the batched role lookups behind `User.isModerator` and
+ * Types for the batched role lookups behind `User.admin`, `User.isModerator` and
  * `User.isInviteApprover` (#616). See app/data/utils/staffRoleLoader.ts.
  */
 
-/** A user's staff role flags other than admin. */
+/** A user's staff role flags. */
 export interface StaffRoleFlags {
+  admin: boolean;
   isModerator: boolean;
   isInviteApprover: boolean;
 }

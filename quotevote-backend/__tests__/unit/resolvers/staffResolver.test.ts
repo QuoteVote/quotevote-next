@@ -1,6 +1,7 @@
-import { GraphQLError } from 'graphql';
+import { GraphQLError, graphql } from 'graphql';
 import { Prisma } from '@prisma/client';
 import { staffResolver } from '~/data/resolvers/staffResolver';
+import { schema } from '~/data/schema';
 import type { GraphQLContext } from '~/types/graphql';
 
 jest.mock('~/data/utils/logger', () => ({
@@ -37,6 +38,7 @@ function buildContext(user: Viewer) {
   const prisma = {
     user: {
       findUnique: jest.fn(),
+      findFirst: jest.fn().mockResolvedValue(null),
       findMany: jest.fn().mockResolvedValue([]),
     },
     staffAction: {
@@ -345,9 +347,15 @@ describe('staffResolver (#616 part 2)', () => {
     >[0];
 
     it('shows a user their own roles from the request user', async () => {
-      const self = { _id: targetId, isModerator: true, isInviteApprover: false } as Viewer;
+      const self = {
+        _id: targetId,
+        admin: true,
+        isModerator: true,
+        isInviteApprover: false,
+      } as Viewer;
       const { context, prisma } = buildContext(self);
 
+      await expect(staffResolver.User.admin(profile, {}, context)).resolves.toBe(true);
       await expect(staffResolver.User.isModerator(profile, {}, context)).resolves.toBe(true);
       await expect(staffResolver.User.isInviteApprover(profile, {}, context)).resolves.toBe(false);
       expect(prisma.user.findUnique).not.toHaveBeenCalled();
@@ -356,13 +364,15 @@ describe('staffResolver (#616 part 2)', () => {
     it("shows an admin another user's roles from the database", async () => {
       const { context, prisma } = buildContext(ADMIN);
       prisma.user.findMany.mockResolvedValue([
-        { id: targetId, isModerator: true, isInviteApprover: false },
+        { id: targetId, isAdmin: true, isModerator: true, isInviteApprover: false },
       ]);
 
+      await expect(staffResolver.User.admin(profile, {}, context)).resolves.toBe(true);
       await expect(staffResolver.User.isModerator(profile, {}, context)).resolves.toBe(true);
+      expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
       expect(prisma.user.findMany).toHaveBeenCalledWith({
         where: { id: { in: [targetId] } },
-        select: { id: true, isModerator: true, isInviteApprover: true },
+        select: { id: true, isAdmin: true, isModerator: true, isInviteApprover: true },
       });
     });
 
@@ -434,10 +444,61 @@ describe('staffResolver (#616 part 2)', () => {
     it("hides other users' roles from members, staff without admin and guests", async () => {
       for (const viewer of [MEMBER, MODERATOR, null]) {
         const { context, prisma } = buildContext(viewer);
+        await expect(staffResolver.User.admin(profile, {}, context)).resolves.toBeNull();
         await expect(staffResolver.User.isModerator(profile, {}, context)).resolves.toBeNull();
         await expect(staffResolver.User.isInviteApprover(profile, {}, context)).resolves.toBeNull();
         expect(prisma.user.findUnique).not.toHaveBeenCalled();
         expect(prisma.user.findMany).not.toHaveBeenCalled();
+      }
+    });
+  });
+
+  describe('roles on the public user query', () => {
+    // `user` reads public profile fields only, without the role flags, so the
+    // role fields must come from the viewer or the database, not from that record.
+    const profileRecord = (id: string, username: string) => ({
+      id,
+      username,
+      name: username,
+      accountStatus: 'active',
+    });
+    const ROLES_QUERY = `query { user(username: "admin") { admin isModerator isInviteApprover } }`;
+
+    async function readProfile(viewer: Viewer, record: ReturnType<typeof profileRecord>) {
+      const { context, prisma } = buildContext(viewer);
+      prisma.user.findFirst.mockResolvedValue(record);
+      prisma.user.findMany.mockResolvedValue([
+        { id: adminId, isAdmin: true, isModerator: false, isInviteApprover: false },
+      ]);
+      const result = await graphql({ schema, source: ROLES_QUERY, contextValue: context });
+      expect(result.errors).toBeUndefined();
+      return result.data?.user;
+    }
+
+    it('shows an admin their own admin role', async () => {
+      await expect(readProfile(ADMIN, profileRecord(adminId, 'admin'))).resolves.toEqual({
+        admin: true,
+        isModerator: false,
+        isInviteApprover: false,
+      });
+    });
+
+    it("shows an admin another admin's role", async () => {
+      const otherAdmin = { _id: otherAdminId, username: 'other', admin: true } as Viewer;
+      await expect(readProfile(otherAdmin, profileRecord(adminId, 'admin'))).resolves.toEqual({
+        admin: true,
+        isModerator: false,
+        isInviteApprover: false,
+      });
+    });
+
+    it("hides an admin's role from members and guests", async () => {
+      for (const viewer of [MEMBER, null]) {
+        await expect(readProfile(viewer, profileRecord(adminId, 'admin'))).resolves.toEqual({
+          admin: null,
+          isModerator: null,
+          isInviteApprover: null,
+        });
       }
     });
   });
