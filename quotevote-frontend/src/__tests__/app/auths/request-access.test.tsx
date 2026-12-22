@@ -63,6 +63,22 @@ describe("RequestAccessPageContent", () => {
       expect(screen.getByRole("button", { name: "Request Invite" })).toBeInTheDocument();
     });
 
+    it("keeps the email input at least 52px tall and non-collapsing in the stacked mobile layout", () => {
+      render(<RequestAccessPageContent />);
+      const input = screen.getByLabelText("Email address");
+      expect(input).toHaveClass("min-h-[52px]", "shrink-0", "w-full");
+      // flex-1 (basis 0) must only apply side by side; in a column it collapses the height
+      expect(input).not.toHaveClass("flex-1");
+      expect(input).toHaveClass("sm:flex-1");
+    });
+
+    it("describes the team artwork", () => {
+      render(<RequestAccessPageContent />);
+      expect(
+        screen.getByRole("img", { name: /soccer team plans together.*avatars/i })
+      ).toBeInTheDocument();
+    });
+
     it("shows the sign-in reason when the visitor was redirected here", () => {
       (useSearchParams as jest.Mock).mockReturnValue({
         get: (key: string) => (key === "from" ? "/post/1" : null),
