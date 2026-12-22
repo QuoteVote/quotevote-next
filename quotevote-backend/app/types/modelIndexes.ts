@@ -38,6 +38,11 @@ export interface IndexPlan {
   conflicts: IndexConflict[];
   /** Already there as declared. */
   present: number;
+  /**
+   * Declared text indexes left alone because the collection already has another text
+   * index. MongoDB allows one per collection, and 2.0 doesn't run `$text` queries.
+   */
+  otherText: { declared: DeclaredIndex; existing: ExistingIndex }[];
 }
 
 /** A model's collection and `schema.indexes()`, as Mongoose returns them. */

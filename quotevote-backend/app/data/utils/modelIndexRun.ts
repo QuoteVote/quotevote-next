@@ -65,6 +65,10 @@ export function describePlan(plan: IndexPlan): string[] {
   return [
     `${plan.present} declared indexes already in place.`,
     ...plan.missing.map((i) => `missing: ${describeIndex(i)}`),
+    ...plan.otherText.map(
+      ({ declared, existing }) =>
+        `kept: ${describeIndex(declared)} not built, the collection already has the text index ${existing.name} (one per collection)`
+    ),
     ...plan.ttl.map((i) => `needs TTL (collMod): ${describeIndex(i)}`),
     ...plan.conflicts.map((c) => `CONFLICT: ${describeConflict(c)}`),
   ];
