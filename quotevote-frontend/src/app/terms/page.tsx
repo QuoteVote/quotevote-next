@@ -12,8 +12,8 @@ export default function TermsPage() {
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
       <article className="space-y-5 text-base text-foreground">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{"Quote.Vote Terms of Service"}</h1>
-        <p className="leading-7"><strong>{"Effective date:"}</strong>{" [EFFECTIVE DATE]"}</p>
-        <p className="leading-7"><strong>{"Last updated:"}</strong>{" [EFFECTIVE DATE]"}</p>
+        <p className="leading-7"><strong>{"Effective date:"}</strong>{" December 25, 2026"}</p>
+        <p className="leading-7"><strong>{"Last updated:"}</strong>{" December 25, 2026"}</p>
         <p className="leading-7"><strong>{"Contact:"}</strong>{" "}<a href="mailto:admin@quote.vote" className="underline underline-offset-2">{"admin@quote.vote"}</a></p>
         <h2 className="pt-6 text-xl font-semibold tracking-tight">{"Welcome to Quote.Vote"}</h2>
         <p className="leading-7">{"Quote.Vote is a platform for thoughtful, text-based discussion. It allows people to share written material, select specific passages, express structured opinions, provide supporting information, and discuss ideas with others."}</p>
