@@ -206,7 +206,8 @@ export default function PrivacyPage() {
         <h2 className="pt-6 text-xl font-semibold tracking-tight">{"18. Changes to This Privacy Notice"}</h2>
         <p className="leading-7">{"We may revise this Notice when our services, infrastructure, information practices, or legal obligations change."}</p>
         <p className="leading-7">{"We will post the revised Notice on this page and update the effective date at the top. We will keep prior versions available on request."}</p>
-        <p className="leading-7">{"If we make material changes, we will notify account holders by email or by a prominent notice in the service before the changes take effect. Where required by applicable law, we will obtain consent before materially changing how previously collected personal information is processed."}</p>
+        <p className="leading-7">{"If we make material changes, we will notify account holders by email or by a prominent notice in the service before the changes take effect. An in-service notice may appear when you sign in."}</p>
+        <p className="leading-7">{"If we require you to accept revised Terms of Service, we may ask you to review and accept those Terms the next time you sign in. Where applicable law requires consent before we materially change how we process previously collected personal information, we will ask for that consent separately before making the change."}</p>
         <h2 className="pt-6 text-xl font-semibold tracking-tight">{"19. Contact"}</h2>
         <p className="leading-7">{"Questions, concerns, complaints, and requests concerning privacy may be directed to:"}</p>
         <p className="leading-7"><strong>{"Quote.Vote"}</strong><br />{"Operated by Quote Dot Vote, PBC"}<br />{"Email: "}<a href="mailto:admin@quote.vote" className="underline underline-offset-2">{"admin@quote.vote"}</a><br />{"Website: "}<a href="https://quote.vote" className="underline underline-offset-2">{"https://quote.vote"}</a></p>
