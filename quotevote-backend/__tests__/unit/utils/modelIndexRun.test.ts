@@ -79,6 +79,7 @@ describe('model index run (#716)', () => {
       },
     ],
     conflicts: [],
+    otherText: [],
   };
 
   it('describes the plan with names only', () => {
@@ -86,6 +87,29 @@ describe('model index run (#716)', () => {
       '3 declared indexes already in place.',
       'missing: things.name_1',
       'needs TTL (collMod): things.at_1 (ttl 60s)',
+    ]);
+  });
+
+  it('reports a text index it leaves alone because another one is there', () => {
+    const kept: IndexPlan = {
+      ...plan,
+      missing: [],
+      ttl: [],
+      otherText: [
+        {
+          declared: {
+            collection: 'posts',
+            fields: { title: 'text', text: 'text' },
+            unique: false,
+            sparse: false,
+          },
+          existing: { name: 'content_text', key: { _fts: 'text', _ftsx: 1 } },
+        },
+      ],
+    };
+    expect(describePlan(kept)).toEqual([
+      '3 declared indexes already in place.',
+      'kept: posts.title_text_text_text not built, the collection already has the text index content_text (one per collection)',
     ]);
   });
 
