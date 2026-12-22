@@ -6,9 +6,9 @@
 | ------------------------ | --------------------------------------------------------------------------- |
 | Current version string   | `quotevote-backend/app/data/utils/termsPolicy.ts` (`CURRENT_TERMS_VERSION`) |
 | Content digest (SHA-256) | Same file (`CURRENT_TERMS_HASH`)                                             |
-| Published Terms text     | Follows #568 (frontend `termsSource.txt` + contract test land there)        |
+| Published Terms text     | `quotevote-frontend/src/app/terms/page.tsx`, hashed as saved                 |
 
-When Terms text changes (with #568): update the published source, recompute the SHA-256 hex digest, bump `CURRENT_TERMS_VERSION` and `CURRENT_TERMS_HASH` in both packages, then re-run the frontend contract test.
+When the Terms page changes: recompute its SHA-256 (`shasum -a 256 quotevote-frontend/src/app/terms/page.tsx`), set `CURRENT_TERMS_VERSION` to the new effective date and `CURRENT_TERMS_HASH` to the digest in both packages (`termsPolicy.ts` and `quotevote-frontend/src/lib/constants/terms.ts`), then run `src/__tests__/foundation/termsVersion.test.ts`. It fails until the page, the version and both packages agree. For a material change, also set `TERMS_REACCEPTANCE` so existing members accept again.
 
 The server never trusts a client-supplied hash or timestamp. It only accepts `acceptedTermsVersion === CURRENT_TERMS_VERSION` and stores the server constants.
 

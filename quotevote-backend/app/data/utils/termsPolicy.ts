@@ -13,14 +13,14 @@
  */
 
 /** Effective-date style version string for the current published Terms. */
-export const CURRENT_TERMS_VERSION = '2026-10-15';
+export const CURRENT_TERMS_VERSION = '2026-12-25';
 
 /**
- * SHA-256 (hex) of the published Terms source text (UTF-8, including trailing
- * newline). Keep in sync with the frontend contract test when #568 lands.
+ * SHA-256 (hex) of the published Terms source, quotevote-frontend/src/app/terms/page.tsx
+ * as saved. The frontend's termsVersion.test.ts checks both packages against it.
  */
 export const CURRENT_TERMS_HASH =
-  '580e4c35fdc769eecadbc09737aba93059e869f1ff9bdf580ff46f58435bd5b0';
+  '0eb9ef1018240abce3273bbec5b9178694e7ec80ac9b53560d1fa0d0b490d35a';
 
 /**
  * Returns true when the client-submitted version matches the current policy.
