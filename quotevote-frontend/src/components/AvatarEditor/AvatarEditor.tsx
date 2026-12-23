@@ -113,7 +113,7 @@ export function AvatarEditor({
   const saveLabel = saving ? "Saving…" : "Save avatar";
 
   return (
-    <div className="avatar-editor -mx-4 pb-[calc(96px+env(safe-area-inset-bottom))] lg:mx-0 lg:pt-6 lg:pb-14">
+    <div className="avatar-editor -mx-4 pb-[calc(96px+env(safe-area-inset-bottom))] lg:mx-0 lg:pb-14">
       {/* Phone header */}
       <div className="flex h-14 items-center justify-between border-b border-[var(--ae-line)] bg-[var(--ae-surface)] pr-3 pl-1.5 lg:hidden">
         <button

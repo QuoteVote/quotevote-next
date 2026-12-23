@@ -470,11 +470,10 @@ export function DashboardShell({
           // are their own pages, and Messages stays one tap away in the main nav.
           <div
             className={cn(
-              'mx-auto min-w-0 px-4',
-              // The avatar editor (#656) uses a two-column layout on desktop. The other
-              // profile and settings pages (redesign) set their own widths, and the
+              // Profile and settings pages set their own widths: the settings menu
+              // (Settings, Edit profile, Avatar) sits against the left edge, and the
               // profile banner runs edge to edge.
-              /^\/profile\/[^/]+\/avatar\/?$/.test(pathname) ? 'max-w-[1232px]' : 'max-w-none px-0',
+              'mx-auto min-w-0 max-w-none px-0',
             )}
           >
             {children}

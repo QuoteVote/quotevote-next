@@ -52,10 +52,7 @@ function mockContext(user: GraphQLContext['user'] = null): GraphQLContext {
   } as GraphQLContext;
 }
 
-function stubReturnedPost(
-  ctx: GraphQLContext,
-  overrides: Record<string, unknown> = {}
-): void {
+function stubReturnedPost(ctx: GraphQLContext, overrides: Record<string, unknown> = {}): void {
   const record = {
     id: postId,
     userId,
@@ -124,7 +121,10 @@ describe('postsResolver', () => {
       const followedId = '507f1f77bcf86cd799439099';
 
       it('restricts results to posts from followed users', async () => {
-        const ctx = mockContext({ _id: userId, _followingId: [followedId] } as unknown as GraphQLContext['user']);
+        const ctx = mockContext({
+          _id: userId,
+          _followingId: [followedId],
+        } as unknown as GraphQLContext['user']);
         (ctx.prisma.post.count as jest.Mock).mockResolvedValue(0);
         (ctx.prisma.post.findMany as jest.Mock).mockResolvedValue([]);
 
@@ -135,7 +135,10 @@ describe('postsResolver', () => {
       });
 
       it('returns an empty page without querying when the viewer follows nobody', async () => {
-        const ctx = mockContext({ _id: userId, _followingId: [] } as unknown as GraphQLContext['user']);
+        const ctx = mockContext({
+          _id: userId,
+          _followingId: [],
+        } as unknown as GraphQLContext['user']);
 
         const result = await postsResolver.Query.posts(null, { friendsOnly: true }, ctx);
 
@@ -263,11 +266,7 @@ describe('postsResolver', () => {
         (ctx.prisma.post.count as jest.Mock).mockResolvedValue(0);
         (ctx.prisma.post.findMany as jest.Mock).mockResolvedValue([]);
 
-        const result = await postsResolver.Query[query](
-          null,
-          { limit: 100000, offset: -5 },
-          ctx
-        );
+        const result = await postsResolver.Query[query](null, { limit: 100000, offset: -5 }, ctx);
 
         expect(ctx.prisma.post.findMany).toHaveBeenCalledWith(
           expect.objectContaining({ skip: 0, take: MAX_POSTS_LIMIT })
@@ -839,11 +838,7 @@ describe('postsResolver', () => {
       (ctx.prisma.post.update as jest.Mock).mockResolvedValue({ id: postId });
       stubReturnedPost(ctx, { bookmarkedBy: [userId], dayPoints: 1 });
 
-      const result = await postsResolver.Mutation.updatePostBookmark(
-        null,
-        { postId, userId },
-        ctx
-      );
+      const result = await postsResolver.Mutation.updatePostBookmark(null, { postId, userId }, ctx);
 
       expect(ctx.prisma.post.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -942,9 +937,32 @@ describe('postsResolver', () => {
 
       expect(ctx.prisma.post.updateMany).toHaveBeenCalledWith({
         where: { featuredSlot: 3 },
-        data: { featuredSlot: null },
+        data: { featuredSlot: { unset: true } },
       });
+      expect(ctx.prisma.post.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: postId }, data: { featuredSlot: 3 } })
+      );
       expect(result.featuredSlot).toBe(3);
+    });
+
+    it('frees a slot by removing the field, never by writing null (#964)', async () => {
+      const ctx = mockContext({ _id: userId, admin: true } as NonNullable<GraphQLContext['user']>);
+      (ctx.prisma.post.findUnique as jest.Mock).mockResolvedValue({ deleted: false });
+      (ctx.prisma.post.update as jest.Mock).mockResolvedValue({ id: postId });
+      stubReturnedPost(ctx, {});
+
+      for (const featuredSlot of [null, undefined]) {
+        (ctx.prisma.post.update as jest.Mock).mockClear();
+        await postsResolver.Mutation.updateFeaturedSlot(null, { postId, featuredSlot }, ctx);
+
+        expect(ctx.prisma.post.updateMany).not.toHaveBeenCalled();
+        expect(ctx.prisma.post.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: postId },
+            data: { featuredSlot: { unset: true } },
+          })
+        );
+      }
     });
   });
 
