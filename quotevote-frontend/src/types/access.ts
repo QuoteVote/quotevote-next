@@ -140,6 +140,11 @@ export interface LandingPagerProps {
 
 export type LandingSort = "desc" | "asc" | "popular";
 
+/** The landing page's post list, starting from a search (`?q=`, or none). */
+export interface LandingFeedSectionProps {
+  initialSearch: string;
+}
+
 export interface NewsletterFormProps {
   id: string;
   /** Phones use a plain button, desktop the blue one. */

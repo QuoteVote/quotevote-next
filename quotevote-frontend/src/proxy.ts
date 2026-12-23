@@ -19,6 +19,10 @@ const AUTH_ROUTES = ['/auths/login', '/auths/signup', '/auths/request-access', '
 // Auth sub-routes that remain accessible even when logged in
 const AUTH_ALWAYS_ACCESSIBLE = ['/auths/error-page', '/auths/investor-thanks', '/auths/password-reset'];
 
+// The landing page's own route (#87). Visitors without a session get it at `/`, so it can be
+// static and rendered on the server; it isn't an address of its own.
+const LANDING_ROUTE = '/landing';
+
 // Authenticated route prefixes (require login unless guest-readable)
 const PROTECTED_PREFIXES = ['/post', '/profile', '/notifications', '/settings', '/control-panel', '/manage-invites'];
 
@@ -59,8 +63,32 @@ export async function proxy(request: NextRequest) {
   }
 
   const { pathname } = request.nextUrl;
+
+  if (pathname === LANDING_ROUTE) {
+    return NextResponse.redirect(new URL(`/${request.nextUrl.search}`, request.url));
+  }
+
   const token = request.cookies.get('qv-token')?.value;
   let session = await resolveJwtSession(token);
+
+  // `/` is the feed for members and the landing page for visitors (#87). Visitors are served
+  // the static landing route at the same address, so its content is in the HTML. A member
+  // whose sign-in expired while away is renewed first (#804), so they get their feed.
+  if (pathname === '/') {
+    let renewedHome: string | null = null;
+    if (session.status !== 'valid') {
+      renewedHome = await renewFromCookie(request);
+      if (renewedHome) session = await resolveJwtSession(renewedHome);
+    }
+    if (session.status === 'valid') return withRenewedToken(NextResponse.next(), renewedHome);
+
+    const response = NextResponse.rewrite(
+      new URL(`${LANDING_ROUTE}${request.nextUrl.search}`, request.url)
+    );
+    // Cookies that no longer give a session go, so the next visit doesn't ask the backend again.
+    if (token || request.cookies.get(REFRESH_COOKIE_NAME)) clearAuthCookie(response);
+    return response;
+  }
 
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   let renewed: string | null = null;
@@ -130,6 +158,9 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // `/` and the landing route (#87); the matcher must be literal strings.
+    '/',
+    '/landing',
     '/post/:path*',
     '/profile/:path*',
     '/notifications/:path*',

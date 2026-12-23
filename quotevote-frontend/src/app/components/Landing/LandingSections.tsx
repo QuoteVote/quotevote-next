@@ -36,7 +36,8 @@ export function LandingHero() {
           src={`${ART}/roundtable.webp`}
           width={1448}
           height={1086}
-          priority
+          preload
+          fetchPriority="high"
           sizes="(max-width: 752px) 100vw, 60vw"
           alt="Six people in conversation around a table, with hand-drawn versions of themselves gathered in front."
         />
