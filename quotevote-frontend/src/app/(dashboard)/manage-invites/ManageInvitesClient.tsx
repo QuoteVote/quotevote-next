@@ -24,6 +24,7 @@ import type {
   UserInviteRequestsResponse,
 } from "@/types/admin";
 import type { SettingsUserData } from "@/types/settings";
+import { hasStaffRole } from "@/lib/auth/staffRoles";
 
 type TabId = "received" | "sent";
 
@@ -176,7 +177,7 @@ export default function ManageInvitesClient() {
   const isClient = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const storedUser = useAppStore((s) => s.user.data) as SettingsUserData | undefined;
   const userData = isClient ? storedUser : undefined;
-  const isAdmin = Boolean(userData?.admin);
+  const isAdmin = hasStaffRole(userData, "admin");
   const userId = userData?._id || userData?.id || "";
   // Admins start on Received Requests, members only have Sent Invites.
   const [tab, setTab] = useState<TabId | null>(null);
