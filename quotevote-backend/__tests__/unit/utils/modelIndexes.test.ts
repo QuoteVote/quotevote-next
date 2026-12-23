@@ -119,6 +119,32 @@ describe('planIndexes (#716, #714)', () => {
     });
     expect(plan.present).toBe(1);
   });
+
+  it('keeps a different existing text index, since a collection can only have one', () => {
+    const text = declaredIndexes([
+      {
+        collection: 'posts',
+        indexes: [
+          [{ title: 'text', text: 'text' }, {}],
+          [{ userId: 1 }, {}],
+        ],
+      },
+    ]);
+    const existing = idx('content_text', { _fts: 'text', _ftsx: 1 }, { weights: { content: 1 } });
+    const plan = planIndexes(text, { posts: [existing] });
+
+    expect(plan.missing.map((i) => i.fields)).toEqual([{ userId: 1 }]);
+    expect(plan.otherText).toEqual([{ declared: text[0], existing }]);
+    expect(plan.conflicts).toEqual([]);
+    expect(plan.present).toBe(0);
+  });
+
+  it('still builds a declared text index when the collection has none', () => {
+    const text = declaredIndexes([{ collection: 'posts', indexes: [[{ title: 'text' }, {}]] }]);
+    const plan = planIndexes(text, { posts: [idx('userId_1', { userId: 1 })] });
+    expect(plan.missing).toHaveLength(1);
+    expect(plan.otherText).toEqual([]);
+  });
 });
 
 describe('createIndexOptions', () => {
