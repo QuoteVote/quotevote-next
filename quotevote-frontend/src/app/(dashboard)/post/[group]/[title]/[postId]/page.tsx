@@ -9,7 +9,7 @@ import {
   SITE_NAME,
 } from "@/lib/seo/metadata";
 import { buildPostJsonLd } from "@/lib/seo/jsonLd";
-import { getPostForMetadata } from "@/lib/seo/serverData";
+import { getPostForMetadata, getPostForPage } from "@/lib/seo/serverData";
 import { toAppPostUrl } from "@/lib/utils/sanitizeUrl";
 import { JsonLd } from "@/components/common/JsonLd";
 import type { PostMetadataData } from "@/types/seo";
@@ -67,12 +67,16 @@ export async function generateMetadata({ params }: PostPageProps): Promise<Metad
 
 export default async function PostPage({ params }: PostPageProps): Promise<ReactNode> {
   const routeParams = await params;
-  const post = await getPostForMetadata(decodeParam(routeParams.postId));
+  const postId = decodeParam(routeParams.postId);
+  const [post, initialPost] = await Promise.all([
+    getPostForMetadata(postId),
+    getPostForPage(postId),
+  ]);
 
   return (
     <>
       {post && <JsonLd data={buildPostJsonLd(post, resolvePostPath(routeParams, post))} />}
-      <PostPageContent />
+      <PostPageContent initialPost={initialPost} />
     </>
   );
 }
