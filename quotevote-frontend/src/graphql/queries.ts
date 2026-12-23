@@ -594,6 +594,9 @@ export const GET_USER = gql`
       _followersId
       avatar
       contributorBadge
+      admin
+      isModerator
+      isInviteApprover
       reputation {
         _id
         overallScore
