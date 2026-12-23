@@ -154,7 +154,7 @@ import { parseEnvironmentConfig } from '../../types/environment';
  * scripts/sendgrid-mock-server.ts). Dummy SENDGRID_API_KEY / SENDGRID_SENDER_EMAIL
  * still satisfy config checks; nothing is sent to api.sendgrid.com.
  */
-function applySendGridMockBaseUrl(): void {
+export function applySendGridMockBaseUrl(): void {
   const mockBaseUrl = process.env.SENDGRID_MOCK_BASE_URL?.trim();
   // Local E2E only — never redirect password-reset / invite tokens in production.
   if (!mockBaseUrl || process.env.NODE_ENV === 'production') {

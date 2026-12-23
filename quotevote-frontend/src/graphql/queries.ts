@@ -134,6 +134,17 @@ export const VERIFY_INVITE_SIGNUP_TOKEN = gql`
   }
 `
 
+/** Public topics with the most posts in the last 24 hours, most first (#933). */
+export const POPULAR_TAGS_QUERY = gql`
+  query popularTags($hours: Int, $limit: Int) {
+    popularTags(hours: $hours, limit: $limit) {
+      _id
+      title
+      postCount
+    }
+  }
+`
+
 /**
  * Get tags, for post creation and the topic filter. Leave out `limit` to get every tag.
  */

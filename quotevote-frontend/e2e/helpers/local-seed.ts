@@ -38,6 +38,7 @@ export function seedFreshUser(): SeededUser {
       cwd: BACKEND_DIR,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      shell: process.platform === "win32",
     });
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr?.trim();

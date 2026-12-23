@@ -12,6 +12,7 @@
 import { test, expect } from "@playwright/test";
 import { deletePostViaApi, loginViaApi } from "./helpers/api";
 import { AUTHOR_PASSWORD, AUTHOR_USERNAME } from "./helpers/auth";
+import { feedCards, openFeedCard } from "./helpers/feed";
 import { selectPostText } from "./helpers/selection";
 
 import { PUBLIC_TAG_NAME } from "./helpers/post-composer";
@@ -51,7 +52,7 @@ test.describe("E2E-HILITE-001: Highlight Action Popup", () => {
     await expect(page).toHaveURL((url) => url.pathname === "/");
 
     // Ensure at least one public post exists on the explore feed
-    const firstPostCard = page.getByTestId("post-card").first();
+    const firstPostCard = feedCards(page).first();
     const hasExistingPost = await firstPostCard.isVisible().catch(() => false);
 
     if (!hasExistingPost) {
@@ -75,9 +76,9 @@ test.describe("E2E-HILITE-001: Highlight Action Popup", () => {
     }
 
     // Step 2: Navigate to an existing public post
-    const targetPostCard = page.getByTestId("post-card").first();
+    const targetPostCard = feedCards(page).first();
     await expect(targetPostCard).toBeVisible({ timeout: 30_000 });
-    await targetPostCard.click();
+    await openFeedCard(targetPostCard);
 
     // Confirm public post page loads successfully and post body text is visible
     await expect(page).toHaveURL(/\/post\/.+\/.+\/.+/, { timeout: 30_000 });

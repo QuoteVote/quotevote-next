@@ -47,11 +47,22 @@ describe('model index run (#716)', () => {
     }
   });
 
-  it('covers messages, posts, users and rosters without the GraphQL schema loaded (#169)', () => {
+  it('covers every collection the switch doc lists, without the GraphQL schema loaded (#169)', () => {
     const collections = registeredIndexSources().map((s) => s.collection);
-    for (const name of ['messages', 'posts', 'users', 'rosters']) {
+    for (const name of [
+      'messages',
+      'posts',
+      'users',
+      'rosters',
+      'votes',
+      'messagerooms',
+      'presences',
+      'typings',
+    ]) {
       expect(collections).toContain(name);
     }
+    const typings = registeredIndexSources().find((s) => s.collection === 'typings');
+    expect(typings?.indexes).toContainEqual([{ expiresAt: 1 }, { expireAfterSeconds: 0 }]);
     const posts = registeredIndexSources().find((s) => s.collection === 'posts');
     expect(posts?.indexes.map(([key]) => key)).toContainEqual({ title: 'text', text: 'text' });
   });
@@ -79,6 +90,7 @@ describe('model index run (#716)', () => {
       },
     ],
     conflicts: [],
+    otherText: [],
   };
 
   it('describes the plan with names only', () => {
@@ -86,6 +98,29 @@ describe('model index run (#716)', () => {
       '3 declared indexes already in place.',
       'missing: things.name_1',
       'needs TTL (collMod): things.at_1 (ttl 60s)',
+    ]);
+  });
+
+  it('reports a text index it leaves alone because another one is there', () => {
+    const kept: IndexPlan = {
+      ...plan,
+      missing: [],
+      ttl: [],
+      otherText: [
+        {
+          declared: {
+            collection: 'posts',
+            fields: { title: 'text', text: 'text' },
+            unique: false,
+            sparse: false,
+          },
+          existing: { name: 'content_text', key: { _fts: 'text', _ftsx: 1 } },
+        },
+      ],
+    };
+    expect(describePlan(kept)).toEqual([
+      '3 declared indexes already in place.',
+      'kept: posts.title_text_text_text not built, the collection already has the text index content_text (one per collection)',
     ]);
   });
 

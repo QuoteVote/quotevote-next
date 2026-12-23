@@ -69,7 +69,7 @@ export function planIndexes(
   declared: DeclaredIndex[],
   existing: Record<string, ExistingIndex[]>
 ): IndexPlan {
-  const plan: IndexPlan = { missing: [], ttl: [], conflicts: [], present: 0 };
+  const plan: IndexPlan = { missing: [], ttl: [], conflicts: [], present: 0, otherText: [] };
   const seen = new Map<string, DeclaredIndex>();
 
   for (const index of declared) {
@@ -87,7 +87,13 @@ export function planIndexes(
       (e) => keyId(e.key, e.weights) === keyId(index.fields)
     );
     if (!match) {
-      plan.missing.push(index);
+      // One text index per collection: building ours would fail on a database that
+      // already has a different one (the posts `content_text` index in production).
+      const otherText = isText(index.fields)
+        ? (existing[index.collection] ?? []).find((e) => e.key._fts === 'text')
+        : undefined;
+      if (otherText) plan.otherText.push({ declared: index, existing: otherText });
+      else plan.missing.push(index);
       continue;
     }
     const conflict = isText(index.fields) ? null : optionDiff(index, match);

@@ -394,6 +394,20 @@ export interface HydratedActivity extends Activity {
 // Tag Types
 // ============================================================================
 
+/** A public topic and its live post count over a recent period (#933). */
+export interface PopularTag {
+  _id: string;
+  title: string;
+  postCount: number;
+}
+
+export interface PopularTagsArgs {
+  /** How far back to count, in hours: 1 to 168, default 24. */
+  hours?: number | null;
+  /** How many topics to return: 1 to 20, default 5. */
+  limit?: number | null;
+}
+
 export interface Tag {
   _id: string;
   creatorId: string;

@@ -19,6 +19,7 @@
 import { test, expect } from "@playwright/test";
 import { deletePostViaApi, loginViaApi } from "./helpers/api";
 import { AUTHOR_PASSWORD, AUTHOR_USERNAME } from "./helpers/auth";
+import { feedCards, openFeedCard } from "./helpers/feed";
 import {
   selectMobilePostText,
   advanceMobileSelectionToToolbar,
@@ -59,7 +60,7 @@ test.describe("E2E-MOB-005: Mobile Highlight Selection", () => {
     await page.goto("/");
     await expect(page).toHaveURL((url) => url.pathname === "/");
 
-    const firstPostCard = page.getByTestId("post-card").first();
+    const firstPostCard = feedCards(page).first();
     const hasExistingPost = await firstPostCard.isVisible().catch(() => false);
 
     if (!hasExistingPost) {
@@ -81,9 +82,9 @@ test.describe("E2E-MOB-005: Mobile Highlight Selection", () => {
       await expect(page).toHaveURL((url) => url.pathname === "/", { timeout: 30_000 });
     }
 
-    const targetPostCard = page.getByTestId("post-card").first();
+    const targetPostCard = feedCards(page).first();
     await expect(targetPostCard).toBeVisible({ timeout: 30_000 });
-    await targetPostCard.click();
+    await openFeedCard(targetPostCard);
 
     await expect(page).toHaveURL(/\/post\/.+\/.+\/.+/, { timeout: 30_000 });
     const postBodyElement = page.getByTestId("post-detail-body");
