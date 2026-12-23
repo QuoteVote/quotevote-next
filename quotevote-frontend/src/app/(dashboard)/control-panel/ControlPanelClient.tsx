@@ -29,6 +29,7 @@ import PostModerationTab from '@/components/Admin/PostModerationTab'
 import FeaturedPostsTab from '@/components/Admin/FeaturedPostsTab'
 import UserManagementTab from '@/components/Admin/UserManagementTab'
 import StatisticsTab from '@/components/Admin/StatisticsTab'
+import { hasStaffRole } from '@/lib/auth/staffRoles'
 
 type TabId = 'statistics' | 'invites' | 'featured' | 'users' | 'moderation' | 'bots'
 
@@ -61,7 +62,7 @@ function TabSkeleton() {
 export default function ControlPanelClient() {
   const [activeTab, setActiveTab] = useState<TabId>('statistics')
   const userData = useAppStore((s) => s.user.data) as SettingsUserData | undefined
-  const isAdmin = !!userData?.admin
+  const isAdmin = hasStaffRole(userData, 'admin')
 
   const { data, loading, error, refetch } = useQuery<UserInviteRequestsResponse>(
     USER_INVITE_REQUESTS,
