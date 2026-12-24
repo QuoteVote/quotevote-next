@@ -8,6 +8,7 @@
  */
 import * as bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
+import { CURRENT_TERMS_HASH, CURRENT_TERMS_VERSION } from '~/data/utils/termsPolicy';
 
 async function main(): Promise<void> {
   const databaseUrl =
@@ -29,7 +30,7 @@ async function main(): Promise<void> {
 
   const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
   try {
-    await prisma.user.upsert({
+    const user = await prisma.user.upsert({
       where: { username },
       create: {
         name: 'E2E Author',
@@ -40,6 +41,18 @@ async function main(): Promise<void> {
       },
       update: { email, password: hashedPassword, accountStatus: 'active' },
       select: { id: true },
+    });
+    // Seeded members accepted the current Terms, as a real signup records, so the
+    // re-acceptance prompt never blocks the E2E suite.
+    await prisma.termsAcceptance.upsert({
+      where: { userId_termsVersion: { userId: user.id, termsVersion: CURRENT_TERMS_VERSION } },
+      create: {
+        userId: user.id,
+        termsVersion: CURRENT_TERMS_VERSION,
+        termsHash: CURRENT_TERMS_HASH,
+        source: 'direct_registration',
+      },
+      update: {},
     });
     console.log(`Seeded E2E author "${username}" <${email}>`);
   } finally {

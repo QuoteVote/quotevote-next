@@ -71,8 +71,22 @@ describe('acceptTerms (#723)', () => {
 });
 
 describe('termsStatus (#723)', () => {
+  it('reports the coming re-acceptance, and accepted until it takes effect', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-25T12:00:00Z') });
+    try {
+      await expect(termsResolver.Query.termsStatus(null, {}, contextWith())).resolves.toEqual({
+        currentVersion: CURRENT_TERMS_VERSION,
+        requiredVersion: '2026-12-25',
+        effectiveFrom: new Date('2027-01-24T12:00:00Z'),
+        accepted: true,
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('reports accepted while no re-acceptance is set', async () => {
-    await expect(termsResolver.Query.termsStatus(null, {}, contextWith())).resolves.toEqual({
+    await expect(termsStatusFor(contextWith(), userId, null)).resolves.toEqual({
       currentVersion: CURRENT_TERMS_VERSION,
       requiredVersion: null,
       effectiveFrom: null,

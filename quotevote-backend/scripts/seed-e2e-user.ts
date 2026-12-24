@@ -15,6 +15,7 @@ import dotenv from 'dotenv';
 import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
+import { CURRENT_TERMS_HASH, CURRENT_TERMS_VERSION } from '~/data/utils/termsPolicy';
 
 // quiet: keep dotenv's banner out of stdout, which carries the JSON result.
 dotenv.config({ quiet: true });
@@ -41,6 +42,18 @@ async function main(): Promise<void> {
     const user = await prisma.user.create({
       data: { name, email, username, password: hashedPassword, accountStatus: 'active' },
       select: { id: true },
+    });
+    // Seeded members accepted the current Terms, as a real signup records, so the
+    // re-acceptance prompt never blocks the E2E suite.
+    await prisma.termsAcceptance.upsert({
+      where: { userId_termsVersion: { userId: user.id, termsVersion: CURRENT_TERMS_VERSION } },
+      create: {
+        userId: user.id,
+        termsVersion: CURRENT_TERMS_VERSION,
+        termsHash: CURRENT_TERMS_HASH,
+        source: 'direct_registration',
+      },
+      update: {},
     });
     console.log(JSON.stringify({ id: user.id, username, password, name, email }));
   } finally {

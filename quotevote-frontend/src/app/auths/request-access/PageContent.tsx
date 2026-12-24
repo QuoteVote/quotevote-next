@@ -181,6 +181,13 @@ export function RequestAccessPageContent() {
                     )}
                   </p>
                 )}
+                <p className="qv-auth-muted m-0 text-sm leading-normal!">
+                  Our{" "}
+                  <Link href="/privacy" className="qv-auth-link font-semibold">
+                    Privacy Notice
+                  </Link>{" "}
+                  explains how we handle your email address.
+                </p>
               </form>
             )}
           </div>
