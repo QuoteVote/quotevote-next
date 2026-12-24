@@ -17,7 +17,12 @@ type FakeSend = { noticeId: string; userId: string; status: string; error?: stri
 /** In-memory stand-in for the three collections the notice reads and writes. Fictional data. */
 function fakePrisma(users: FakeUser[], acceptances: string[] = [], sends: FakeSend[] = []) {
   const prisma = {
-    user: { findMany: jest.fn(async () => users.map((u) => ({ ...u }))) },
+    user: {
+      // The raw read returns ids as { $oid } and leaves out fields a legacy record lacks.
+      findRaw: jest.fn(async () =>
+        users.map(({ id, ...rest }) => ({ _id: { $oid: id }, ...rest }))
+      ),
+    },
     termsAcceptance: {
       findMany: jest.fn(async ({ where }: { where: { termsVersion: string } }) =>
         where.termsVersion === NOTICE_TERMS_VERSION ? acceptances.map((userId) => ({ userId })) : []
@@ -148,6 +153,22 @@ describe('policyNoticeAudience', () => {
       alreadySent: 1,
       unconfirmed: 1,
     });
+  });
+
+  it('reads members raw, so a null or missing email does not stop the run', async () => {
+    const { prisma, mocks } = fakePrisma([]);
+    mocks.user.findRaw.mockResolvedValueOnce([
+      { _id: { $oid: 'a1' }, email: 'ada@example.test', accountStatus: 'active' },
+      { _id: { $oid: 'b1' }, email: null, accountStatus: 'active' },
+      { _id: { $oid: 'c1' } } as never,
+    ]);
+    const audience = await policyNoticeAudience(prisma);
+    expect(mocks.user.findRaw).toHaveBeenCalledWith({
+      filter: { hash_password: { $exists: true, $ne: null } },
+      options: { projection: { _id: 1, email: 1, accountStatus: 1 }, sort: { _id: 1 } },
+    });
+    expect(audience.recipients).toEqual([{ userId: 'a1', email: 'ada@example.test' }]);
+    expect(audience).toMatchObject({ accounts: 3, noValidEmail: 2 });
   });
 
   it('retries members whose last send failed', async () => {
