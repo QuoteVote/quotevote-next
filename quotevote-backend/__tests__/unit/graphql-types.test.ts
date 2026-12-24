@@ -266,6 +266,7 @@ describe('GraphQL domain typedefs (7.28 migration)', () => {
       expect(accountEnum).toBeDefined();
       expect(accountEnum.getValue('suspended')?.value).toBe('suspended');
       expect(accountEnum.getValue('pending')?.value).toBe('pending');
+      expect(accountEnum.getValue('deletion_in_progress')?.value).toBe('deletion_in_progress');
 
       // Check MessageTypeEnum
       const messageEnum = typeMap.MessageType as GraphQLEnumType;

@@ -95,9 +95,19 @@ export function createSubscriptionServer(
         // A disabled account gets no live updates (#793), and a signed-in connection is
         // closed when its token expires or the account stops being usable.
         if (contextValue.user) {
+          // The first branch keeps the specific "disabled" message for the common
+          // case; the second is the generalized non-active check (covers suspended,
+          // pending, deletion_in_progress). Both are intentional.
           if (contextValue.user.accountStatus === 'disabled') {
             return [
               new GraphQLError('This account is disabled', {
+                extensions: { code: 'FORBIDDEN' },
+              }),
+            ];
+          }
+          if (contextValue.user.accountStatus && contextValue.user.accountStatus !== 'active') {
+            return [
+              new GraphQLError('This account is not available', {
                 extensions: { code: 'FORBIDDEN' },
               }),
             ];
@@ -121,7 +131,7 @@ export function createSubscriptionServer(
                   where: { id },
                   select: { accountStatus: true },
                 });
-                return account !== null && account.accountStatus !== 'disabled';
+                return account !== null && (!account.accountStatus || account.accountStatus === 'active');
               },
             });
           }

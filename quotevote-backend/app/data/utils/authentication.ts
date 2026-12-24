@@ -269,11 +269,21 @@ export const addCreatorToUser = async (
     return invalidUserPassword(res);
   }
 
-  // Check if account is disabled
+  // Ordinary sessions are allowed only for active accounts. Disabled (bot) keeps its
+  // specific message; every other non-active state (including deletion in progress)
+  // is refused without revealing details.
   if (user.accountStatus === 'disabled') {
     return res.status(403).json({
       message:
         'Your account has been flagged as a bot and temporarily disabled. If you believe this is a mistake, please email admin@quote.vote to appeal.',
+      accountDisabled: true,
+    });
+  }
+  // Legacy accounts may have no accountStatus; treat that as active. Any other
+  // non-active, present status (including deletion_in_progress) is refused.
+  if (user.accountStatus && user.accountStatus !== 'active') {
+    return res.status(403).json({
+      message: 'This account is not available for sign-in.',
       accountDisabled: true,
     });
   }
@@ -443,8 +453,8 @@ export const refresh = async (req: Request, res: Response): Promise<Response | v
         password: true,
       },
     });
-    if (!user || user.accountStatus === 'disabled') {
-      return res.status(401).json({ message: 'User not found or account disabled.' });
+    if (!user || (user.accountStatus && user.accountStatus !== 'active')) {
+      return res.status(401).json({ message: 'User not found or account not active.' });
     }
     // A new password ends sign-ins made before it, including ones issued before
     // refresh tokens carried the password fingerprint (#748).

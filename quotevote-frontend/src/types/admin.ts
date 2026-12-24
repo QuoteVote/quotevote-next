@@ -2,13 +2,20 @@
  * Admin-related TypeScript type definitions
  */
 
+export type AdminAccountStatus =
+  | 'active'
+  | 'disabled'
+  | 'suspended'
+  | 'pending'
+  | 'deletion_in_progress'
+
 export interface BotReportedUser {
   _id: string
   name?: string
   username: string
   email: string
   botReports: number
-  accountStatus: 'active' | 'disabled'
+  accountStatus: AdminAccountStatus
   lastBotReportDate?: string | Date
   joined?: string | Date
   avatar?: string | Record<string, unknown>
@@ -27,7 +34,7 @@ export interface GetBotReportedUsersVariables {
 export interface DisableUserResponse {
   disableUser: {
     _id: string
-    accountStatus: 'active' | 'disabled'
+    accountStatus: AdminAccountStatus
   }
 }
 
@@ -38,7 +45,7 @@ export interface DisableUserVariables {
 export interface EnableUserResponse {
   enableUser: {
     _id: string
-    accountStatus: 'active' | 'disabled'
+    accountStatus: AdminAccountStatus
   }
 }
 

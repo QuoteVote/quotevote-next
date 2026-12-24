@@ -146,6 +146,7 @@ export default function BotListTab() {
               <tbody className="divide-y divide-border/40">
                 {reportedUsers.map((user) => {
                   const isDisabled = user.accountStatus === 'disabled'
+                  const isDeleting = user.accountStatus === 'deletion_in_progress'
                   const isHighRisk = user.botReports >= 5
                   return (
                     <tr
@@ -199,7 +200,9 @@ export default function BotListTab() {
                         )}>
                           {isDisabled
                             ? <><ShieldOff className="size-3" />Disabled</>
-                            : <><Bot className="size-3" />Flagged</>
+                            : isDeleting
+                              ? <><ShieldOff className="size-3" />Deleting</>
+                              : <><Bot className="size-3" />Flagged</>
                           }
                         </span>
                       </td>
@@ -214,6 +217,8 @@ export default function BotListTab() {
                             <ShieldCheck className="size-3" />
                             Enable
                           </Button>
+                        ) : isDeleting ? (
+                          <span className="text-xs text-muted-foreground">—</span>
                         ) : (
                           <Button
                             size="sm"
@@ -237,6 +242,7 @@ export default function BotListTab() {
           <div className="md:hidden divide-y divide-border/40">
             {reportedUsers.map((user) => {
               const isDisabled = user.accountStatus === 'disabled'
+              const isDeleting = user.accountStatus === 'deletion_in_progress'
               const isHighRisk = user.botReports >= 5
               return (
                 <div
@@ -279,6 +285,8 @@ export default function BotListTab() {
                     >
                       Enable
                     </Button>
+                  ) : isDeleting ? (
+                    <span className="text-xs text-muted-foreground">Account pending deletion</span>
                   ) : (
                     <Button
                       size="sm"

@@ -5,6 +5,7 @@ enum AccountStatus {
   disabled
   suspended
   pending
+  deletion_in_progress
 }
 
 enum VoteType {

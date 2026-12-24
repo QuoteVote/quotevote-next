@@ -35,6 +35,7 @@ function mockContext(overrides: Partial<GraphQLContext['user']> = {}): GraphQLCo
         findUnique: jest.fn(),
         findUniqueOrThrow: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       botReport: {
         findFirst: jest.fn(),
@@ -1433,29 +1434,16 @@ describe('userResolver', () => {
       const ctx = mockContext({ admin: true });
       const logStaffAction = jest.fn().mockResolvedValue({ id: 'log' });
       Object.assign(ctx.prisma, { staffAction: { create: logStaffAction } });
-      (ctx.prisma.user.findUnique as jest.Mock).mockResolvedValue({
-        id: otherId,
-        isAdmin: false,
-      });
-      (ctx.prisma.user.update as jest.Mock).mockResolvedValue({
-        id: otherId,
-        username: 'bob',
-        accountStatus: 'disabled',
-      });
+      (ctx.prisma.user.findUnique as jest.Mock)
+        .mockResolvedValueOnce({ id: otherId, isAdmin: false, accountStatus: 'disabled' })
+        .mockResolvedValueOnce({ id: otherId, username: 'bob', accountStatus: 'disabled' })
+        .mockResolvedValueOnce({ id: otherId, isAdmin: false, accountStatus: 'disabled' })
+        .mockResolvedValueOnce({ id: otherId, username: 'bob', accountStatus: 'active' });
+      (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
 
       const disabled = await userResolver.Mutation.disableUser(null, { userId: otherId }, ctx);
-      expect(ctx.prisma.user.update).toHaveBeenCalledWith({
-        where: { id: otherId },
-        data: { accountStatus: 'disabled' },
-        select: expect.objectContaining({ accountStatus: true }),
-      });
       expect(disabled.accountStatus).toBe('disabled');
 
-      (ctx.prisma.user.update as jest.Mock).mockResolvedValue({
-        id: otherId,
-        username: 'bob',
-        accountStatus: 'active',
-      });
       const enabled = await userResolver.Mutation.enableUser(null, { userId: otherId }, ctx);
       expect(enabled.accountStatus).toBe('active');
       expect(logStaffAction.mock.calls.map((c) => [c[0].data.action, c[0].data.targetId])).toEqual([
@@ -1475,6 +1463,102 @@ describe('userResolver', () => {
         userResolver.Mutation.disableUser(null, { userId: otherId }, ctx)
       ).rejects.toThrow(/Cannot disable admin accounts/);
       expect(ctx.prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses to disable an account pending deletion (pre-check)', async () => {
+      const ctx = mockContext({ admin: true });
+      (ctx.prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: otherId,
+        isAdmin: false,
+        accountStatus: 'deletion_in_progress',
+      });
+
+      await expect(
+        userResolver.Mutation.disableUser(null, { userId: otherId }, ctx)
+      ).rejects.toThrow(/Cannot disable an account pending deletion/);
+      expect(ctx.prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('refuses to disable when the conditional write claims no row (race)', async () => {
+      const ctx = mockContext({ admin: true });
+      (ctx.prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: otherId,
+        isAdmin: false,
+        accountStatus: 'active',
+      });
+      (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+
+      await expect(
+        userResolver.Mutation.disableUser(null, { userId: otherId }, ctx)
+      ).rejects.toThrow(/Cannot disable an account pending deletion/);
+    });
+
+    it('writes the disable predicate as part of the update (no read-then-write)', async () => {
+      const ctx = mockContext({ admin: true });
+      (ctx.prisma.user.findUnique as jest.Mock)
+        .mockResolvedValueOnce({ id: otherId, isAdmin: false, accountStatus: 'active' })
+        .mockResolvedValueOnce({ id: otherId, username: 'bob', accountStatus: 'disabled' });
+      (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+
+      await userResolver.Mutation.disableUser(null, { userId: otherId }, ctx);
+
+      expect(ctx.prisma.user.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: otherId,
+            accountStatus: { not: 'deletion_in_progress' },
+          }),
+          data: { accountStatus: 'disabled' },
+        })
+      );
+    });
+
+    it('refuses to enable an account that is not disabled', async () => {
+      const ctx = mockContext({ admin: true });
+      (ctx.prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: otherId,
+        isAdmin: false,
+        accountStatus: 'active',
+      });
+      (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+
+      await expect(
+        userResolver.Mutation.enableUser(null, { userId: otherId }, ctx)
+      ).rejects.toThrow(/Only disabled accounts can be re-enabled/);
+    });
+
+    it('refuses to enable an account pending deletion', async () => {
+      const ctx = mockContext({ admin: true });
+      (ctx.prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: otherId,
+        isAdmin: false,
+        accountStatus: 'deletion_in_progress',
+      });
+      (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+
+      await expect(
+        userResolver.Mutation.enableUser(null, { userId: otherId }, ctx)
+      ).rejects.toThrow(/Only disabled accounts can be re-enabled/);
+    });
+
+    it('writes the enable predicate as part of the update (disabled -> active only)', async () => {
+      const ctx = mockContext({ admin: true });
+      (ctx.prisma.user.findUnique as jest.Mock)
+        .mockResolvedValueOnce({ id: otherId, isAdmin: false, accountStatus: 'disabled' })
+        .mockResolvedValueOnce({ id: otherId, username: 'bob', accountStatus: 'active' });
+      (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+
+      await userResolver.Mutation.enableUser(null, { userId: otherId }, ctx);
+
+      expect(ctx.prisma.user.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: otherId,
+            accountStatus: 'disabled',
+          }),
+          data: { accountStatus: 'active' },
+        })
+      );
     });
   });
 });

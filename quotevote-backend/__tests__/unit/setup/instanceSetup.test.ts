@@ -160,6 +160,21 @@ describe('instance setup: starting content', () => {
     expect(createTag).not.toHaveBeenCalled();
   });
 
+  it.each(['disabled', 'suspended', 'pending', 'deletion_in_progress'])(
+    'does not seed content as an admin whose account is %s',
+    async (accountStatus) => {
+      const prisma = mockPrisma();
+      prisma.user.findMany.mockResolvedValue([{ id: adminId, password: 'hash', accountStatus }]);
+
+      await expect(seedDemoContent(asPrisma(prisma), content, jest.fn())).rejects.toThrow(
+        /admin step/
+      );
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(createTag).not.toHaveBeenCalled();
+      expect(addPost).not.toHaveBeenCalled();
+    }
+  );
+
   it('creates tags and posts through the resolvers, as the first finished admin', async () => {
     const prisma = mockPrisma();
     adminRows(prisma);

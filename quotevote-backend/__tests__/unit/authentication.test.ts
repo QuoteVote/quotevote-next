@@ -403,6 +403,13 @@ describe('Authentication Utils', () => {
       expect(json).toHaveBeenCalledWith(expect.objectContaining({ accountDisabled: true }));
     });
 
+    it('should return 403 if account is pending deletion', async () => {
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({ accountStatus: 'deletion_in_progress' });
+      await auth.login({ body: { username: 'bot', password: 'p' } } as Request, res as Response);
+      expect(status).toHaveBeenCalledWith(403);
+      expect(json).toHaveBeenCalledWith(expect.objectContaining({ accountDisabled: true }));
+    });
+
     it('should return 401 for password mismatch', async () => {
       (bcrypt.compare as jest.Mock).mockResolvedValue(false);
       (prisma.user.findFirst as jest.Mock).mockResolvedValue({
@@ -549,6 +556,28 @@ describe('Authentication Utils', () => {
       await auth.refresh(req as Request, res as Response);
 
       expect(status).toHaveBeenCalledWith(401);
+    });
+
+    it('refuses a refresh token for an account pending deletion (#818)', async () => {
+      req.body = { refreshToken: 'valid_refresh' };
+      (jwt.verify as jest.Mock).mockReturnValue({
+        userId: '123',
+        type: 'refresh',
+        pwd: auth.passwordFingerprint('stored-hash'),
+      });
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: '123',
+        username: 'test',
+        email: 'test@test.com',
+        isAdmin: false,
+        accountStatus: 'deletion_in_progress',
+        password: 'stored-hash',
+      });
+
+      await auth.refresh(req as Request, res as Response);
+
+      expect(status).toHaveBeenCalledWith(401);
+      expect(res.json).not.toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'token' }));
     });
 
     it('should return 401 for invalid token type', async () => {

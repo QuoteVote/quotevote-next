@@ -140,7 +140,9 @@ export async function seedDemoContent(
     orderBy: { id: 'asc' },
     select: { id: true, password: true, accountStatus: true },
   });
-  const adminId = admins.find((a) => a.password && a.accountStatus !== 'disabled')?.id;
+  const adminId = admins.find(
+    (a) => a.password && (!a.accountStatus || a.accountStatus === 'active')
+  )?.id;
   if (!adminId) throw new Error('No administrator yet: run the admin step first');
   const record = await prisma.user.findUnique({
     where: { id: adminId },

@@ -343,6 +343,23 @@ describe('GraphQL Context Factory (createHttpContext)', () => {
       });
     });
 
+    it('refuses a protected request from an account pending deletion (#818)', async () => {
+      (auth.verifyToken as jest.Mock).mockResolvedValue({ userId: 'user-123' });
+      (defaultPrisma.user.findUnique as jest.Mock).mockResolvedValue({
+        ...mockPrismaUser,
+        accountStatus: 'deletion_in_progress',
+      });
+
+      const req = mockReq({
+        headers: { authorization: 'Bearer still-valid-token' },
+        body: { query: 'mutation { addPost(post: {}) { _id } }' },
+      });
+
+      await expect(createHttpContext({ req, res: mockRes() })).rejects.toMatchObject({
+        extensions: { code: 'UNAUTHENTICATED' },
+      });
+    });
+
     it('treats a disabled account as a guest on a public request (#748)', async () => {
       (auth.verifyToken as jest.Mock).mockResolvedValue({ userId: 'user-123' });
       (defaultPrisma.user.findUnique as jest.Mock).mockResolvedValue({

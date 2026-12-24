@@ -32,7 +32,7 @@ const UserSchema = new Schema<UserDocument, UserModel>(
         downvotes: { type: Number, default: 0 },
         accountStatus: {
             type: String,
-            enum: ['active', 'disabled'],
+            enum: ['active', 'disabled', 'suspended', 'pending', 'deletion_in_progress'],
             default: 'active'
         },
         botReports: { type: Number, default: 0 },
