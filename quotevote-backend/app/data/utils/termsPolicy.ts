@@ -44,7 +44,12 @@ export interface TermsReacceptance {
  * For a material change: publish the new Terms, bump CURRENT_TERMS_VERSION, then set
  * this to that version and an effective date at least 30 days after the notice.
  */
-export const TERMS_REACCEPTANCE: TermsReacceptance | null = null;
+export const TERMS_REACCEPTANCE: TermsReacceptance | null = {
+  version: '2026-12-25',
+  // The pages say the new Terms apply to existing accounts from January 24, 2027. Noon UTC
+  // is already January 24 in every time zone from UTC-12, so nobody is asked a day early.
+  effectiveFrom: new Date('2027-01-24T12:00:00Z'),
+};
 
 /** The re-acceptance in force at `now`, or null when members aren't being asked. */
 export function activeTermsReacceptance(
