@@ -13,7 +13,7 @@ const wait = (milliseconds: number): Promise<void> =>
 
 const createTestContext = (): WsGraphQLContext =>
   ({
-    user: { _id: 'user-1' },
+    user: { _id: 'user-1', accountStatus: 'active' },
     userId: 'user-1',
     prisma: {
       messageRoom: {
@@ -204,6 +204,38 @@ describe('createSubscriptionServer', () => {
       await expect(refused).resolves.toEqual([
         expect.objectContaining({
           message: 'This account is disabled',
+          extensions: { code: 'FORBIDDEN' },
+        }),
+      ]);
+      client.dispose();
+      await server.stop();
+    });
+
+    it('refuses a subscription from an account pending deletion', async () => {
+      const server = await startServer(
+        () =>
+          ({
+            ...createTestContext(),
+            user: { _id: 'user-1', accountStatus: 'deletion_in_progress' },
+          }) as unknown as WsGraphQLContext
+      );
+      const client = createClient({
+        url: `ws://127.0.0.1:${server.port}/graphql`,
+        webSocketImpl: WebSocket,
+        retryAttempts: 0,
+        connectionParams: { authToken: 'test-token' },
+      });
+
+      const refused = new Promise<unknown>((resolve) => {
+        client.subscribe(
+          { query: messageQuery, variables: { messageRoomId: 'room-1' } },
+          { next: () => undefined, error: resolve, complete: () => undefined }
+        );
+      });
+
+      await expect(refused).resolves.toEqual([
+        expect.objectContaining({
+          message: 'This account is not available',
           extensions: { code: 'FORBIDDEN' },
         }),
       ]);

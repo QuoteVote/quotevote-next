@@ -23,6 +23,7 @@ export const AccountStatusValues = {
   DISABLED: 'disabled',
   SUSPENDED: 'suspended',
   PENDING: 'pending',
+  DELETION_IN_PROGRESS: 'deletion_in_progress',
 } as const;
 
 export const VoteTypeValues = {

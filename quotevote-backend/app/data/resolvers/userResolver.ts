@@ -64,8 +64,10 @@ const FOLLOW_INFO_USER_SELECT = {
  * `accountStatus: 'active'` filter leaves them out. Prisma reads the missing field as
  * the default ('active'), so check it in code instead.
  */
-function isDisabled(user: { accountStatus?: string | null }): boolean {
-  return user.accountStatus === 'disabled';
+function isUnavailableAccount(user: { accountStatus?: string | null }): boolean {
+  // Legacy accounts may have no accountStatus; treat as active. Any present
+  // non-active status (including deletion_in_progress) is unavailable.
+  return !!user.accountStatus && user.accountStatus !== 'active';
 }
 
 function isReportStatus(value: string): value is ReportStatus {
@@ -92,6 +94,7 @@ const STAFF_TARGET_SELECT = {
   isAdmin: true,
   isModerator: true,
   isInviteApprover: true,
+  accountStatus: true,
 } as const satisfies Prisma.UserSelect;
 
 /**
@@ -312,7 +315,7 @@ export const userResolver = {
         });
       }
 
-      if (!user || isDisabled(user)) return null;
+      if (!user || isUnavailableAccount(user)) return null;
       return toPublicUser(user as PrismaUserRecord);
     },
 
@@ -343,7 +346,7 @@ export const userResolver = {
       });
 
       return users
-        .filter((u) => !isDisabled(u))
+        .filter((u) => !isUnavailableAccount(u))
         .slice(0, SEARCH_USER_LIMIT)
         .map((u) => toPublicUser(u as PrismaUserRecord));
     },
@@ -360,7 +363,7 @@ export const userResolver = {
         where: { username },
         select: { followingIds: true, followerIds: true, accountStatus: true },
       });
-      if (!profile || isDisabled(profile)) return [];
+      if (!profile || isUnavailableAccount(profile)) return [];
 
       // Legacy follow arrays can hold the same id more than once.
       const ids = uniqueArrayObjects(
@@ -372,7 +375,7 @@ export const userResolver = {
         where: { id: { in: ids } },
         select: FOLLOW_INFO_USER_SELECT,
       });
-      const usersById = new Map(users.filter((u) => !isDisabled(u)).map((u) => [u.id, u]));
+      const usersById = new Map(users.filter((u) => !isUnavailableAccount(u)).map((u) => [u.id, u]));
       const profileFollowing = new Set(profile.followingIds);
 
       return ids.flatMap((id) => {
@@ -572,7 +575,7 @@ export const userResolver = {
           status: true,
         },
       });
-      if (!user || user.accountStatus === 'disabled') return null;
+      if (!user || (user.accountStatus && user.accountStatus !== 'active')) return null;
 
       if (resetPayload) {
         if (!isPasswordResetTokenCurrent(resetPayload, user.password)) return null;
@@ -632,7 +635,7 @@ export const userResolver = {
       // Only active accounts with a password get a link: an approved invite sets its
       // password through its signup link instead. The response is the same either way,
       // so this can't be used to find out which addresses have accounts.
-      if (user?.password && user.accountStatus !== 'disabled') {
+      if (user?.password && (!user.accountStatus || user.accountStatus === 'active')) {
         const token = generatePasswordResetToken(user.id, user.password);
         const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
         const resetUrl =
@@ -685,7 +688,7 @@ export const userResolver = {
       });
       if (
         !user ||
-        user.accountStatus === 'disabled' ||
+        (user.accountStatus && user.accountStatus !== 'active') ||
         !isPasswordResetTokenCurrent(payload, user.password)
       ) {
         throw invalidResetLink();
@@ -860,7 +863,6 @@ export const userResolver = {
           input.currentPassword
         );
       }
-
       // The avatar only changes through updateUserAvatar, which validates it (#705).
 
       if (input.bio !== undefined) {
@@ -1133,12 +1135,12 @@ export const userResolver = {
         }),
       ]);
 
-      if (!actor || isDisabled(actor)) {
+      if (!actor || isUnavailableAccount(actor)) {
         throw new GraphQLError('Authentication required', {
           extensions: { code: 'UNAUTHENTICATED' },
         });
       }
-      if (!target || isDisabled(target)) {
+      if (!target || isUnavailableAccount(target)) {
         throw new GraphQLError('User not found', {
           extensions: { code: 'NOT_FOUND' },
         });
@@ -1311,13 +1313,31 @@ export const userResolver = {
           extensions: { code: 'FORBIDDEN' },
         });
       }
+      if (existing.accountStatus === 'deletion_in_progress') {
+        throw new GraphQLError('Cannot disable an account pending deletion', {
+          extensions: { code: 'FORBIDDEN' },
+        });
+      }
       refuseStaffTargetForModerator(context, existing);
 
-      const updated = await context.prisma.user.update({
-        where: { id: args.userId },
+      // Conditional write: only a non-deletion account can be disabled, and the
+      // status check must be part of the write to close the race with deletion.
+      const claimed = await context.prisma.user.updateMany({
+        where: { id: args.userId, accountStatus: { not: 'deletion_in_progress' } },
         data: { accountStatus: 'disabled' },
+      });
+      if (claimed.count !== 1) {
+        throw new GraphQLError('Cannot disable an account pending deletion', {
+          extensions: { code: 'FORBIDDEN' },
+        });
+      }
+      const updated = await context.prisma.user.findUnique({
+        where: { id: args.userId },
         select: ADMIN_USER_STATUS_SELECT,
       });
+      if (!updated) {
+        throw new GraphQLError('User not found', { extensions: { code: 'NOT_FOUND' } });
+      }
       await recordStaffAction(context, 'user_disabled', args.userId);
       return toPublicUser(updated as PrismaUserRecord);
     },
@@ -1345,11 +1365,25 @@ export const userResolver = {
       }
       refuseStaffTargetForModerator(context, existing);
 
-      const updated = await context.prisma.user.update({
-        where: { id: args.userId },
+      // Conditional write: only a disabled account may be reactivated. The status
+      // check is part of the write to close the race with deletion setting
+      // deletion_in_progress between read and write.
+      const claimed = await context.prisma.user.updateMany({
+        where: { id: args.userId, accountStatus: 'disabled' },
         data: { accountStatus: 'active' },
+      });
+      if (claimed.count !== 1) {
+        throw new GraphQLError('Only disabled accounts can be re-enabled', {
+          extensions: { code: 'FORBIDDEN' },
+        });
+      }
+      const updated = await context.prisma.user.findUnique({
+        where: { id: args.userId },
         select: ADMIN_USER_STATUS_SELECT,
       });
+      if (!updated) {
+        throw new GraphQLError('User not found', { extensions: { code: 'NOT_FOUND' } });
+      }
       await recordStaffAction(context, 'user_enabled', args.userId);
       return toPublicUser(updated as PrismaUserRecord);
     },

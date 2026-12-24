@@ -47,7 +47,7 @@ export type MessageType = 'USER' | 'POST' | 'SYSTEM';
 
 export type RosterStatus = 'pending' | 'accepted' | 'declined' | 'blocked';
 
-export type AccountStatus = 'active' | 'disabled' | 'suspended' | 'pending';
+export type AccountStatus = 'active' | 'disabled' | 'suspended' | 'pending' | 'deletion_in_progress';
 
 /** Staff roles (#616). A user may hold several; admins can do everything. */
 export type StaffRole = 'admin' | 'moderator' | 'inviteApprover';

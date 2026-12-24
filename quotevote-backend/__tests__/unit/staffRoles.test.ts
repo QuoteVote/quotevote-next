@@ -39,6 +39,7 @@ function buildPrisma() {
       findMany: jest.fn().mockResolvedValue([]),
       findUnique: jest.fn().mockResolvedValue(null),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     userReport: { findMany: jest.fn().mockResolvedValue([]) },
     staffAction: {

@@ -419,7 +419,8 @@ export const userInviteResolver = {
         },
       });
 
-      if (!user || user.accountStatus === 'disabled') {
+      // Only active (or legacy/unset) accounts may verify/complete an invite.
+      if (!user || (user.accountStatus && user.accountStatus !== 'active')) {
         return null;
       }
 
@@ -873,7 +874,7 @@ export const userInviteResolver = {
         select: { id: true, password: true, status: true, accountStatus: true, email: true },
       });
 
-      if (!existing || existing.accountStatus === 'disabled') {
+      if (!existing || (existing.accountStatus && existing.accountStatus !== 'active')) {
         throw new GraphQLError('Invite is invalid or the account is unavailable', {
           extensions: { code: 'BAD_USER_INPUT' },
         });
@@ -922,7 +923,12 @@ export const userInviteResolver = {
           data: {
             username,
             password: hashedPassword,
-            accountStatus: 'active',
+            // The pre-check admitted only an active or legacy/unset account. Do not
+            // write `active` here: deletion may start after that read, and completing
+            // an invite must never reactivate an account pending deletion (#818).
+            // The invite is bound to this address and has been used, so the
+            // current email is verified (#818).
+            emailVerified: true,
             termsAcceptances: {
               create: {
                 termsVersion: CURRENT_TERMS_VERSION,

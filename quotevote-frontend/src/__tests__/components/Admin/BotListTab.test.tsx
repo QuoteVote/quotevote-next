@@ -106,6 +106,30 @@ describe('BotListTab', () => {
     })
   })
 
+  it('shows deletion state without offering enable or disable actions', async () => {
+    const deletingMock = {
+      ...botReportsMock,
+      result: {
+        data: {
+          getBotReportedUsers: [
+            {
+              ...botReportsMock.result.data.getBotReportedUsers[0],
+              accountStatus: 'deletion_in_progress',
+            },
+          ],
+        },
+      },
+    }
+    render(<BotListTab />, { mocks: [deletingMock] })
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Deleting').length).toBeGreaterThan(0)
+      expect(screen.getAllByText('Account pending deletion').length).toBeGreaterThan(0)
+    })
+    expect(screen.queryByRole('button', { name: 'Disable' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enable' })).not.toBeInTheDocument()
+  })
+
   it('shows empty state when no reports', async () => {
     render(<BotListTab />, { mocks: [emptyBotReportsMock] })
 
