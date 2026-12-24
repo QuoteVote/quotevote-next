@@ -64,7 +64,7 @@ export function formatPolicyNotice(siteUrl: string): PolicyNoticeEmail {
     'Hello,',
     'With the release of Quote.Vote 2.0, we have published an updated Terms of Service and a new Privacy Notice.',
     'The Terms of Service explain how accounts, discussions, quoting, moderation and account closure work. The Privacy Notice explains what information we collect, how we use and share it, how long we keep it, and the choices you have, including how to ask us to delete your account.',
-    `For your account, both take effect on ${EXISTING_MEMBER_EFFECTIVE_DATE}. Until then, the previous versions continue to apply.`,
+    `For your account, both take effect on ${EXISTING_MEMBER_EFFECTIVE_DATE}. Until then, the previous versions continue to apply. The first time you sign in on or after that date, we will ask you to review and accept the updated Terms of Service.`,
   ];
   const closing = [
     `If you have questions, write to us at ${POLICY_CONTACT_EMAIL}.`,
