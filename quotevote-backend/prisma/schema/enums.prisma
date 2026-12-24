@@ -106,3 +106,9 @@ enum StaffActionKind {
   user_enabled
   content_removed
 }
+
+enum PolicyNoticeSendStatus {
+  pending
+  sent
+  failed
+}
