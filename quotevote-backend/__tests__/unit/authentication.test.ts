@@ -396,11 +396,29 @@ describe('Authentication Utils', () => {
       expect(status).toHaveBeenCalledWith(401);
     });
 
-    it('should return 403 if account is disabled', async () => {
-      (prisma.user.findFirst as jest.Mock).mockResolvedValue({ accountStatus: 'disabled' });
+    it('should return 403 with the closed message if account is disabled', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({
+        accountStatus: 'disabled',
+        password: 'hash',
+      });
       await auth.login({ body: { username: 'bot', password: 'p' } } as Request, res as Response);
       expect(status).toHaveBeenCalledWith(403);
-      expect(json).toHaveBeenCalledWith(expect.objectContaining({ accountDisabled: true }));
+      expect(json).toHaveBeenCalledWith({
+        message: 'This account is closed. If you think this is a mistake, email admin@quote.vote.',
+        accountDisabled: true,
+      });
+    });
+
+    it('should not say a disabled account is closed when the password is wrong', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({
+        accountStatus: 'disabled',
+        password: 'hash',
+      });
+      await auth.login({ body: { username: 'bot', password: 'p' } } as Request, res as Response);
+      expect(status).toHaveBeenCalledWith(401);
+      expect(json).not.toHaveBeenCalledWith(expect.objectContaining({ accountDisabled: true }));
     });
 
     it('should return 401 for password mismatch', async () => {
