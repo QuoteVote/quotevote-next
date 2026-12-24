@@ -26,6 +26,11 @@ export default function PrivacyPage() {
       preface={
         <>
           <p className="m-0">
+            {
+              "For accounts created before December 25, 2026, this version takes effect on January 24, 2027. Until then, the previous version continues to apply."
+            }
+          </p>
+          <p className="m-0">
             <strong>{"Privacy contact:"}</strong>{" "}
             <a href="mailto:admin@quote.vote" className="underline underline-offset-2">
               {"admin@quote.vote"}
@@ -577,8 +582,12 @@ export default function PrivacyPage() {
                 }
               </p>
               <p className="m-0">
+                {"We process account closure and deletion requests manually. Email "}
+                <a href="mailto:admin@quote.vote" className="underline underline-offset-2">
+                  {"admin@quote.vote"}
+                </a>
                 {
-                  "Member-requested permanent account closure is intended to end access to the former account without a voluntary reactivation period. The technical process and verification of full completion must be established before this capability is described as operational."
+                  " from the address on your account. We will verify your request, close your account, and confirm by email what was deleted and what remains. We will respond within 30 days. If we need more time, we will tell you why and when we expect to finish."
                 }
               </p>
               <p className="m-0">

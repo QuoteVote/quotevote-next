@@ -80,6 +80,11 @@ describe("Documents", () => {
     render(<Page />);
     expect(screen.getByRole("heading", { level: 1, name: title })).toBeInTheDocument();
     expect(screen.getByText("Effective December 25, 2026")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "For accounts created before December 25, 2026, this version takes effect on January 24, 2027. Until then, the previous version continues to apply."
+      )
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: title })).toHaveAttribute("aria-current", "page");
     const numbered = screen
       .getAllByRole("heading", { level: 2 })

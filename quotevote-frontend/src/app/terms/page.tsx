@@ -25,6 +25,11 @@ export default function TermsPage() {
       preface={
         <>
           <p className="m-0">
+            {
+              "For accounts created before December 25, 2026, this version takes effect on January 24, 2027. Until then, the previous version continues to apply."
+            }
+          </p>
+          <p className="m-0">
             <strong>{"Contact:"}</strong>{" "}
             <a href="mailto:admin@quote.vote" className="underline underline-offset-2">
               {"admin@quote.vote"}
@@ -677,7 +682,7 @@ export default function TermsPage() {
               </p>
               <p className="m-0">
                 {
-                  "We will provide any advance notice required by applicable law. For material changes, we will show you the updated Terms and ask you to accept them when you next sign in after the new version takes effect. If you do not accept them, you may close your account under Section 7, and the previous Terms will continue to apply to you until your account is closed."
+                  "We will give at least 30 days' notice of material changes by email to the address on your account. For material changes, we will show you the updated Terms and ask you to accept them when you next sign in after the new version takes effect. If you do not accept them, you may close your account under Section 7, and the previous Terms will continue to apply to you until your account is closed."
                 }
               </p>
               <p className="m-0">

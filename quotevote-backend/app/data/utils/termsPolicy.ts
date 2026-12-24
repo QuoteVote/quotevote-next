@@ -20,7 +20,7 @@ export const CURRENT_TERMS_VERSION = '2026-12-25';
  * as saved. The frontend's termsVersion.test.ts checks both packages against it.
  */
 export const CURRENT_TERMS_HASH =
-  '0eb9ef1018240abce3273bbec5b9178694e7ec80ac9b53560d1fa0d0b490d35a';
+  '21ebc2833d95c4d9dde16918137cbb258963eb9ed0d8fe9d6ae84c7b3e370b3a';
 
 /**
  * Returns true when the client-submitted version matches the current policy.

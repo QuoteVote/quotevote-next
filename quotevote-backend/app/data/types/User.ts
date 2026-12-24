@@ -55,7 +55,10 @@ export const UserType: GraphQLObjectType<Common.User, GraphQLContext> = new Grap
       type: GraphQLInt,
       resolve: (u) => (Array.isArray(u.favorited) ? u.favorited.length : 0),
     },
-    admin: { type: GraphQLBoolean },
+    admin: {
+      type: GraphQLBoolean,
+      description: 'Staff role (#616). Shown to the user themselves and to admins, otherwise null.',
+    },
     isModerator: {
       type: GraphQLBoolean,
       description: 'Staff role (#616). Shown to the user themselves and to admins, otherwise null.',
