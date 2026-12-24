@@ -670,3 +670,39 @@ export const ACCEPT_TERMS = gql`
     }
   }
 `
+
+/**
+ * Opt in to newsletters and product updates (#945). True for any valid address.
+ */
+export const SUBSCRIBE_TO_NEWSLETTER_MUTATION = gql`
+  mutation subscribeToNewsletter($email: String!, $consentVersion: String!, $source: String!) {
+    subscribeToNewsletter(email: $email, consentVersion: $consentVersion, source: $source)
+  }
+`
+
+/**
+ * Confirm a newsletter signup with the token from its email
+ */
+export const CONFIRM_NEWSLETTER_SUBSCRIPTION_MUTATION = gql`
+  mutation confirmNewsletterSubscription($token: String!) {
+    confirmNewsletterSubscription(token: $token)
+  }
+`
+
+/**
+ * Withdraw from newsletters and product updates
+ */
+export const UNSUBSCRIBE_FROM_NEWSLETTER_MUTATION = gql`
+  mutation unsubscribeFromNewsletter($token: String!) {
+    unsubscribeFromNewsletter(token: $token)
+  }
+`
+
+/**
+ * Email a visitor's message to the Quote.Vote team
+ */
+export const SEND_CONTACT_MESSAGE_MUTATION = gql`
+  mutation sendContactMessage($email: String!, $message: String!) {
+    sendContactMessage(email: $email, message: $message)
+  }
+`

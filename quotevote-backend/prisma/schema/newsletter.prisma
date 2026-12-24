@@ -1,0 +1,26 @@
+// Newsletter and product-update signups (#945). Deliberately unrelated to User and
+// UserInvite: signing up creates no account or invite, and deleting an account leaves this.
+model NewsletterSubscriber {
+  id               String                       @id @default(auto()) @map("_id") @db.ObjectId
+  // Trimmed and lowercased.
+  email            String                       @unique
+  status           NewsletterSubscriptionStatus @default(pending)
+  // The latest opt-in: what it was for, the wording shown, the form and when (UTC).
+  purpose          String
+  consentVersion   String
+  source           String
+  optedInAt        DateTime
+  confirmedAt      DateTime?
+  unsubscribedAt   DateTime?
+  // SHA-256 of the emailed confirmation token, removed once it is used.
+  confirmTokenHash String?
+  confirmExpiresAt DateTime?
+  // Random value in unsubscribe links. It never expires, so old emails keep working.
+  unsubscribeToken String                       @unique
+  createdAt        DateTime                     @default(now())
+  updatedAt        DateTime                     @updatedAt
+
+  @@index([confirmTokenHash])
+  @@index([status])
+  @@map("newsletter_subscribers")
+}

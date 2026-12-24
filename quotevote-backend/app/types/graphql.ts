@@ -347,6 +347,16 @@ export interface MutationResolvers {
   // Email mutations
   sendPasswordResetEmail: ResolverFn<boolean, unknown, { email: string }>;
   sendInvestorMail: ResolverFn<boolean, unknown, { email: string }>;
+  sendContactMessage: ResolverFn<boolean, unknown, { email: string; message: string }>;
+
+  // Newsletter mutations
+  subscribeToNewsletter: ResolverFn<
+    boolean,
+    unknown,
+    { email: string; consentVersion: string; source: string }
+  >;
+  confirmNewsletterSubscription: ResolverFn<boolean, unknown, { token: string }>;
+  unsubscribeFromNewsletter: ResolverFn<boolean, unknown, { token: string }>;
 }
 
 // ============================================================================

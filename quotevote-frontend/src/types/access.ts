@@ -1,3 +1,4 @@
+import type { DocumentNode } from "graphql";
 import type { InputHTMLAttributes, ReactNode, Ref } from "react";
 
 /** Colour of a chip card on the dark side of the access pages. */
@@ -146,6 +147,23 @@ export interface NewsletterFormProps {
   variant: "phone" | "desktop";
 }
 
+export interface ContactFormProps {
+  /** Prefix for the fields' ids. */
+  id: string;
+}
+
+export interface NewsletterLinkPageProps {
+  action: "confirm" | "unsubscribe";
+}
+
+export interface NewsletterLinkCopy {
+  /** The notice before and after the button is pressed. */
+  ask: NoticeKind;
+  done: NoticeKind;
+  button: string;
+  mutation: DocumentNode;
+}
+
 export type NoticeKind =
   | "invalidLink"
   | "invalidInvite"
@@ -157,7 +175,12 @@ export type NoticeKind =
   | "noPosts"
   | "emailSent"
   | "linkExpired"
-  | "linkIncomplete";
+  | "linkIncomplete"
+  | "newsletterConfirm"
+  | "newsletterConfirmed"
+  | "newsletterUnsubscribe"
+  | "newsletterUnsubscribed"
+  | "newsletterLinkIncomplete";
 
 export interface NoticeAction {
   label: string;

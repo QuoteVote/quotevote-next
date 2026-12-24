@@ -56,6 +56,12 @@ export interface EmailData {
   /** Sender email address - Optional, defaults to SENDGRID_SENDER_EMAIL env var */
   from?: string;
 
+  /** Where replies go, when not to the sender */
+  replyTo?: { email: string };
+
+  /** SendGrid open and click tracking, when it should differ from the account's settings */
+  trackingSettings?: MailDataRequired['trackingSettings'];
+
   /** Email subject line - Required for non-template emails */
   subject?: string;
 
@@ -208,8 +214,13 @@ const sendGridEmail = async (emailData: EmailData): Promise<EmailResult> => {
   }
 
   // Construct SendGrid message object
+  // `text` and `html` go only in `content`: the client adds them to it again when they are
+  // also set on the message, which sent every body twice.
+  const fields = { ...emailData };
+  delete fields.text;
+  delete fields.html;
   const msg: Partial<MailDataRequired> & { personalizations?: Personalization[] } = {
-    ...emailData,
+    ...fields,
     from,
     ...(content.length > 0 ? { content } : {}),
     personalizations: [

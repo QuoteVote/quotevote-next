@@ -26,6 +26,13 @@ export const PRISMA_ONLY_INDEXES: ModelIndexSource[] = [
     ],
   },
   {
+    collection: 'newsletter_subscribers',
+    indexes: [
+      [{ confirmTokenHash: 1 }, { name: 'newsletter_subscribers_confirmTokenHash_idx' }],
+      [{ status: 1 }, { name: 'newsletter_subscribers_status_idx' }],
+    ],
+  },
+  {
     collection: 'staff_actions',
     indexes: [[{ createdAt: 1 }, { name: 'staff_actions_createdAt_idx' }]],
   },
