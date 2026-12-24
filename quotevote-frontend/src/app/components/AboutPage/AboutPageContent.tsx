@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Wordmark } from "@/components/AppShell/Wordmark";
+import { ContactForm } from "@/components/Public/ContactForm";
 import { NewsletterForm } from "@/components/Public/NewsletterForm";
 import { Scene } from "@/components/Public/Scene";
 import type { SceneProps } from "@/types/access";
@@ -362,6 +363,23 @@ export function AboutPageContent() {
               </a>
             </div>
           </div>
+        </section>
+
+        <section
+          id="contact"
+          aria-labelledby="contact-heading"
+          className={`${WRAP} mt-14 grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-14`}
+        >
+          <div>
+            <h2 id="contact-heading" className="qv-auth-display m-0 text-[30px]! lg:text-[40px]!">
+              Contact us
+            </h2>
+            <p className="qv-auth-muted mt-3 mb-0 max-w-[440px] text-base leading-[1.6]! font-semibold">
+              Have a question or an idea? Send the Quote.Vote team a message and we’ll reply by
+              email. This won’t sign you up for the newsletter.
+            </p>
+          </div>
+          <ContactForm id="about-contact" />
         </section>
       </main>
       <AboutFooter />

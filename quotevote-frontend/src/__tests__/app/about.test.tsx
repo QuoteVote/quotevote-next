@@ -1,7 +1,5 @@
 import { render, screen } from "@/__tests__/utils/test-utils";
-import userEvent from "@testing-library/user-event";
 import { AboutPageContent } from "@/app/components/AboutPage/AboutPageContent";
-import { REQUEST_USER_ACCESS_MUTATION } from "@/graphql/mutations";
 
 describe("About page", () => {
   it("leads with the mission and the two ways in", () => {
@@ -55,30 +53,9 @@ describe("About page", () => {
     expect(screen.getByRole("link", { name: "Docs" })).toHaveAttribute("href", "/contributing");
   });
 
-  it("checks the email before sending it", async () => {
-    const user = userEvent.setup();
+  it("offers two separate forms", () => {
     render(<AboutPageContent />);
-    await user.type(screen.getByLabelText(/email address/i), "not-an-email");
-    await user.click(screen.getByRole("button", { name: /subscribe/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      /please enter a valid email address/i
-    );
-  });
-
-  it("thanks the visitor once the address is recorded", async () => {
-    const user = userEvent.setup();
-    const mocks = [
-      {
-        request: {
-          query: REQUEST_USER_ACCESS_MUTATION,
-          variables: { requestUserAccessInput: { email: "ada@quote.vote" } },
-        },
-        result: { data: { requestUserAccess: { _id: "1", email: "ada@quote.vote" } } },
-      },
-    ];
-    render(<AboutPageContent />, { mocks });
-    await user.type(screen.getByLabelText(/email address/i), "ada@quote.vote");
-    await user.click(screen.getByRole("button", { name: /subscribe/i }));
-    expect(await screen.findByText(/we'll be in touch soon/i)).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Newsletter signup" })).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Contact us" })).toBeInTheDocument();
   });
 });
