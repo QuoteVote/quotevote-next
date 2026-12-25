@@ -15,7 +15,7 @@ This roadmap guides the complete implementation of a privacy-respecting account 
 - **Founder-approved policy** (D1–D9)
 - **GDPR requirements** (where applicable)
 - **Privacy Notice accuracy** (don't promise what the house cannot deliver)
-- **Essay principles** from *What the Room Remembers* — [`What the Room Remembers Quote Vote Privacy Essay First Draft Otavio Review 110326.docx`](What%20the%20Room%20Remembers%20Quote%20Vote%20Privacy%20Essay%20First%20Draft%20Otavio%20Review%20110326.docx)
+- **Essay principles** from *What the Room Remembers* (policy context; the canonical technical policy and open decisions are maintained in #576, not in a versioned `.docx` draft in this branch)
 
 The roadmap is divided into **4 stages**, each with detailed checklists and exit gates.
 
@@ -249,6 +249,18 @@ The parent issue was split into tracked sub-issues (#817–#822, November 2026).
 | [stage-c-roadmap.md](stage-c-roadmap.md) | Stage C checklist | ⏳ Not started — D7 test criteria aligned to amendment; quarantine blocked |
 | [stage-d-roadmap.md](stage-d-roadmap.md) | Stage D checklist | ⏳ Not started — D7 operations criteria aligned to amendment; quarantine blocked |
 | [README.md](README.md) | This document | ✅ Working roadmap — statuses reconciled 2026-12-24 |
+
+**Branch layout (split on 2026-12-24):** This umbrella branch carries only the shared/umbrella docs above. Deliverables 1–4 and 6 live on their own per-issue branches based on `upstream/main`, so reviewers should check out the corresponding branch (or stack them) to read/edit the full document:
+
+| Deliverable | File | Issue branch |
+|---|---|---|
+| 1 | `01-data-inventory.md` | `issue-817-account-data-inventory` |
+| 2 | `02-authorization-security-assessment.md` | `issue-818-docs-only` |
+| 3 | `03-deletion-state-machine.md` | `issue-819-operator-runbook` |
+| 4 | `04-data-retention-privacy-compliance.md` | `issue-820-retention-gdpr` |
+| 6 | `05-privacy-notice-readiness.md` | `issue-822-privacy-notice-readiness` |
+
+Deliverable 5 (#821) remains with assignee `sandy4242` (PR #972) and is not included here. No PR is opened for any branch yet.
 
 ---
 
