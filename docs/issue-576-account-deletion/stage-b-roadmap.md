@@ -210,11 +210,11 @@
 - [ ] Preserve deadlines across retries, delayed completion, partial failures, moderator reopening and restore replay
 - [ ] **DO NOT IMPLEMENT** author-deleted public-text quarantine while blocked; no quarantine retention/access/claim
 
-### 4.5 Reserve Username/Email (D9)
+### 4.5 Reserve Username and Permit Verified Email Reuse (D9)
 
 - [ ] Reserve deleted user's username in ReservedUsername table
 - [ ] Document that username cannot be reused (even by same person)
-- [ ] Allow email reuse with new internal ID (new User record)
+- [ ] Allow freshly verified email reuse with new internal ID (new User record)
 - [ ] Prevent new account from inheriting old account's data
 - [ ] Update old profile URLs to resolve to "Deleted member" (never rebind)
 
@@ -352,7 +352,7 @@
 
 - [ ] Update signup form to check username reservation
 - [ ] Show "This username is reserved" error for reserved usernames
-- [ ] Allow email reuse with new account
+- [ ] Allow freshly verified email reuse with new account
 - [ ] Ensure new account has no inherited data
 - [ ] Update profile URL routing to handle deleted accounts
 - [ ] Show "Deleted member" for old profile URLs

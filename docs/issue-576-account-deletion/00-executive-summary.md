@@ -51,7 +51,7 @@ PO review feedback has been incorporated; the #817 review then required a revali
 - ❌ **No bulk cleanup** — no mechanism to remove or disassociate all data for a user
 - ❌ **No social graph cleanup** — Buddy/Follow/Block relationships persist after deletion
 - ❌ **No moderation evidence workflow** — no D7 14-elapsed-day preliminary screening, 30-elapsed-day qualified-evidence limit, or automatic purge for reports; author-deleted public-text quarantine is blocked/not implemented
-- ❌ **No username/email reservation** — old usernames could be reused by new accounts
+- ❌ **No D9 identifier lifecycle** — former usernames are not reserved, and freshly verified email reuse is not yet tied to a verified new internal identity with no inherited history
 
 **Data model:** 25 of 28 Prisma models reference users (revalidated 2026-12-01 against current `main`; Content, Creator, and Domain are out of scope; StaffAction added). Verified: **20 runtime-active, 5 legacy** — never written by the current backend.
 
@@ -140,9 +140,9 @@ PO review feedback has been incorporated; the #817 review then required a revali
    - Ordinary deletion runs in parallel; no account-wide hold; evidence isolation, qualification and audit trail
    - Quarantine **DO NOT IMPLEMENT** — blocked pending affirmative legal, engineering, disclosure and separate production approval
 
-6. **Username/email reservation (D9):**
+6. **Username reservation and verified email reuse (D9):**
    - Reserve old usernames (smallest justifiable identifier)
-   - Allow email reuse with new internal ID
+   - Allow freshly verified email reuse with new internal ID
    - Prevent old profile URLs from rebinding to new accounts
 
 ---
