@@ -17,6 +17,8 @@ export const CommonDefinitions = `
     effectiveFrom: DateTime
     " False only while a re-acceptance is in force and the member hasn't accepted it "
     accepted: Boolean!
+    " True while a re-acceptance is set and the member hasn't accepted it, before it takes effect too "
+    noticePending: Boolean!
   }
 
   input RosterInput {
