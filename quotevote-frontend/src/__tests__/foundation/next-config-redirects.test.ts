@@ -42,6 +42,14 @@ describe("next.config redirects", () => {
     expect(fs.existsSync(path.join(APP_DIR, "search"))).toBe(false);
   });
 
+  it("sends the removed /plan page to the home page for good", async () => {
+    const redirects = await nextConfig.redirects!();
+    const rule = redirects.find((r) => r.source === "/plan");
+
+    expect(rule).toMatchObject({ destination: "/", permanent: true });
+    expect(fs.existsSync(path.join(APP_DIR, "plan"))).toBe(false);
+  });
+
   it.each(LEGACY_EMAIL_PATHS)("has an /auths/%s page for the redirect to land on", (segment) => {
     expect(routeExists(segment)).toBe(true);
   });

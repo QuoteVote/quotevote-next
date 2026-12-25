@@ -1,2 +1,0 @@
-export { Plans } from './Plans';
-
