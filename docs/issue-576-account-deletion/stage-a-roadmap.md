@@ -290,7 +290,6 @@
 - Deliverable 6: ⏳ Newly drafted under review — `05-privacy-notice-readiness.md` (2026-12-24) reconciles the Privacy Notice drafts, maps claims to verified/proposed/legal/unverified status, flags P0/P1/P2 remediations, and confirms quarantine remains blocked/not implemented; **#822 not accepted or implemented** and no legal copy is published or authorized
 - Founder decision packet: ✅ Issued (2026-11-24) and cross-checked against the essay; **O6 D7 policy anchor resolved by the 2026-12-16 amendment** (the earlier retention-clock-boundary wording is superseded historical context); remaining O1–O5/O7 decisions/infra facts remain open
 - Working branch: integrated Stage A documentation draft `issue-822-privacy-notice-readiness` (stacked on #818–#820 and D7 reconciliation); documentation only — no runtime code, issue text, legal/public copy, production mutation or self-service deployment
-
 **Questions Already Answered by Essay/Founder:**
 1. ~~"Deleted member" anonymization~~ → Disassociation, NOT anonymization (text remains identifying)
 2. ~~GDPR Article 9 implications~~ → Flagged as requiring particular analysis
@@ -325,7 +324,6 @@
 4. ~~Social-graph cleanup depends on the #582 frontend buddy-mutation contract fix~~ **resolved on current `main`** (frontend no longer sends Roster-shaped writes)
 5. Roster legacy-collection outcome and script-only migration plan (frontend weaned; `getRoster` removed by #851; O4 now concerns retained legacy rows) and DirectMessage schema removal
 6. Per Critical Gaps 1–6: deletion workflow (D2), "Deleted member" disassociation (D3–D5), read-only enforcement (D4–D5), social-graph cleanup (D6), amended D7 evidence workflow (14/30 elapsed days from valid deletion authorization; no account-wide hold) plus separate legal/engineering gates for blocked quarantine, username reservation and freshly verified email reuse as a new, non-inheriting internal identity **implementation** (D9 — policy already established)
-
 **Critical Gaps Identified:**
 1. No account deletion workflow (D2)
 2. No "Deleted member" disassociation (D3, D4, D5)
