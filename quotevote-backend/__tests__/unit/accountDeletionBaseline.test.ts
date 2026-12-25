@@ -60,6 +60,13 @@ function makeContext(overrides: {
   };
 }
 
+/**
+ * Baseline tests marked "verified gap" (QA-AUTH-01, QA-ID-01, QA-AUTH-07,
+ * QA-PUB-02, QA-DM-02) pin today's behavior on `main` (9134452d). Each Stage B
+ * implementation PR that closes one of those gaps is expected to flip the
+ * corresponding test rather than treat the failure as a regression. See
+ * `docs/backend/account-deletion-qa.md` for the full mapping.
+ */
 describe('Stage A account deletion QA baseline (#576 / #821)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -92,6 +99,7 @@ describe('Stage A account deletion QA baseline (#576 / #821)', () => {
   });
 
   describe('D1 & D9 baseline — AccountStatus, legacy users, and identifier reuse', () => {
+    // Maps to QA-AUTH-01 in docs/backend/account-deletion-qa.md
     it('defines no deleted or deletion_in_progress member state in AccountStatus yet (verified gap)', () => {
       const statuses = Object.values(AccountStatus) as string[];
       expect(statuses).toEqual(['active', 'disabled', 'suspended', 'pending']);
@@ -149,6 +157,7 @@ describe('Stage A account deletion QA baseline (#576 / #821)', () => {
       expect(legacyPublic?.username).toBe('synth_legacy');
     });
 
+    // Maps to QA-ID-01 in docs/backend/account-deletion-qa.md
     it('checks only live User rows in findUsernameOwner — former handles are not reserved yet (verified gap)', async () => {
       const findFirst = jest.fn().mockResolvedValue(null);
       const owner = await findUsernameOwner({ user: { findFirst } } as never, '  Synth_Departing ');
@@ -174,6 +183,7 @@ describe('Stage A account deletion QA baseline (#576 / #821)', () => {
       ).toBe(false);
     });
 
+    // Maps to QA-AUTH-07 in docs/backend/account-deletion-qa.md
     it('allows moderator enableUser to set accountStatus back to active without checking deletion state (verified gap)', async () => {
       const update = jest.fn().mockResolvedValue({
         id: SYNTHETIC_IDS.departingMember,
@@ -224,6 +234,7 @@ describe('Stage A account deletion QA baseline (#576 / #821)', () => {
   });
 
   describe('D3 & D4 baseline — Deleted post closure, chat read-only, votes, and quotes', () => {
+    // Maps to QA-PUB-02 in docs/backend/account-deletion-qa.md
     it('returns null on Query.post for deleted posts rather than a stable placeholder (verified gap)', async () => {
       const content = buildSyntheticPublicContent();
       const ctx = makeContext({
@@ -471,6 +482,7 @@ describe('Stage A account deletion QA baseline (#576 / #821)', () => {
       expect(history[0].userName).toBe('Unknown User');
     });
 
+    // Maps to QA-DM-02 in docs/backend/account-deletion-qa.md
     it('exposes Unknown User fallback and cached Message.userName in loadRoomViews when sender row is missing (verified gap)', async () => {
       const social = buildSyntheticMessagingAndSocial();
       const prisma = {
@@ -517,6 +529,7 @@ describe('Stage A account deletion QA baseline (#576 / #821)', () => {
       expect(attached[0].userName).toBe('Unknown User');
     });
 
+    // Maps to QA-DM-02 in docs/backend/account-deletion-qa.md
     it('allows createMessage by componentId=disabledUserId because recipient accountStatus is not checked (verified gap)', async () => {
       const users = buildSyntheticUsers();
       const social = buildSyntheticMessagingAndSocial();
@@ -600,6 +613,7 @@ describe('Stage A account deletion QA baseline (#576 / #821)', () => {
   });
 
   describe('D8 & Infrastructure baseline — WebSocket error behavior and backup restore target guard', () => {
+    // Maps to QA-AUTH-07 in docs/backend/account-deletion-qa.md
     it('leaves WebSocket open when accountStillActive lookup rejects (verified fail-open gap)', async () => {
       jest.useFakeTimers();
       const socket = {
