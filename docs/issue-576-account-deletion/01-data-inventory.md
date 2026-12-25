@@ -1075,7 +1075,7 @@ Revalidation history: the 2026-11-30 pass classified **Vote as legacy** ("no vot
 8. ❌ **No DM room read-only enforcement**
 9. ❌ **No social graph cleanup**
 10. ❌ **No moderation evidence hold workflow**
-11. ❌ **No username/email reservation**
+11. ❌ **No D9 identifier lifecycle** — former usernames are not reserved, and freshly verified email reuse must create a new internal identity with no inherited history
 12. ✅ **(resolved on current `main`, 2026-12-01)** ~~No write path sets `accountStatus: 'disabled'`~~ — `disableUser`/`enableUser` now exist, moderator-gated with staff protections and `StaffAction` audit logging; enforcement covers HTTP (immediate) and subscriptions (≤60 s). What still does **not** exist: any `deleted`/permanently-deleted state (D1) and any member-initiated deletion path
 13. ❌ **No cleanup of a deleted member's IDs from interaction arrays on other members' content** — `Post.bookmarkedBy` is runtime-written and publicly exposed; no bulk strip by userId exists anywhere (verified 2026-11-30; unchanged on 2026-12-01)
 14. ❌ **No reservation of former usernames** — D9 policy is decided (#576), but `usernames.ts` implements only normalization + case-insensitive uniqueness against *current* accounts; a renamed or deleted account's former username becomes reusable immediately (revalidated 2026-12-01)
@@ -1208,9 +1208,9 @@ The #576 verification checklist is written for **synthetic-account testing**; pe
    - Evidence isolation and audit trail; ordinary deletion runs in parallel with no account-wide hold
    - Author-deleted public-text quarantine **DO NOT IMPLEMENT** — blocked pending legal, engineering, disclosure and separate production approval
 
-6. **Username/email reservation (D9):**
-   - Reserve old usernames
-   - Allow email reuse with new internal ID
+6. **Username reservation and verified email reuse (D9):**
+   - Reserve old usernames (smallest justifiable identifier)
+   - Allow freshly verified email reuse with new internal ID
    - Prevent profile URL rebinding
 
 ### Legal/Policy Unknowns
