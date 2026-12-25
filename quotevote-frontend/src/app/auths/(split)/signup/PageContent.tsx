@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -194,6 +195,13 @@ export default function SignupPageContent() {
             error={errors.tos?.message}
             {...register("tos")}
           />
+          <p className="qv-auth-muted m-0 text-sm leading-normal!">
+            Our{" "}
+            <Link href="/privacy" className="qv-auth-link font-semibold">
+              Privacy Notice
+            </Link>{" "}
+            explains what we collect and how we use it.
+          </p>
           <button
             type="submit"
             disabled={submitting}

@@ -188,7 +188,7 @@ export interface NoticeDefinition {
   actions: NoticeAction[];
 }
 
-export type DocsPageId = "terms" | "conduct" | "contributing";
+export type DocsPageId = "terms" | "privacy" | "conduct" | "contributing";
 
 export interface DocsSection {
   id: string;
@@ -204,6 +204,8 @@ export interface DocsLayoutProps {
   /** e.g. "Last updated November 19, 2026". */
   eyebrow?: string;
   intro: string;
+  /** Unnumbered text between the intro and section 1, such as a document's preamble. */
+  preface?: ReactNode;
   sections: DocsSection[];
 }
 
@@ -262,4 +264,15 @@ export interface ComicStripProps {
   episode: number;
   caption: string;
   panels: Omit<SceneProps, "size">[];
+}
+
+/** A suggested topic on the landing page and its posts in the last 24 hours (#933). */
+export interface LandingPopularTag {
+  _id: string;
+  title: string;
+  postCount: number;
+}
+
+export interface LandingPopularTagsData {
+  popularTags: LandingPopularTag[];
 }

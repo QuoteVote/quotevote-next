@@ -1,10 +1,7 @@
 /**
  * Terms re-acceptance (#723): who is asked, when, and what they may still do.
  */
-import {
-  enforceTermsAcceptance,
-  TERMS_ACCEPTANCE_REQUIRED,
-} from '~/data/utils/termsAcceptance';
+import { enforceTermsAcceptance, TERMS_ACCEPTANCE_REQUIRED } from '~/data/utils/termsAcceptance';
 import { activeTermsReacceptance, TERMS_REACCEPTANCE } from '~/data/utils/termsPolicy';
 
 const userId = '507f1f77bcf86cd799439011';
@@ -33,11 +30,50 @@ const enforce = (
 ) => enforceTermsAcceptance(prisma as never, id, queries, policy, now);
 
 describe('Terms re-acceptance (#723)', () => {
-  it('asks nobody while no re-acceptance is set', async () => {
-    expect(TERMS_REACCEPTANCE).toBeNull();
+  it('asks members to accept the 2026-12-25 Terms from January 24, 2027', () => {
+    expect(TERMS_REACCEPTANCE).toEqual({
+      version: '2026-12-25',
+      effectiveFrom: new Date('2027-01-24T12:00:00Z'),
+    });
+    expect(
+      activeTermsReacceptance(TERMS_REACCEPTANCE, new Date('2027-01-24T11:59:59Z'))
+    ).toBeNull();
+    expect(activeTermsReacceptance(TERMS_REACCEPTANCE, new Date('2027-01-24T12:00:00Z'))).toBe(
+      TERMS_REACCEPTANCE
+    );
+  });
+
+  it('asks nobody before then, with the configured policy', async () => {
     const prisma = prismaWith([]);
     await expect(
-      enforceTermsAcceptance(prisma as never, userId, [FEED])
+      enforceTermsAcceptance(
+        prisma as never,
+        userId,
+        [FEED],
+        undefined,
+        new Date('2026-12-25T12:00:00Z')
+      )
+    ).resolves.toBeUndefined();
+    expect(prisma.termsAcceptance.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('from then, asks members who only accepted older Terms, not those on the new ones', async () => {
+    const after = new Date('2027-01-25T00:00:00Z');
+    await expect(
+      enforceTermsAcceptance(prismaWith(['2026-10-15']) as never, userId, [FEED], undefined, after)
+    ).rejects.toMatchObject({ extensions: { code: TERMS_ACCEPTANCE_REQUIRED } });
+    await expect(
+      enforceTermsAcceptance(prismaWith([]) as never, userId, [FEED], undefined, after)
+    ).rejects.toMatchObject({ extensions: { code: TERMS_ACCEPTANCE_REQUIRED } });
+    await expect(
+      enforceTermsAcceptance(prismaWith(['2026-12-25']) as never, userId, [FEED], undefined, after)
+    ).resolves.toBeUndefined();
+  });
+
+  it('asks nobody while no re-acceptance is set', async () => {
+    const prisma = prismaWith([]);
+    await expect(
+      enforceTermsAcceptance(prisma as never, userId, [FEED], null, afterEffective)
     ).resolves.toBeUndefined();
     expect(prisma.termsAcceptance.findFirst).not.toHaveBeenCalled();
   });

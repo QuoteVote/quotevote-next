@@ -46,7 +46,8 @@ const bioUnavailableMock = {
 const updated = {
   _id: "user-1",
   username: "newname",
-  email: "test@example.com",
+  // The API answers with the public view, so the email comes back empty.
+  email: "",
   name: "New Name",
   avatar: "https://example.com/avatar.png",
   admin: false,

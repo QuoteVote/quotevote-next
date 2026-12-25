@@ -3,9 +3,9 @@ import { useQuery } from "@apollo/client/react";
 import { FeaturedBand } from "@/components/Home/FeaturedBand";
 import { HomeFeedBar } from "@/components/Home/HomeFeedBar";
 import { HomePager, pageItems } from "@/components/Home/HomePager";
-import { homeTotalPages } from "@/hooks/useHomePosts";
+import { homeTotalPages, isHomeFeedFiltered } from "@/hooks/useHomePosts";
 import { HomePostCard } from "@/components/Home/HomePostCard";
-import { HomePostGrid } from "@/components/Home/HomePostGrid";
+import { HomePostGrid, postDate } from "@/components/Home/HomePostGrid";
 import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
 import { STANDARD_POST_CARD_THEME } from "@/lib/constants/postCardTheme";
 import { quickRangeDates, QUICK_RANGES } from "@/lib/utils/homeDates";
@@ -127,16 +127,15 @@ describe("HomePager", () => {
 });
 
 describe("HomePostCard", () => {
-  it("shows a featured post with its label, topic, quote, author and approve and reject counts", () => {
+  it("shows a featured post with its topic, text, author and approve and reject counts", () => {
     render(<HomePostCard post={post(4)} topic="Housing" variant="featured" />);
     const card = screen.getByTestId("home-featured-card");
-    expect(within(card).getByText("Featured")).toBeInTheDocument();
     expect(within(card).getByText("#Housing")).toBeInTheDocument();
     expect(within(card).getByRole("link", { name: "Post 4" })).toHaveAttribute(
       "href",
       "/post/t/post-4/p4"
     );
-    expect(within(card).getByText("“Body of post 4”")).toBeInTheDocument();
+    expect(within(card).getByText("Body of post 4")).toBeInTheDocument();
     expect(within(card).getByText("Author 4")).toBeInTheDocument();
     expect(card).toHaveTextContent("Approvals:4");
     expect(card).toHaveTextContent("Rejections:1");
@@ -197,11 +196,23 @@ describe("HomePostCard", () => {
     expect(screen.getByRole("link", { name: "Post 1" })).toHaveAttribute("title", "Post 1");
   });
 
-  it("leaves the label and quote marks off a feed card", () => {
-    render(<HomePostCard post={post(4)} variant="feed" />);
-    const card = screen.getByTestId("home-post-card");
-    expect(within(card).queryByText("Featured")).not.toBeInTheDocument();
-    expect(within(card).getByText("Body of post 4")).toBeInTheDocument();
+  it("styles a featured card like a feed card, with no label, star or quote marks (#929)", () => {
+    render(
+      <>
+        <HomePostCard post={post(4)} topic="Housing" variant="feed" />
+        <HomePostCard post={post(4)} topic="Housing" variant="featured" />
+      </>
+    );
+    const feed = screen.getByTestId("home-post-card");
+    const featuredCard = screen.getByTestId("home-featured-card");
+    expect(within(featuredCard).queryByText("Featured")).not.toBeInTheDocument();
+    expect(featuredCard.querySelector("svg.lucide-star")).toBeNull();
+    expect(within(featuredCard).getByText("Body of post 4")).toBeInTheDocument();
+    // Same classes on the card and every part of it; only the bottom edge colour differs.
+    expect(featuredCard.className).toBe(feed.className);
+    const parts = (card: HTMLElement) =>
+      Array.from(card.querySelectorAll("*")).map((el) => el.getAttribute("class"));
+    expect(parts(featuredCard)).toEqual(parts(feed));
   });
 
   it("falls back to the username when the author has no name", () => {
@@ -215,10 +226,32 @@ describe("HomePostCard", () => {
   });
 });
 
+describe("postDate", () => {
+  // Local times, so the result doesn't depend on the machine's time zone.
+  it.each([
+    [new Date(2026, 11, 8, 13, 30), "12/8/26 @ 1:30PM"],
+    [new Date(2026, 9, 11, 20, 44), "10/11/26 @ 8:44PM"],
+    [new Date(2026, 8, 30, 21, 9), "9/30/26 @ 9:09PM"],
+    [new Date(2026, 0, 2, 0, 5), "1/2/26 @ 12:05AM"],
+  ])("writes %s as %s (#931)", (date, expected) => {
+    expect(postDate(date.toISOString())).toBe(expected);
+  });
+
+  it("is empty without a date", () => {
+    expect(postDate(null)).toBe("");
+  });
+});
+
 describe("HomePostGrid", () => {
   it("asks for six posts on the first page when featured posts sit above them", () => {
     render(<HomePostGrid />);
     expect(topPostsVariables()).toMatchObject({ limit: 6, offset: 0, interactions: false });
+  });
+
+  it("asks for nine posts on the first page while a filter hides the featured posts (#928)", () => {
+    mockSearch = "following=true";
+    render(<HomePostGrid />);
+    expect(topPostsVariables()).toMatchObject({ limit: 9, offset: 0, friendsOnly: true });
   });
 
   it("asks for nine posts on the first page when there are no featured posts", () => {
@@ -257,7 +290,7 @@ describe("HomePostGrid", () => {
   it("puts the date above each card on Latest", () => {
     render(<HomePostGrid />);
     expect(screen.getAllByTestId("home-post-card")).toHaveLength(3);
-    expect(screen.getAllByText(/Dec 6, 2026 · /)).toHaveLength(3);
+    expect(screen.getAllByText(/^12\/6\/26 @ \d{1,2}:\d{2}(AM|PM)$/)).toHaveLength(3);
     expect(screen.queryByRole("heading", { name: "Most popular" })).not.toBeInTheDocument();
   });
 
@@ -322,6 +355,44 @@ describe("FeaturedBand", () => {
     featured = [];
     render(<FeaturedBand />);
     expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["following=true"],
+    ["tag=t1"],
+    ["from=2026-12-01"],
+    ["to=2026-12-20"],
+    ["q=parking&following=true"],
+  ])("stays off while a filter is active (%s) (#928)", (search) => {
+    mockSearch = search;
+    render(<FeaturedBand />);
+    expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+    expect(
+      (useQuery as unknown as jest.Mock).mock.calls.find(([doc]) => doc === GET_FEATURED_POSTS)?.[1]
+    ).toMatchObject({ skip: true });
+  });
+
+  it("stays on when only the sort order changes (#928)", () => {
+    mockSearch = "interactions=true";
+    render(<FeaturedBand />);
+    expect(screen.getByTestId("home-featured")).toBeInTheDocument();
+  });
+});
+
+describe("isHomeFeedFiltered", () => {
+  const none = { q: "", from: "", to: "", following: false, tagId: "" };
+
+  it("is false for the plain feed", () => {
+    expect(isHomeFeedFiltered(none)).toBe(false);
+  });
+
+  it("is true for each search or filter, and stays true until all are cleared", () => {
+    expect(isHomeFeedFiltered({ ...none, q: "parking" })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, following: true })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, tagId: "t1" })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, from: "2026-12-01" })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, to: "2026-12-20" })).toBe(true);
+    expect(isHomeFeedFiltered({ ...none, q: "parking", following: true })).toBe(true);
   });
 });
 

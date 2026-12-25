@@ -550,7 +550,7 @@ describe('userResolver', () => {
       );
     });
 
-    describe('email and password changes need the current password (#748)', () => {
+    describe('email stays fixed; password changes need the current password (#748)', () => {
       const completedAccount = {
         id: actorId,
         email: 'alice@example.com',
@@ -576,7 +576,7 @@ describe('userResolver', () => {
             ctx
           )
         ).rejects.toMatchObject({
-          message: 'Enter your current password to change your email or password',
+          message: 'Enter your current password to change your password',
           extensions: { code: 'BAD_USER_INPUT' },
         });
         expect(ctx.prisma.user.update).not.toHaveBeenCalled();
@@ -615,53 +615,22 @@ describe('userResolver', () => {
         expect(ctx.prisma.user.update).not.toHaveBeenCalled();
       });
 
-      it('refuses a new email without the right current password', async () => {
-        const ctx = accountContext();
-
-        await expect(
-          userResolver.Mutation.updateUser(
-            null,
-            { user: { _id: actorId, email: 'new@example.com' } },
-            ctx
-          )
-        ).rejects.toMatchObject({ extensions: { code: 'BAD_USER_INPUT' } });
-
-        (bcrypt.compare as jest.Mock).mockResolvedValue(false);
-        await expect(
-          userResolver.Mutation.updateUser(
-            null,
-            { user: { _id: actorId, email: 'new@example.com', currentPassword: 'Guess1234' } },
-            ctx
-          )
-        ).rejects.toThrow('Current password is incorrect');
-        expect(ctx.prisma.user.update).not.toHaveBeenCalled();
-      });
-
-      it('saves a new email with the right current password', async () => {
+      it('refuses a new email, even with the right current password', async () => {
         const ctx = accountContext();
         (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
-        await userResolver.Mutation.updateUser(
-          null,
-          { user: { _id: actorId, email: ' New@Example.com ', currentPassword: 'OldPassword1' } },
-          ctx
-        );
-
-        expect((ctx.prisma.user.update as jest.Mock).mock.calls[0][0].data).toEqual({
-          email: 'new@example.com',
-        });
-      });
-
-      it('refuses an email that is not an address', async () => {
-        const ctx = accountContext();
-
-        await expect(
-          userResolver.Mutation.updateUser(
-            null,
-            { user: { _id: actorId, email: 'not-an-email', currentPassword: 'OldPassword1' } },
-            ctx
-          )
-        ).rejects.toThrow('Please enter a valid email address');
+        for (const email of ['new@example.com', 'not-an-email', '']) {
+          await expect(
+            userResolver.Mutation.updateUser(
+              null,
+              { user: { _id: actorId, email, currentPassword: 'OldPassword1' } },
+              ctx
+            )
+          ).rejects.toMatchObject({
+            message: "Email addresses can't be changed right now",
+            extensions: { code: 'FORBIDDEN' },
+          });
+        }
         expect(ctx.prisma.user.update).not.toHaveBeenCalled();
       });
 
@@ -670,12 +639,13 @@ describe('userResolver', () => {
 
         await userResolver.Mutation.updateUser(
           null,
-          { user: { _id: actorId, email: 'Alice@example.com', bio: 'Hi' } },
+          { user: { _id: actorId, email: ' Alice@example.com ', bio: 'Hi' } },
           ctx
         );
 
         expect(bcrypt.compare).not.toHaveBeenCalled();
-        expect(ctx.prisma.user.update).toHaveBeenCalled();
+        // The email is left as it is; only the About text is saved.
+        expect((ctx.prisma.user.update as jest.Mock).mock.calls[0][0].data).toEqual({ bio: 'Hi' });
       });
 
       it('pauses changes after too many current password checks', async () => {

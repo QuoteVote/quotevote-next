@@ -155,9 +155,6 @@ const PASSWORD_PATTERN = /(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/;
 
 const INVALID_RESET_LINK = 'This password reset link is invalid or has already been used.';
 
-/** Same limit the address checks use elsewhere. */
-const MAX_EMAIL_LENGTH = 254;
-
 /** Wrong current passwords allowed per member per hour before changes pause (#748). */
 const CURRENT_PASSWORD_CHECKS_PER_HOUR = 10;
 
@@ -172,7 +169,7 @@ async function confirmCurrentPassword(
   currentPassword: string | null | undefined
 ): Promise<void> {
   if (!currentPassword) {
-    throw new GraphQLError('Enter your current password to change your email or password', {
+    throw new GraphQLError('Enter your current password to change your password', {
       extensions: { code: 'BAD_USER_INPUT' },
     });
   }
@@ -834,33 +831,16 @@ export const userResolver = {
         }
       }
 
+      // Changing the email isn't offered for now. A client that sends the email back
+      // unchanged (edit forms do) still works; a different address is refused.
       if (input.email !== undefined && input.email !== null) {
         const email = input.email.trim().toLowerCase();
-        if (!email) {
-          throw new GraphQLError('Email is required', {
-            extensions: { code: 'BAD_USER_INPUT' },
+        const current = (targetBeforeUpdate?.email ?? '').trim().toLowerCase();
+        if (email !== current) {
+          throw new GraphQLError("Email addresses can't be changed right now", {
+            extensions: { code: 'FORBIDDEN' },
           });
         }
-        if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
-          throw new GraphQLError('Please enter a valid email address', {
-            extensions: { code: 'BAD_USER_INPUT' },
-          });
-        }
-
-        const existingEmail = await context.prisma.user.findFirst({
-          where: {
-            email,
-            NOT: { id: targetId },
-          },
-          select: { id: true },
-        });
-
-        if (existingEmail) {
-          throw new GraphQLError('Email address already exists!', {
-            extensions: { code: 'BAD_USER_INPUT' },
-          });
-        }
-        updates.email = email;
       }
 
       if (input.password) {
@@ -869,12 +849,10 @@ export const userResolver = {
         updates.password = await bcrypt.hash(input.password, salt);
       }
 
-      // A stolen session alone can't take the account over: changing the email or the
-      // password needs the current password (#748). A new password also ends sign-ins
-      // made before it, because refresh tokens carry the password's fingerprint.
-      const changesEmail =
-        typeof updates.email === 'string' && updates.email !== targetBeforeUpdate?.email;
-      if (changesEmail || updates.password !== undefined) {
+      // A stolen session alone can't take the account over: changing the password needs
+      // the current password (#748). A new password also ends sign-ins made before it,
+      // because refresh tokens carry the password's fingerprint.
+      if (updates.password !== undefined) {
         await confirmCurrentPassword(
           context,
           actorId,

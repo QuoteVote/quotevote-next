@@ -704,6 +704,10 @@ type Query {
   """ Get all tags """
   tags(created: String, key: String, title: String, limit: Int): [Tag]
 
+  """ Public topics with the most live posts in the last hours given (default 24), most first (#933) 
+  """
+  popularTags(hours: Int, limit: Int): [PopularTag!]!
+
   """ Get a specific tag by ID """
   tag(tagId: String!): Tag
 
@@ -713,7 +717,7 @@ type Query {
   """ This will query a post """
   post(postId: String!): Post
 
-  """The link an old, already shared post link should open, or null"""
+  """ The link an old, already shared post link should open, or null """
   legacyPostLink(url: String!): String
 
   """ Get latest quotes """
@@ -985,6 +989,14 @@ scalar DateTime
 """Mongoose ObjectId scalar type"""
 scalar ObjectId
 
+""" A public topic and how many live posts it got in the period asked for (#933) 
+"""
+type PopularTag {
+  _id: String!
+  title: String!
+  postCount: Int!
+}
+
 """ Where a member stands with the Terms of Service (#723) """
 type TermsStatus {
   currentVersion: String!
@@ -996,6 +1008,11 @@ type TermsStatus {
   """ False only while a re-acceptance is in force and the member hasn't accepted it 
   """
   accepted: Boolean!
+
+  """
+   True while a re-acceptance is set and the member hasn't accepted it, before it takes effect too 
+  """
+  noticePending: Boolean!
 }
 
 input RosterInput {

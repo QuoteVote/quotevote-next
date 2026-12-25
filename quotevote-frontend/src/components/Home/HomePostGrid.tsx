@@ -10,13 +10,20 @@ import type { HomeCardMarker } from "@/types/home";
 import { HomePager } from "./HomePager";
 import { HomePostCard } from "./HomePostCard";
 
-/** "Dec 6, 2026 · 2:17 PM". */
-function postDate(value: string | number | null | undefined): string {
+/** A card's date in the reader's time zone, kept short (#931): "12/6/26 @ 2:17PM". */
+export function postDate(value: string | number | null | undefined): string {
   const date = parseApiDate(value ?? null);
   if (!date) return "";
-  const day = date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  return `${day} · ${time}`;
+  const day = date.toLocaleDateString("en-US", {
+    month: "numeric",
+    day: "numeric",
+    year: "2-digit",
+  });
+  // "2:17 PM" comes with a (sometimes narrow) space before PM; the short form drops it.
+  const time = date
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+    .replace(/\s+/g, "");
+  return `${day} @ ${time}`;
 }
 
 const LINE = "qv-home-line h-px bg-[var(--shell-key-line)]";

@@ -7,23 +7,23 @@ import { useQuery } from "@apollo/client/react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DisplayAvatar } from "@/components/DisplayAvatar";
 import { avatarSeed } from "@/lib/avatar";
-import { GET_TAG, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
+import { GET_TAG, GET_TOP_POSTS, POPULAR_TAGS_QUERY } from "@/graphql/queries";
 import { createGraphQLVariables, extractPaginationData } from "@/lib/utils/pagination";
 import { parseApiDate } from "@/lib/utils/apiDate";
 import { sanitizeUrl } from "@/lib/utils/sanitizeUrl";
 import type { PaginatedPostsListData, Post } from "@/types/post";
-import type { LandingPagerProps, LandingPostCardProps, LandingSort } from "@/types/access";
+import type {
+  LandingPagerProps,
+  LandingPopularTagsData,
+  LandingPostCardProps,
+  LandingSort,
+} from "@/types/access";
 
 // Two posts a page keeps the guest landing page short; the pager reaches the rest.
 const PAGE_SIZE = 2;
-const TAG_COLORS = ["green", "blue", "purple"] as const;
-
-/** A tag keeps the same colour everywhere: green, blue or purple. */
-function tagColor(title: string): (typeof TAG_COLORS)[number] {
-  let hash = 0;
-  for (const ch of title) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return TAG_COLORS[hash % TAG_COLORS.length];
-}
+/** Up to five suggested topics: the most posted in the last 24 hours (#933). */
+const POPULAR_TAG_LIMIT = 5;
+const POPULAR_TAG_HOURS = 24;
 
 /** "3h ago", "Yesterday", "2 days ago", then the date. */
 function postAge(value: string | number | undefined): string {
@@ -53,7 +53,6 @@ function LandingPostCard({ post }: LandingPostCardProps) {
     errorPolicy: "all",
   });
   const tag = data?.tag?.title ?? null;
-  const color = tag ? tagColor(tag) : "green";
   const up = post.upvotes ?? 0;
   const down = post.downvotes ?? 0;
   const comments = post.comments?.length ?? 0;
@@ -81,7 +80,7 @@ function LandingPostCard({ post }: LandingPostCardProps) {
           </span>
         </span>
         <span className="ml-auto flex shrink-0 gap-1.5">
-          {tag && <span className={`qv-pub-chip qv-pub-chip-${color}`}># {tag}</span>}
+          {tag && <span className="qv-pub-chip qv-pub-chip-purple"># {tag}</span>}
           {domain && (
             <a
               href={citationHref ?? undefined}
@@ -301,9 +300,10 @@ export function LandingFeed() {
   const [to, setTo] = useState("");
   const [panel, setPanel] = useState<"filters" | "dates" | null>(null);
 
-  const { data: tagsData } = useQuery<{ tags: { _id: string; title: string }[] }>(TAGS_QUERY, {
-    variables: { limit: 5 },
+  const { data: tagsData } = useQuery<LandingPopularTagsData>(POPULAR_TAGS_QUERY, {
+    variables: { hours: POPULAR_TAG_HOURS, limit: POPULAR_TAG_LIMIT },
   });
+  const popularTags = tagsData?.popularTags ?? [];
   const { data, loading, error } = useQuery<PaginatedPostsListData>(GET_TOP_POSTS, {
     variables: createGraphQLVariables({
       page,
@@ -507,14 +507,14 @@ export function LandingFeed() {
         </div>
       )}
 
-      {(tagsData?.tags?.length ?? 0) > 0 && (
-        <div className="hidden flex-wrap gap-2 lg:flex" role="group" aria-label="Topics">
-          {tagsData!.tags.map((t) => (
+      {popularTags.length > 0 && (
+        <div className="hidden flex-wrap gap-2 lg:flex" role="group" aria-label="Popular topics">
+          {popularTags.map((t) => (
             <button
               key={t._id}
               type="button"
               aria-pressed={tagId === t._id}
-              className={`qv-pub-chip qv-pub-chip-${tagColor(t.title)}`}
+              className="qv-pub-chip qv-pub-chip-purple"
               onClick={() => {
                 setTagId((cur) => (cur === t._id ? undefined : t._id));
                 setPage(1);
