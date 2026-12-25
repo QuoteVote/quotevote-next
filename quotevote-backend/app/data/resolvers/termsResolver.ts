@@ -21,6 +21,11 @@ export interface TermsStatus {
   effectiveFrom: Date | null;
   /** False only while a re-acceptance is in force and this member hasn't accepted it. */
   accepted: boolean;
+  /**
+   * True while a re-acceptance is set and this member hasn't accepted it yet, before and
+   * after it takes effect. The frontend shows the updated Terms notice at sign-in from it.
+   */
+  noticePending: boolean;
 }
 
 const signedInId = (context: GraphQLContext): string => {
@@ -40,11 +45,13 @@ export async function termsStatusFor(
   now: Date = new Date()
 ): Promise<TermsStatus> {
   const active = activeTermsReacceptance(policy, now);
+  const acceptedRequired = policy ? await hasAcceptedTerms(context.prisma, userId, policy) : true;
   return {
     currentVersion: CURRENT_TERMS_VERSION,
     requiredVersion: policy?.version ?? null,
     effectiveFrom: policy?.effectiveFrom ?? null,
-    accepted: active ? await hasAcceptedTerms(context.prisma, userId, active) : true,
+    accepted: active ? acceptedRequired : true,
+    noticePending: !acceptedRequired,
   };
 }
 

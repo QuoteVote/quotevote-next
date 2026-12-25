@@ -1082,3 +1082,16 @@ export const GET_SITEMAP_POSTS = gql`
     }
   }
 `
+
+/** Where the signed-in member stands on the Terms (#723), for the notice at sign-in. */
+export const GET_TERMS_STATUS = gql`
+  query termsStatus {
+    termsStatus {
+      currentVersion
+      requiredVersion
+      effectiveFrom
+      accepted
+      noticePending
+    }
+  }
+`
