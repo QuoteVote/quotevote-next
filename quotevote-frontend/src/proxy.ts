@@ -5,13 +5,14 @@ import {
 } from '@/lib/dashboard-routes';
 import { clearAuthCookie, resolveJwtSession } from '@/lib/auth/jwtSession';
 import { REFRESH_COOKIE_NAME } from '@/lib/auth';
-import { postRefresh } from '@/lib/auth/session';
+import { requestRefresh } from '@/lib/auth/session';
 import { env } from '@/config/env';
 import {
   isLegacyPostAddress,
   lookupLegacyPostLink,
   restoreLegacyQuery,
 } from '@/lib/legacyPostLink';
+import type { RefreshOutcome } from '@/types/login';
 
 // Routes that authenticated users should be redirected away from
 const AUTH_ROUTES = ['/auths/login', '/auths/signup', '/auths/request-access', '/auths/forgot-password'];
@@ -34,16 +35,24 @@ function redirectToLogin(request: NextRequest, pathname: string): NextResponse {
   return response;
 }
 
+// How long a renewal may hold up a page before the proxy carries on as if the backend were
+// down, like the old-link lookup and the server data fetches.
+const RENEWAL_TIMEOUT_MS = 3000;
+
 /**
  * A member whose 15-minute sign-in expired while they were away still holds a refresh
  * token. Renew it here, before deciding to redirect to sign-in (#804). Null when there's
- * no refresh cookie or the backend refuses it.
+ * no refresh cookie, otherwise whether the backend renewed it, refused it or didn't answer.
  */
-async function renewFromCookie(request: NextRequest): Promise<string | null> {
+async function renewFromCookie(request: NextRequest): Promise<RefreshOutcome | null> {
   const refreshToken = request.cookies.get(REFRESH_COOKIE_NAME)?.value;
   if (!refreshToken) return null;
-  const data = await postRefresh(env.serverUrl, refreshToken);
-  return data?.accessToken ?? null;
+  return requestRefresh(env.serverUrl, refreshToken, { timeoutMs: RENEWAL_TIMEOUT_MS });
+}
+
+/** The new access token from a renewal, or null when there wasn't one. */
+function renewedToken(outcome: RefreshOutcome | null): string | null {
+  return outcome?.status === 'renewed' ? outcome.data.accessToken ?? null : null;
 }
 
 /** Sends the renewed token back as the `qv-token` cookie the client reads. */
@@ -75,25 +84,26 @@ export async function proxy(request: NextRequest) {
   // the static landing route at the same address, so its content is in the HTML. A member
   // whose sign-in expired while away is renewed first (#804), so they get their feed.
   if (pathname === '/') {
-    let renewedHome: string | null = null;
-    if (session.status !== 'valid') {
-      renewedHome = await renewFromCookie(request);
-      if (renewedHome) session = await resolveJwtSession(renewedHome);
-    }
+    const renewal = session.status === 'valid' ? null : await renewFromCookie(request);
+    const renewedHome = renewedToken(renewal);
+    if (renewedHome) session = await resolveJwtSession(renewedHome);
     if (session.status === 'valid') return withRenewedToken(NextResponse.next(), renewedHome);
 
     const response = NextResponse.rewrite(
       new URL(`${LANDING_ROUTE}${request.nextUrl.search}`, request.url)
     );
     // Cookies that no longer give a session go, so the next visit doesn't ask the backend again.
-    if (token || request.cookies.get(REFRESH_COOKIE_NAME)) clearAuthCookie(response);
+    // When the backend didn't answer, the refresh token may still be good, so they stay and the
+    // next visit tries again.
+    const hasAuthCookie = Boolean(token || request.cookies.get(REFRESH_COOKIE_NAME));
+    if (hasAuthCookie && renewal?.status !== 'unavailable') clearAuthCookie(response);
     return response;
   }
 
   const isProtected = PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   let renewed: string | null = null;
   if (isProtected && session.status !== 'valid') {
-    renewed = await renewFromCookie(request);
+    renewed = renewedToken(await renewFromCookie(request));
     if (renewed) session = await resolveJwtSession(renewed);
   }
 

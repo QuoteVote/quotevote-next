@@ -157,6 +157,26 @@ function lookupAnswer(link: unknown) {
   return { ok: true, json: async () => ({ data: { legacyPostLink: link } }) } as Response
 }
 
+/**
+ * A backend that never answers `/auth/refresh`: the fetch only settles when its signal aborts.
+ * `AbortSignal.timeout` hands back a signal the test aborts, standing in for the timer.
+ */
+function hangingRefresh() {
+  const controller = new AbortController()
+  const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+  global.fetch = jest.fn(
+    (_url: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal
+        if (!signal) return // no timeout: this would hang for good
+        if (signal.aborted) reject(signal.reason)
+        signal.addEventListener('abort', () => reject(signal.reason))
+      })
+  ) as unknown as typeof fetch
+  const timeOut = () => controller.abort(new DOMException('timed out', 'TimeoutError'))
+  return { timeout, timeOut }
+}
+
 describe('Middleware', () => {
   const originalSecret = process.env.JWT_SECRET
   const originalFetch = global.fetch
@@ -316,9 +336,10 @@ describe('Middleware', () => {
       global.fetch = originalFetch
     })
 
-    const mockRefresh = (ok: boolean, accessToken?: string) => {
+    const mockRefresh = (ok: boolean, accessToken?: string, status = ok ? 200 : 401) => {
       global.fetch = jest.fn().mockResolvedValue({
         ok,
+        status,
         json: async () => (ok ? { accessToken, refreshToken: 'refresh-1' } : { message: 'no' }),
       }) as unknown as typeof fetch
     }
@@ -375,14 +396,30 @@ describe('Middleware', () => {
 
       expect(global.fetch).not.toHaveBeenCalled()
     })
+
+    it('gives up on a renewal the backend never answers and sends the member to sign-in', async () => {
+      const { timeout, timeOut } = hangingRefresh()
+      try {
+        const pending = proxy(createMockRequest('/settings', expired(), 'refresh-1'))
+        timeOut()
+        await pending
+
+        expect(timeout).toHaveBeenCalledWith(3000)
+        expect(NextResponse.redirect).toHaveBeenCalled()
+        expect(NextResponse.next).not.toHaveBeenCalled()
+      } finally {
+        timeout.mockRestore()
+      }
+    })
   })
 
   describe('Home page: the feed for members, the landing page for visitors (#87)', () => {
     const expired = () => unsignedToken({ exp: Math.floor(Date.now() / 1000) - 10 })
     const fresh = () => unsignedToken({ exp: Math.floor(Date.now() / 1000) + 900 })
-    const mockRefresh = (ok: boolean, accessToken?: string) => {
+    const mockRefresh = (ok: boolean, accessToken?: string, status = ok ? 200 : 401) => {
       global.fetch = jest.fn().mockResolvedValue({
         ok,
+        status,
         json: async () => (ok ? { accessToken, refreshToken: 'refresh-1' } : { message: 'no' }),
       }) as unknown as typeof fetch
     }
@@ -456,6 +493,30 @@ describe('Middleware', () => {
 
       expect(rewritten().url).toBe('http://localhost:3000/landing')
       expectCookiesCleared(rewritten())
+    })
+
+    it('shows the landing page but keeps the cookies when the backend fails', async () => {
+      mockRefresh(false, undefined, 503)
+
+      await proxy(createMockRequest('/', expired(), 'refresh-1'))
+
+      expect(rewritten().url).toBe('http://localhost:3000/landing')
+      expect(rewritten().cookies.set).not.toHaveBeenCalled()
+    })
+
+    it('shows the landing page after 3 seconds when the backend never answers, keeping the cookies', async () => {
+      const { timeout, timeOut } = hangingRefresh()
+      try {
+        const pending = proxy(createMockRequest('/', expired(), 'refresh-1'))
+        timeOut()
+        await pending
+
+        expect(timeout).toHaveBeenCalledWith(3000)
+        expect(rewritten().url).toBe('http://localhost:3000/landing')
+        expect(rewritten().cookies.set).not.toHaveBeenCalled()
+      } finally {
+        timeout.mockRestore()
+      }
     })
 
     it.each([
