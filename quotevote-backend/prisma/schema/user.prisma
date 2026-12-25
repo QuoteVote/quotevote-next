@@ -108,3 +108,18 @@ model StaffAction {
   @@index([createdAt])
   @@map("staff_actions")
 }
+
+// One row per member per one-time policy notice. The row is written before the email
+// goes out, so a rerun never emails anyone twice. No address is stored.
+model PolicyNoticeSend {
+  id        String                 @id @default(auto()) @map("_id") @db.ObjectId
+  noticeId  String
+  userId    String                 @db.ObjectId
+  status    PolicyNoticeSendStatus @default(pending)
+  error     String?
+  createdAt DateTime               @default(now())
+  updatedAt DateTime               @updatedAt
+
+  @@unique([noticeId, userId])
+  @@map("policy_notice_sends")
+}

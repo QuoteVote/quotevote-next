@@ -62,6 +62,7 @@ export function PublicFooter({ exploreHref = "#feed" }: PublicFooterProps) {
           <span>© {new Date().getFullYear()} Quote.Vote</span>
           <nav aria-label="Policies">
             <Link href="/terms">Terms of Service</Link>
+            <Link href="/privacy">Privacy Notice</Link>
             <Link href="/code-of-conduct">Code of Conduct</Link>
           </nav>
         </div>

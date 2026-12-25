@@ -13,14 +13,14 @@
  */
 
 /** Effective-date style version string for the current published Terms. */
-export const CURRENT_TERMS_VERSION = '2026-10-15';
+export const CURRENT_TERMS_VERSION = '2026-12-25';
 
 /**
- * SHA-256 (hex) of the published Terms source text (UTF-8, including trailing
- * newline). Keep in sync with the frontend contract test when #568 lands.
+ * SHA-256 (hex) of the published Terms source, quotevote-frontend/src/app/terms/page.tsx
+ * as saved. The frontend's termsVersion.test.ts checks both packages against it.
  */
 export const CURRENT_TERMS_HASH =
-  '580e4c35fdc769eecadbc09737aba93059e869f1ff9bdf580ff46f58435bd5b0';
+  '21ebc2833d95c4d9dde16918137cbb258963eb9ed0d8fe9d6ae84c7b3e370b3a';
 
 /**
  * Returns true when the client-submitted version matches the current policy.
@@ -44,7 +44,12 @@ export interface TermsReacceptance {
  * For a material change: publish the new Terms, bump CURRENT_TERMS_VERSION, then set
  * this to that version and an effective date at least 30 days after the notice.
  */
-export const TERMS_REACCEPTANCE: TermsReacceptance | null = null;
+export const TERMS_REACCEPTANCE: TermsReacceptance | null = {
+  version: '2026-12-25',
+  // The pages say the new Terms apply to existing accounts from January 24, 2027. Noon UTC
+  // is already January 24 in every time zone from UTC-12, so nobody is asked a day early.
+  effectiveFrom: new Date('2027-01-24T12:00:00Z'),
+};
 
 /** The re-acceptance in force at `now`, or null when members aren't being asked. */
 export function activeTermsReacceptance(
