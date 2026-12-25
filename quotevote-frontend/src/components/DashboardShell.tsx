@@ -12,6 +12,8 @@ import { getApolloClient } from '@/lib/apollo';
 import { removeToken } from '@/lib/auth';
 import { useAuthModal } from '@/context/AuthModalContext';
 import { toAbsolutePostUrl } from '@/lib/utils/sanitizeUrl';
+import { ownStatusLabel, PROFILE_STATUS_DOT, toPresenceStatus } from '@/lib/constants/presence';
+import { useSavedPresence } from '@/hooks/useSavedPresence';
 import { usePresenceHeartbeat } from '@/hooks/usePresenceHeartbeat';
 import { useOnTabVisible } from '@/hooks/useOnTabVisible';
 import { usePresenceSubscription } from '@/hooks/usePresenceSubscription';
@@ -48,6 +50,8 @@ const GITHUB_URL = 'https://github.com/QuoteVote/quotevote-next';
 /* ------------------------------------------------------------------ */
 
 function DashboardClient() {
+  const userId = useAppStore((s) => s.user.data?._id || s.user.data?.id);
+  useSavedPresence(userId ? String(userId) : undefined, true);
   usePresenceHeartbeat();
   usePresenceSubscription();
   useSyncCurrentUserProfile();
@@ -112,8 +116,9 @@ function AuthenticatedAccountSheet({
   user: ShellUser | null;
 }) {
   const close = () => onOpenChange(false);
-  const status = useAppStore((s) => s.chat.userStatus || 'online');
-  const statusLabel = status === 'dnd' ? 'Do Not Disturb' : status.charAt(0).toUpperCase() + status.slice(1);
+  const status = useAppStore((s) => s.chat.userStatus || 'invisible');
+  const statusLabel = ownStatusLabel(status);
+  const dot = PROFILE_STATUS_DOT[toPresenceStatus(status)];
   const chevron = <span className="ml-auto text-[#94a3b8]" aria-hidden="true">›</span>;
 
   return (
@@ -131,7 +136,13 @@ function AuthenticatedAccountSheet({
           {user && (
             <span className="relative shrink-0">
               <DisplayAvatar avatar={user.avatar} username={user.avatarSeed} size={44} className="size-11" />
-              <span aria-hidden="true" className="absolute -right-px -bottom-px size-3 rounded-full border-[2.5px] border-[var(--shell-surface)] bg-[#22c38e]" />
+              {dot && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-px -bottom-px size-3 rounded-full border-[2.5px] border-[var(--shell-surface)]"
+                  style={{ background: dot }}
+                />
+              )}
             </span>
           )}
           <div className="min-w-0 flex-1">

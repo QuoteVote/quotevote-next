@@ -10,6 +10,7 @@ import type {
 import { isObjectId } from '~/data/resolvers/utils/common';
 import {
   asSeenByOthers,
+  declaredPresence,
   PRESENCE_RECORD_SELECT,
   toPublicPresence,
 } from '~/data/resolvers/heartbeatResolver';
@@ -114,7 +115,7 @@ export const buddyResolver = {
       return users.map((u) => {
         const p = presenceMap.get(u.id);
         // Invisible users look offline to their buddies, with no status message (#853).
-        const presence = p ? toPublicPresence(asSeenByOthers(p)) : null;
+        const presence = p ? toPublicPresence(asSeenByOthers(declaredPresence(p))) : null;
         return { user: toBuddyUser(u), presence };
       });
     },

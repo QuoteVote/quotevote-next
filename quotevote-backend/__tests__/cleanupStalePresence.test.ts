@@ -4,7 +4,6 @@ import {
 } from '../app/data/utils/presence/cleanupStalePresence';
 import { pubsub } from '../app/data/utils/pubsub';
 import { logger } from '../app/data/utils/logger';
-import { SUBSCRIPTION_EVENTS } from '../app/types/graphql';
 
 jest.mock('../app/data/utils/pubsub', () => ({
   pubsub: {
@@ -26,15 +25,15 @@ const userId = '60d5ec49ad414d7a8d5464a0';
 
 describe('cleanupStalePresence', () => {
   const findMany = jest.fn();
-  const update = jest.fn();
+  const updateMany = jest.fn();
   const prismaClient = {
-    presence: { findMany, update },
+    presence: { findMany, updateMany },
   } as unknown as CleanupPrismaClient;
 
   beforeEach(() => {
     jest.clearAllMocks();
     jest.useFakeTimers().setSystemTime(now);
-    update.mockResolvedValue(undefined);
+    updateMany.mockResolvedValue({ count: 1 });
   });
 
   afterEach(() => {
@@ -55,9 +54,8 @@ describe('cleanupStalePresence', () => {
 
     await cleanupStalePresence(prismaClient);
 
-    expect(update).toHaveBeenCalledWith({
-      where: { id: presenceId },
-      select: { id: true },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: presenceId, lastHeartbeat: { lt: expect.any(Date) } },
       data: { status: 'offline' },
     });
     expect(pubsub.publish).not.toHaveBeenCalled();
@@ -91,9 +89,8 @@ describe('cleanupStalePresence', () => {
         preferredStatusMessage: true,
       },
     });
-    expect(update).toHaveBeenCalledWith({
-      where: { id: presenceId },
-      select: { id: true },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: presenceId, lastHeartbeat: { lt: expect.any(Date) } },
       data: {
         status: 'offline',
         lastSeen: now,
@@ -101,17 +98,7 @@ describe('cleanupStalePresence', () => {
         preferredStatusMessage: 'Back soon',
       },
     });
-    expect(pubsub.publish).toHaveBeenCalledWith(
-      SUBSCRIPTION_EVENTS.PRESENCE_UPDATED,
-      {
-        presence: {
-          userId,
-          status: 'offline',
-          statusMessage: '',
-          lastSeen: now,
-        },
-      }
-    );
+    expect(pubsub.publish).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith(
       '[Presence Cleanup] Marked 1 users as offline',
       { count: 1 }
@@ -132,9 +119,8 @@ describe('cleanupStalePresence', () => {
 
     await cleanupStalePresence(prismaClient);
 
-    expect(update).toHaveBeenCalledWith({
-      where: { id: presenceId },
-      select: { id: true },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: presenceId, lastHeartbeat: { lt: expect.any(Date) } },
       data: {
         status: 'offline',
         lastSeen: now,
@@ -158,9 +144,8 @@ describe('cleanupStalePresence', () => {
 
     await cleanupStalePresence(prismaClient);
 
-    expect(update).toHaveBeenCalledWith({
-      where: { id: presenceId },
-      select: { id: true },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: presenceId, lastHeartbeat: { lt: expect.any(Date) } },
       data: {
         status: 'offline',
         lastSeen: now,
@@ -168,12 +153,31 @@ describe('cleanupStalePresence', () => {
     });
   });
 
+  it('skips a member who just sent a heartbeat and still processes the next stale member', async () => {
+    const nextId = '60d5ec49ad414d7a8d5464a2';
+    findMany.mockResolvedValue([
+      { id: presenceId, status: 'away' },
+      { id: nextId, status: 'dnd' },
+    ]);
+    updateMany.mockResolvedValueOnce({ count: 0 });
+
+    await cleanupStalePresence(prismaClient);
+
+    const lastHeartbeat = { lt: new Date(now.getTime() - 120000) };
+    expect(updateMany.mock.calls.map(([args]) => args.where)).toEqual([
+      { id: presenceId, lastHeartbeat },
+      { id: nextId, lastHeartbeat },
+    ]);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(expect.any(String), { count: 1 });
+  });
+
   it('does nothing when no stale presences are found', async () => {
     findMany.mockResolvedValue([]);
 
     await cleanupStalePresence(prismaClient);
 
-    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
     expect(pubsub.publish).not.toHaveBeenCalled();
     expect(logger.info).not.toHaveBeenCalled();
   });

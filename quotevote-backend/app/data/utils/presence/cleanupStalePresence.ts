@@ -1,7 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { pubsub } from '../pubsub';
 import { logger } from '../../utils/logger';
-import { SUBSCRIPTION_EVENTS } from '../../../types/graphql';
 
 type PresencePrismaClient = Pick<PrismaClient, 'presence'>;
 
@@ -32,17 +30,17 @@ export const cleanupStalePresence = async (
       },
     });
 
+    let markedOffline = 0;
     for (const presence of stalePresences) {
       // An Invisible member already looks offline to everyone, since the moment they went
       // Invisible. Marking them offline now would give away when they actually left, so
       // their lastSeen stays and no event goes out (#853).
       const invisible = presence.status === 'invisible';
-      // Mark offline for peers, but keep preferredStatus / preferredStatusMessage
-      // (and statusMessage) so a refresh can restore the user's chosen status.
+      // Only connection state changes. Never broadcast a change in availability.
       const lastSeen = new Date();
-      await prismaClient.presence.update({
-        where: { id: presence.id },
-        select: { id: true },
+      // A heartbeat since findMany makes this a zero-row update. Continue with the next member.
+      const { count } = await prismaClient.presence.updateMany({
+        where: { id: presence.id, lastHeartbeat: { lt: twoMinutesAgo } },
         data: {
           status: 'offline',
           ...(invisible ? {} : { lastSeen }),
@@ -54,22 +52,12 @@ export const cleanupStalePresence = async (
           }),
         },
       });
-
-      if (invisible) continue;
-
-      await pubsub.publish(SUBSCRIPTION_EVENTS.PRESENCE_UPDATED, {
-        presence: {
-          userId: presence.userId,
-          status: 'offline',
-          statusMessage: '',
-          lastSeen,
-        },
-      });
+      markedOffline += count;
     }
 
-    if (stalePresences.length > 0) {
-      logger.info(`[Presence Cleanup] Marked ${stalePresences.length} users as offline`, {
-        count: stalePresences.length,
+    if (markedOffline > 0) {
+      logger.info(`[Presence Cleanup] Marked ${markedOffline} users as offline`, {
+        count: markedOffline,
       });
     }
   } catch (error) {

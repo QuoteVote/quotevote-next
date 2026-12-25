@@ -1,5 +1,16 @@
 import { gql } from '@apollo/client'
 
+export const GET_PRESENCE = gql`
+  query GetPresence($userId: String!) {
+    getPresence(userId: $userId) {
+      userId
+      status
+      statusMessage
+      lastSeen
+    }
+  }
+`
+
 /**
  * Get buddy list query
  */

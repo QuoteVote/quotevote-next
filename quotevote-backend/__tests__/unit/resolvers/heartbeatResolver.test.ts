@@ -84,9 +84,9 @@ describe('heartbeatResolver', () => {
       ).rejects.toThrow(GraphQLError);
     });
 
-    it('creates an online presence with preferred defaults on the first heartbeat', async () => {
+    it('creates an invisible presence with preferred defaults on the first heartbeat', async () => {
       const findUnique = jest.fn().mockResolvedValue(null);
-      const upsert = jest.fn().mockResolvedValue(presenceRecord());
+      const upsert = jest.fn().mockResolvedValue(presenceRecord({ status: 'invisible' }));
       const context = mockContext({ presence: { findUnique, upsert } });
 
       const result = await heartbeatResolver.Mutation.heartbeat(null, {}, context);
@@ -100,8 +100,8 @@ describe('heartbeatResolver', () => {
         select: PRESENCE_RECORD_SELECT,
         create: {
           userId: actorId,
-          status: 'online',
-          preferredStatus: 'online',
+          status: 'invisible',
+          preferredStatus: 'invisible',
           preferredStatusMessage: '',
           lastHeartbeat: now,
           lastSeen: now,
@@ -111,7 +111,7 @@ describe('heartbeatResolver', () => {
       expect(result).toEqual({
         success: true,
         timestamp: now.toISOString(),
-        status: 'online',
+        status: 'invisible',
         statusMessage: '',
       });
       expect('roster' in (context.prisma as unknown as Record<string, unknown>)).toBe(false);
@@ -221,12 +221,12 @@ describe('heartbeatResolver', () => {
     });
 
     it.each([null, 'offline'])(
-      'falls back to online when the preferred status is %s',
+      'falls back to invisible when the preferred status is %s',
       async (preferredStatus) => {
         const existing = presenceRecord({ status: 'offline', preferredStatus });
         const update = jest
           .fn()
-          .mockResolvedValue(presenceRecord({ status: 'online', preferredStatus }));
+          .mockResolvedValue(presenceRecord({ status: 'invisible', preferredStatus }));
 
         await heartbeatResolver.Mutation.heartbeat(
           null,
@@ -239,7 +239,7 @@ describe('heartbeatResolver', () => {
         expect(update).toHaveBeenCalledWith({
           where: { userId: actorId },
           select: PRESENCE_RECORD_SELECT,
-          data: expect.objectContaining({ status: 'online' }),
+          data: expect.objectContaining({ status: 'invisible' }),
         });
       }
     );
@@ -316,12 +316,12 @@ describe('heartbeatResolver', () => {
       });
     });
 
-    it('stores online as the preferred status when explicitly going offline', async () => {
+    it('stores invisible as the preferred status when explicitly going offline', async () => {
       const upsert = jest.fn().mockResolvedValue(
         presenceRecord({
           status: 'offline',
           statusMessage: 'Signing off',
-          preferredStatus: 'online',
+          preferredStatus: 'invisible',
           preferredStatusMessage: 'Signing off',
         })
       );
@@ -337,12 +337,12 @@ describe('heartbeatResolver', () => {
         select: PRESENCE_RECORD_SELECT,
         create: expect.objectContaining({
           status: 'offline',
-          preferredStatus: 'online',
+          preferredStatus: 'invisible',
           preferredStatusMessage: 'Signing off',
         }),
         update: expect.objectContaining({
           status: 'offline',
-          preferredStatus: 'online',
+          preferredStatus: 'invisible',
           preferredStatusMessage: 'Signing off',
         }),
       });
@@ -384,11 +384,11 @@ describe('heartbeatResolver', () => {
       expect(result.status).toBe('invisible');
     });
 
-    it('truncates status messages over 200 characters', async () => {
+    it('truncates status messages over 160 characters', async () => {
       const longMessage = 'x'.repeat(250);
       const upsert = jest
         .fn()
-        .mockResolvedValue(presenceRecord({ statusMessage: 'x'.repeat(200) }));
+        .mockResolvedValue(presenceRecord({ statusMessage: 'x'.repeat(160) }));
 
       await heartbeatResolver.Mutation.updatePresence(
         null,
@@ -396,7 +396,7 @@ describe('heartbeatResolver', () => {
         mockContext({ presence: { upsert } })
       );
 
-      expect(upsert.mock.calls[0][0].update.statusMessage).toHaveLength(200);
+      expect(upsert.mock.calls[0][0].update.statusMessage).toHaveLength(160);
     });
   });
 });

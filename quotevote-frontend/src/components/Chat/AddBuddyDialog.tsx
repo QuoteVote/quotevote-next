@@ -109,7 +109,7 @@ const AddBuddyDialog = ({ open, onClose }: AddBuddyDialogProps) => {
                   <span
                     className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-background ${isOnline ? 'bg-[#52b274]' : 'bg-muted-foreground'
                       }`}
-                    aria-label={isOnline ? 'Online' : 'Offline'}
+                    aria-label={isOnline ? 'Available' : 'Offline'}
                   />
                 )}
               </div>

@@ -201,6 +201,7 @@ export interface ProfileActivityCardProps {
 }
 
 export interface ProfileBannerProps {
+  message?: string;
   /** Your own banner uses your saved colour and pattern; others get the default. */
   own: boolean;
 }

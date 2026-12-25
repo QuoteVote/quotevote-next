@@ -15,10 +15,24 @@ const ALLOWED_STATUSES: ReadonlySet<Common.PresenceStatus> = new Set([
   'invisible',
 ]);
 
-const STATUS_MESSAGE_MAX_LENGTH = 200;
+const STATUS_MESSAGE_MAX_LENGTH = 160;
 
-/** A heartbeat older than this reads as offline, the same window `cleanupStalePresence` uses. */
-const STALE_HEARTBEAT_MS = 120000;
+// Cleanup tracks disconnected clients as offline. The member's saved choice
+// remains visible even when no browser is sending heartbeats.
+export function declaredPresence<T extends {
+  status: Common.PresenceStatus;
+  preferredStatus?: Common.PresenceStatus | null;
+  statusMessage?: string | null;
+  preferredStatusMessage?: string | null;
+}>(record: T): T {
+  if (record.status !== 'offline') return record;
+  const preferred = record.preferredStatus;
+  return {
+    ...record,
+    status: preferred && preferred !== 'offline' ? preferred : 'invisible',
+    statusMessage: record.preferredStatusMessage ?? record.statusMessage,
+  };
+}
 
 /**
  * Presence records written by the legacy API have no `createdAt`, so reading the whole
@@ -59,7 +73,7 @@ export function toPublicPresence(doc: {
     _id: doc.id,
     userId: doc.userId,
     status: doc.status,
-    statusMessage: doc.statusMessage ?? undefined,
+    statusMessage: doc.statusMessage?.slice(0, STATUS_MESSAGE_MAX_LENGTH),
     lastHeartbeat: doc.lastHeartbeat ?? undefined,
     lastSeen: doc.lastSeen ?? undefined,
   };
@@ -111,14 +125,15 @@ export const heartbeatResolver = {
         where: { userId },
         select: PRESENCE_RECORD_SELECT,
       });
-      if (!presence) return offlinePresence(userId);
+      if (!presence) {
+        return isSelf
+          ? { userId, status: 'invisible', statusMessage: '' }
+          : offlinePresence(userId);
+      }
 
-      const stale =
-        !presence.lastHeartbeat ||
-        Date.now() - new Date(presence.lastHeartbeat).getTime() > STALE_HEARTBEAT_MS;
-      // Invisible members look offline to everyone else, as in the buddy list.
-      const shown = isSelf ? presence : asSeenByOthers(presence);
-      if (stale || shown.status === 'offline') {
+      const declared = declaredPresence(presence);
+      const shown = isSelf ? declared : asSeenByOthers(declared);
+      if (shown.status === 'offline') {
         return { ...toPublicPresence(shown), status: 'offline', statusMessage: '' };
       }
       return toPublicPresence(shown);
@@ -150,23 +165,20 @@ export const heartbeatResolver = {
         select: PRESENCE_RECORD_SELECT,
       });
 
-      const presence = existing
+      const declared = existing && declaredPresence(existing);
+      const presence = existing && declared
         ? await context.prisma.presence.update({
             where: { userId },
             select: PRESENCE_RECORD_SELECT,
             data: {
               lastHeartbeat: now,
               // While Invisible, lastSeen stays at the moment they went Invisible (#853).
-              ...(existing.status === 'invisible' ||
-              (existing.status === 'offline' && existing.preferredStatus === 'invisible')
+              ...(declared.status === 'invisible'
                 ? {}
                 : { lastSeen: now }),
               ...(existing.status === 'offline'
                 ? {
-                    status:
-                      existing.preferredStatus && existing.preferredStatus !== 'offline'
-                        ? existing.preferredStatus
-                        : 'online',
+                    status: declared.status,
                     ...(typeof existing.preferredStatusMessage === 'string'
                       ? { statusMessage: existing.preferredStatusMessage }
                       : {}),
@@ -179,8 +191,8 @@ export const heartbeatResolver = {
             select: PRESENCE_RECORD_SELECT,
             create: {
               userId,
-              status: 'online',
-              preferredStatus: 'online',
+              status: 'invisible',
+              preferredStatus: 'invisible',
               preferredStatusMessage: '',
               lastHeartbeat: now,
               lastSeen: now,
@@ -233,7 +245,7 @@ export const heartbeatResolver = {
       });
       const staysInvisible = before?.status === 'invisible' && normalizedStatus === 'invisible';
       const preferredStatus: Common.PresenceStatus =
-        normalizedStatus === 'offline' ? 'online' : normalizedStatus;
+        normalizedStatus === 'offline' ? 'invisible' : normalizedStatus;
       const updated = await context.prisma.presence.upsert({
         where: { userId },
         select: PRESENCE_RECORD_SELECT,
