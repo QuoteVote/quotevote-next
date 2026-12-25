@@ -12,7 +12,6 @@
  */
 import sgMail from '@sendgrid/mail';
 import type { PrismaClient } from '@prisma/client';
-import { FINISHED_SIGNUP_WHERE } from '~/data/utils/userPrismaMapper';
 import { CURRENT_TERMS_VERSION } from '~/data/utils/termsPolicy';
 import { applySendGridMockBaseUrl, redactEmailAddresses } from '~/data/utils/send-grid-mail';
 import type {
@@ -21,6 +20,7 @@ import type {
   PolicyNoticeReport,
   PolicyNoticeRunOptions,
   PolicyNoticeSender,
+  RawNoticeUser,
 } from '~/types/policyNotice';
 
 /** Names this notice in `policy_notice_sends`. A later notice gets its own id. */
@@ -40,6 +40,14 @@ const MAX_REASON_LENGTH = 200;
 const SIMPLE_EMAIL = /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/;
 
 type NoticePrisma = Pick<PrismaClient, 'user' | 'termsAcceptance' | 'policyNoticeSend'>;
+
+/** The id from a raw read, which comes back as `{ $oid: '...' }`. */
+function rawObjectId(value: unknown): string {
+  if (value && typeof value === 'object' && '$oid' in value) {
+    return String((value as { $oid: unknown }).$oid);
+  }
+  return String(value);
+}
 
 /** The site the links point to, without a trailing slash. Must be http(s). */
 export function noticeSiteUrl(value: string | undefined): string {
@@ -103,11 +111,17 @@ export function formatPolicyNotice(siteUrl: string): PolicyNoticeEmail {
  * already sent are left out and counted.
  */
 export async function policyNoticeAudience(prisma: NoticePrisma): Promise<PolicyNoticeAudience> {
-  const users = await prisma.user.findMany({
-    where: FINISHED_SIGNUP_WHERE,
-    select: { id: true, email: true, accountStatus: true },
-    orderBy: { id: 'asc' },
-  });
+  // A raw read, because a typed read of `email` fails on legacy accounts where it is null.
+  // The filter matches FINISHED_SIGNUP_WHERE: `password` is stored as `hash_password`.
+  const rawUsers = (await prisma.user.findRaw({
+    filter: { hash_password: { $exists: true, $ne: null } },
+    options: { projection: { _id: 1, email: 1, accountStatus: 1 }, sort: { _id: 1 } },
+  } as never)) as unknown as RawNoticeUser[];
+  const users = rawUsers.map((raw) => ({
+    id: rawObjectId(raw._id),
+    email: raw.email,
+    accountStatus: raw.accountStatus,
+  }));
   const acceptedNew = new Set(
     (
       await prisma.termsAcceptance.findMany({

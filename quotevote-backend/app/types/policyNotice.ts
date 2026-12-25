@@ -61,3 +61,10 @@ export interface PolicyNoticeReport {
   /** Left for the next run because of `limit`. */
   remaining: number;
 }
+
+/** A member as the notice's raw read returns it: legacy fields can be missing or null. */
+export interface RawNoticeUser {
+  _id: unknown;
+  email?: unknown;
+  accountStatus?: unknown;
+}
