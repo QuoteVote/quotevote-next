@@ -21,6 +21,8 @@ const context = { prisma } as unknown as GraphQLContext;
 const MARK = 'srch880';
 const userOid = '6a0000000000000000000880';
 const tagOid = '6a0000000000000000000881';
+// Activity search only shows entries whose post is still there, so the activities point at this post.
+const postOid = '6a0000000000000000000882';
 
 const cleanup = async (): Promise<void> => {
   await prisma.$runCommandRaw({
@@ -51,6 +53,7 @@ beforeAll(async () => {
   await prisma.$runCommandRaw({
     insert: 'posts',
     documents: [`${MARK} (a+ bracket`, `${MARK} dot.here`, `${MARK} plain`].map((title) => ({
+      ...(title === `${MARK} plain` ? { _id: { $oid: postOid } } : {}),
       title,
       text: 'body',
       userId: { $oid: userOid },
@@ -76,6 +79,7 @@ beforeAll(async () => {
     documents: [`${MARK} (quoted`, `${MARK} plain`].map((content) => ({
       content,
       userId: { $oid: userOid },
+      postId: { $oid: postOid },
       activityType: 'POSTED',
       created: now,
     })),

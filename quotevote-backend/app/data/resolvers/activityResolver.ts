@@ -2,6 +2,10 @@ import { GraphQLError } from 'graphql';
 import type { Prisma } from '@prisma/client';
 import { ACTIVITY_SELECT, toActivityEntity } from '~/data/resolvers/utils/activities';
 import { hydrateActivities } from '~/data/resolvers/utils/hydrateActivities';
+import {
+  ACTIVITY_REF_SELECT,
+  findHiddenActivityIds,
+} from '~/data/resolvers/utils/hiddenActivities';
 import { escapeRegExp } from '~/data/resolvers/utils/common';
 import { logger } from '~/data/utils/logger';
 import { ActivityEventTypeValues } from '~/data/utils/constants';
@@ -107,10 +111,17 @@ export const activityResolver = {
         where.userId = { in: viewer?.followingIds ?? [] };
       }
 
+      // Leave out activities whose post, vote, comment or quote was deleted, so
+      // the total and the pages match what the list shows.
+      const refs = await context.prisma.activity.findMany({ where, select: ACTIVITY_REF_SELECT });
+      const hiddenIds = await findHiddenActivityIds(context.prisma, refs);
+      const shownWhere: Prisma.ActivityWhereInput =
+        hiddenIds.length > 0 ? { ...where, id: { notIn: hiddenIds } } : where;
+
       const [total, activitiesResult] = await Promise.all([
-        context.prisma.activity.count({ where }),
+        context.prisma.activity.count({ where: shownWhere }),
         context.prisma.activity.findMany({
-          where,
+          where: shownWhere,
           orderBy: { created: 'desc' },
           skip: offset,
           take: limit,
