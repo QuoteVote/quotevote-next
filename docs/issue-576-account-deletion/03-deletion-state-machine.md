@@ -5,7 +5,6 @@
 **Date:** 2026-11-24 (revised 2026-12-23 for #819 under the 2026-12-16 amended D7)
 **Pinned source baseline:** `upstream/main` 2026-12-23 at `f2264343` (including #944, #908, #876, #877, #918, #919 and later main changes), plus explicitly labeled branch-prerequisite work pending separate implementation review
 **Status:** Stage A revised design; #819 review pending (no production mutation, no self-service deployment, no quarantine implementation)
-
 **Constraints:**
 - This is a **design document**. It contains **no executable production commands**.
 - Every step is marked: ✅ implemented · 🔧 manual (operator procedure) · 📐 proposed (Stage B implementation).
@@ -92,7 +91,6 @@ Mail-preview GET: read-only confirmation page; no redemption, no token consumpti
 | `cancelled` | Conditional cancellation before redemption (📐) | Terminal; token invalidated; nothing deleted | — |
 
 **Terminology boundary:** `authorized` means **email-link authorization has been verified and `authorizedAt` recorded**. It is **not** “verified account deletion” or D8 `completed`. The D7 retention clocks start at `authorizedAt` (valid deletion authorization), while verified completion happens later only after the final sweep. An `in_progress` or `failed` job is explicitly unfinished; receipt status is separate from both.
-
 ### Parallel D7 evidence track
 
 ```
@@ -168,7 +166,6 @@ Before any job is accepted (all 📐 except where noted):
 7. Reliable job/token/ledger storage, restricted evidence store and audit/expiry mechanism are available for any pending report. If they are not, acceptance fails closed rather than entering an undocumented hold.
 8. Legacy `SolidConnection` records (if any) remain a Deliverable 1 production-data question. [main] has no live Solid runtime/model (`quotevote-backend/app/data/models/index.ts:4-26`; no `SolidConnection` in `quotevote-backend/prisma/schema/`), so no live disconnect preflight exists; Solid is deferred to v2.1.
 9. [main] settings “Delete account” button is present but disabled and sends nothing (`quotevote-frontend/src/app/(dashboard)/settings/SettingsPageClient.tsx:37,180-201`); no self-service deletion mutation exists to accept yet.
-
 ### Step 1 — Fresh authentication + informed consequence disclosure 📐
 
 - Require `currentPassword` in the deletion request and compare it with the stored hash using the [main] `confirmCurrentPassword` pattern (`quotevote-backend/app/data/resolvers/userResolver.ts:165-188`). Access-token renewal is not credential presentation: [main] refresh rechecks user existence, status and password fingerprint but never compares the current password (`quotevote-backend/app/data/utils/authentication.ts:421-472`).
@@ -176,7 +173,6 @@ Before any job is accepted (all 📐 except where noted):
 - Offer the member the opportunity to delete eligible own posts, public post-chat messages and votes before closing the account (D2). [main] single-content soft-delete operations exist (`quotevote-backend/app/data/resolvers/postsResolver.ts:575-620`; `quotevote-backend/app/data/resolvers/chatResolver.ts:431-457`; `quotevote-backend/app/data/resolvers/voteResolver.ts:476-534`), but no account-closing workflow exists.
 - Record the disclosure version, actor/context identity and explicit confirmation in a reliably persisted job record before issuing a link. Apply per-account/email and guarded IP rate limits with generic errors (Deliverable 2 §1.4).
 - Do not make deletion conditional on accepting revised Terms; rights paths stay available outside the Terms gate (Deliverable 2 §1.7a).
-
 ### Step 2 — Email authorization link 📐
 
 - Send a **single-use, account/action-bound** token to the currently verified address, expiring after **30 minutes**. [main] reset and invite links are limited-purpose precedents (`quotevote-backend/app/data/utils/authentication.ts:29-168`), and [main] `verifyToken` rejects invite/reset/refresh token types (`:481-501`); a new deletion type and DB-backed record are still required.
@@ -198,7 +194,6 @@ On the member's explicit JSON non-GET confirmation:
 6. No staff mutation may cancel or overwrite deletion. [main] `disableUser` writes `disabled` and `enableUser` writes `active` without a previous-status or deletion-state predicate (`quotevote-backend/app/data/resolvers/userResolver.ts:1288-1355`). [branch-prerequisite] makes both staff writes conditional: `disableUser` refuses `deletion_in_progress` and `enableUser` permits only `disabled → active` (`issue-818 branch:quotevote-backend/app/data/resolvers/userResolver.ts:1315-1414`), but that is not main behavior.
 7. Keep backend status enforcement authoritative even if an unexpired `qv-token` still passes the Next.js proxy's route check. The proxy renews only `qv-token` from `qv-refresh` (`quotevote-frontend/src/proxy.ts:38-49`) while browser renewal rewrites stored tokens/cookies (`quotevote-frontend/src/lib/auth/session.ts:45-95`). Immediately after confirmed redemption, use shared comprehensive cleanup—not inline handlers that remove only `localStorage['token']` (`quotevote-frontend/src/components/CustomButtons/SettingsIconButton.tsx:30-39`; `quotevote-frontend/src/components/Sidebar/Sidebar.tsx:90-100`; `quotevote-frontend/src/components/settings/SettingsContent.tsx:252-260`)—to remove both stored tokens and expire both cookies as best-effort hygiene. The shared helper exists (`quotevote-frontend/src/lib/auth.ts:59-67`), but revocation and completion never depend on cleanup in every browser/device; ordinary logout paths should be consolidated separately.
 8. Enter `in_progress` immediately and begin ordinary per-domain work; if pending incident reports exist, the parallel D7 evidence track starts from the same immutable `authorizedAt`. Do not introduce a voluntary grace or recovery period.
-
 ### Step 4 — Parallel moderation-evidence processing (conditional) 📐/🔧
 
 - If an unresolved incident-specific report exists at valid deletion authorization, isolate **only** the reported incident and minimum necessary context while Step 5 proceeds immediately. Ordinary account deletion is never paused by an evidence hold; there is no account-wide 30-day hold.
@@ -244,7 +239,6 @@ Verified session findings force a specific ordering and a qualified guarantee:
 3. **Close sockets actively and reconcile failures:** the [main] guard normally rechecks every 60 seconds but leaves a connection open when account lookup fails, until a later successful check or the independent JWT-expiry timer—normally up to the remaining 15-minute access-token life (`quotevote-backend/app/data/utils/wsSession.ts:25,56-77`; `quotevote-backend/app/data/utils/authentication.ts:262`). That bounded delay still violates prompt D2 revocation. Redemption must actively close the member's sockets and define fail-closed or equivalent revocation reconciliation rather than relying on expiry.
 4. **Remove the user record last:** [main] context hydration requires the user row (`quotevote-backend/app/context.ts:39-70,115-153`), but early removal would complicate dependent cleanup and verification. Blocking first and terminal record handling last keeps retries resumable.
 5. **Do not overclaim current behavior:** [main] `disabled` enforcement is a useful precedent, not proof that deletion revocation, in-flight fencing, or absolute WebSocket termination is implemented. Backend token/status checks remain authoritative; proxy redirects and browser cleanup are not distributed revocation. [branch-prerequisite] deletion-state gates remain isolated prerequisites, not deployed behavior or Stage B authorization.
-
 ---
 
 ## Per-Domain Operation Ledger
@@ -281,7 +275,6 @@ Each row describes the desired state, safe retry semantics, and verification. Al
 | 26 | D7 gated | Author-deleted public text quarantine | **DO NOT IMPLEMENT.** No retention/isolation of author-deleted public text (`quotevote-backend/prisma/schema/post.prisma:29,69,95`; `messaging.prisma:26`) until legal/engineering/disclosure/production gates; if ever approved: item-level max 30 × 24h from trusted content-deletion event, never account deletion, restricted credible-report-only access with audit, excludes whole account/credentials/profiles/social graph/voter history/DMs | n/a while blocked | `quarantine_blocked` verified; no extra data retained; no production switch |
 
 Prisma-relation constraint (📋): required relations on Post/Comment/Quote/Vote/Message/etc. mean “Deleted member” attribution requires either a sentinel or nullable relations — an explicit O3 schema decision, not a runtime-only change (`quotevote-backend/prisma/schema/post.prisma:35,75,101,126`; `quotevote-backend/prisma/schema/messaging.prisma:32`).
-
 ---
 
 ## Partial-Deletion Failure Design
@@ -464,7 +457,6 @@ These are engineering/implementation choices or separate approvals, not unresolv
 | 6 Verification sweep | 📐 reliable deletion ledger and final verification ❌ |
 | 7 Terminal/completed | 📐 O3 schema decision and username reservation ❌; #944 script expects account closure and is operator-only (`scripts/erase-account-reputation.ts:1-12`); receipt independent of completion |
 | 8 Receipt | 📐 [main] SendGrid ✅ (`quotevote-backend/app/data/utils/send-grid-mail.ts:92-125,225-267`); post-completion receipt job/status ❌ |
-
 ---
 
 ## Open Decisions Feeding Stage B
