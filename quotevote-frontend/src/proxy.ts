@@ -17,7 +17,7 @@ import {
 const AUTH_ROUTES = ['/auths/login', '/auths/signup', '/auths/request-access', '/auths/forgot-password'];
 
 // Auth sub-routes that remain accessible even when logged in
-const AUTH_ALWAYS_ACCESSIBLE = ['/auths/error-page', '/auths/investor-thanks', '/auths/password-reset'];
+const AUTH_ALWAYS_ACCESSIBLE = ['/auths/error-page', '/auths/password-reset'];
 
 // Authenticated route prefixes (require login unless guest-readable)
 const PROTECTED_PREFIXES = ['/post', '/profile', '/notifications', '/settings', '/control-panel', '/manage-invites'];
