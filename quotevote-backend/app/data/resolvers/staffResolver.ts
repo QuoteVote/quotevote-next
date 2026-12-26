@@ -4,8 +4,10 @@
  * - `setUserRoles`: an admin grants or removes roles. An admin can't remove their
  *   own admin role, and the last admin can't be removed.
  * - `staffActions`: the log of staff decisions, newest first, for admins.
- * - `User.isModerator` / `User.isInviteApprover`: shown to the user themselves
- *   and to admins only, so who holds a staff role isn't public.
+ * - `User.admin` / `User.isModerator` / `User.isInviteApprover`: shown to the user
+ *   themselves and to admins only, so who holds a staff role isn't public. Public
+ *   user queries don't load the flags, so these read them from the viewer or the
+ *   database rather than from the user record.
  */
 
 import { GraphQLError } from 'graphql';
@@ -79,7 +81,7 @@ function rolesOf(
 async function visibleRole(
   parent: Common.User,
   context: GraphQLContext,
-  field: 'isModerator' | 'isInviteApprover'
+  field: 'admin' | 'isModerator' | 'isInviteApprover'
 ): Promise<boolean | null> {
   const viewer = context.user;
   if (!viewer?._id || !parent?._id) return null;
@@ -252,6 +254,8 @@ export const staffResolver = {
   },
 
   User: {
+    admin: (parent: Common.User, _args: unknown, context: GraphQLContext) =>
+      visibleRole(parent, context, 'admin'),
     isModerator: (parent: Common.User, _args: unknown, context: GraphQLContext) =>
       visibleRole(parent, context, 'isModerator'),
     isInviteApprover: (parent: Common.User, _args: unknown, context: GraphQLContext) =>

@@ -33,7 +33,8 @@ The backend requires `DATABASE_URL`, `MONGO_URI`, and `JWT_SECRET`. Transactiona
 | `JWT_SECRET` | Signs sign-in tokens. The frontend needs the same value (see below). Without it, sign-in is insecure and the server logs an error. |
 | `NODE_ENV` | `production` in the image. The server only builds indexes when it starts with `development` or `test`; with any other value, or none, it never does (#730, #747). Elsewhere they're built on purpose with the steps below. |
 | `PORT` | Port to listen on. The server defaults to `4000`; set `PORT` explicitly when enabling transactional email because the mail helper requires it. |
-| `CLIENT_URL` | The frontend's address, such as `https://example.org`. It's the only origin CORS allows, and links in emails (invite approval, password reset) point at it. |
+| `CLIENT_URL` | The frontend's address, such as `https://example.org`. CORS allows it, and links in emails (invite approval, password reset) point at it. |
+| `CORS_EXTRA_ORIGINS` | Optional. More site addresses CORS allows, separated by commas, such as `https://beta.example.org`. Use it while the site moves from one address to another; emails still link to `CLIENT_URL`. |
 | `TRUST_PROXY` | Set when the backend runs behind the hosting platform's proxy, usually `1`, so rate limits see each visitor's address instead of the proxy's. |
 | `SENDGRID_API_KEY`, `SENDGRID_SENDER_EMAIL` | Sending email: invites, invite approvals, password resets. |
 | `MONGODB_URI` | Set to the same value as `MONGO_URI` when enabling transactional email. The mail helper validates this alias before sending. |

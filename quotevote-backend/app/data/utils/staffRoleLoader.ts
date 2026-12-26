@@ -1,10 +1,11 @@
 /**
- * Batched role lookups for `User.isModerator` and `User.isInviteApprover` (#616).
+ * Batched role lookups for `User.admin`, `User.isModerator` and
+ * `User.isInviteApprover` (#616).
  *
- * When an admin's query lists many users, each user's two role fields ask for
- * that user's roles. Requests made in the same tick are gathered and read with one
- * query that returns both flags, and the result is kept for the rest of the
- * request, so a page of users costs one query instead of two per row.
+ * When an admin's query lists many users, each user's role fields ask for that
+ * user's roles. Requests made in the same tick are gathered and read with one
+ * query that returns all three flags, and the result is kept for the rest of the
+ * request, so a page of users costs one query instead of three per row.
  */
 
 import type { GraphQLContext } from '~/types/graphql';
@@ -27,12 +28,16 @@ async function flush(
     const ids = [...new Set(batch.map((w) => w.userId))];
     const rows = await context.prisma.user.findMany({
       where: { id: { in: ids } },
-      select: { id: true, isModerator: true, isInviteApprover: true },
+      select: { id: true, isAdmin: true, isModerator: true, isInviteApprover: true },
     });
     const byId = new Map(
       rows.map((r) => [
         r.id,
-        { isModerator: r.isModerator === true, isInviteApprover: r.isInviteApprover === true },
+        {
+          admin: r.isAdmin === true,
+          isModerator: r.isModerator === true,
+          isInviteApprover: r.isInviteApprover === true,
+        },
       ])
     );
     batch.forEach((w) => w.resolve(byId.get(w.userId) ?? null));

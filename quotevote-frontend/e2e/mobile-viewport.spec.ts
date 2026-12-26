@@ -67,6 +67,7 @@ test.describe("E2E-MOB-006: Mobile pages stay within the screen", () => {
       "/auths/request-access",
       "/about",
       "/terms",
+      "/privacy",
       "/e2e-mob-006-missing-page",
     ]) {
       test(`${path} fits the screen`, async ({ page }) => {

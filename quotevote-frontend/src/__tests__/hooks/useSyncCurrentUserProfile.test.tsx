@@ -14,7 +14,7 @@ const qualities = { topType: 'LongHairStraight', hairColor: 'Brown' }
 
 // Mirrors the deployed API's `User` type, which exposes neither `bio` nor
 // `presence`. Presence is served separately by `getPresence(userId)`.
-function makeGetUserMock() {
+function makeGetUserMock(roles: Record<string, boolean | null> = {}) {
   return {
     request: {
       query: GET_USER,
@@ -33,6 +33,7 @@ function makeGetUserMock() {
           avatar: qualities,
           contributorBadge: false,
           reputation: null,
+          ...roles,
         },
       },
     },
@@ -72,5 +73,51 @@ describe('useSyncCurrentUserProfile', () => {
       expect(useAppStore.getState().user.data.avatar).toEqual(qualities)
     })
     expect(useAppStore.getState().chat.userStatus).toBe(before)
+  })
+
+  describe('staff roles (#616)', () => {
+    const syncWith = (roles: Record<string, boolean | null>) => {
+      const wrapper = ({ children }: { children: ReactNode }) => (
+        <MockedProvider mocks={[makeGetUserMock(roles)]}>{children}</MockedProvider>
+      )
+      renderHook(() => useSyncCurrentUserProfile(), { wrapper })
+    }
+
+    it('picks up a role given after sign-in', async () => {
+      syncWith({ admin: false, isModerator: true, isInviteApprover: false })
+
+      await waitFor(() => {
+        expect(useAppStore.getState().user.data.isModerator).toBe(true)
+      })
+      expect(useAppStore.getState().user.data.isInviteApprover).not.toBe(true)
+    })
+
+    it('drops a role removed after sign-in, admin included', async () => {
+      useAppStore.getState().setUserData({
+        ...useAppStore.getState().user.data,
+        admin: true,
+        isInviteApprover: true,
+      })
+      syncWith({ admin: false, isModerator: false, isInviteApprover: false })
+
+      await waitFor(() => {
+        expect(useAppStore.getState().user.data.admin).toBe(false)
+      })
+      expect(useAppStore.getState().user.data.isInviteApprover).toBe(false)
+    })
+
+    it('keeps the stored roles when the API hides them (null)', async () => {
+      useAppStore.getState().setUserData({
+        ...useAppStore.getState().user.data,
+        isModerator: true,
+      })
+      syncWith({ admin: null, isModerator: null, isInviteApprover: null })
+
+      // The avatar still syncs, so the response has been applied.
+      await waitFor(() => {
+        expect(useAppStore.getState().user.data.avatar).toEqual(qualities)
+      })
+      expect(useAppStore.getState().user.data.isModerator).toBe(true)
+    })
   })
 })

@@ -1,12 +1,18 @@
 import mongoose from 'mongoose';
-// The models whose indexes the switch builds (#716). They're loaded here rather than through
-// `~/data/schema`, which no longer imports any Mongoose model, so the list doesn't shrink as
-// the server stops using them (#169). `rosters` is only read by the roster migration audit,
-// but its indexes still exist for the current API.
+// The models whose indexes the switch builds (#716), including every collection listed in
+// docs/backend/model-indexes.md. They're loaded here rather than through `~/data/schema`, which
+// no longer imports any Mongoose model, so the list doesn't shrink as the server stops using
+// them (#169). `rosters` is only read by the roster migration audit, but its indexes still
+// exist for the current API. Models whose only new indexes are unique stay out: those belong
+// to `pnpm db:unique-indexes`, which checks for duplicate records before building.
 import '~/data/models/Message';
+import '~/data/models/MessageRoom';
 import '~/data/models/Post';
-import '~/data/models/User';
+import '~/data/models/Presence';
 import '~/data/models/Roster';
+import '~/data/models/Typing';
+import '~/data/models/User';
+import '~/data/models/Vote';
 import {
   createIndexOptions,
   declaredIndexes,

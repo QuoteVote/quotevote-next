@@ -14,6 +14,9 @@ export interface LoginApiResponse {
     name?: string;
     email?: string;
     admin?: boolean;
+    /** Staff roles (#616); the legacy API doesn't send them. */
+    isModerator?: boolean;
+    isInviteApprover?: boolean;
     accountStatus?: string;
     /** URL string or avataaars qualities object from Mongo (JSON body, not JWT). */
     avatar?: string | Record<string, unknown> | null;

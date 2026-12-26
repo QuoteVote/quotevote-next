@@ -784,17 +784,23 @@ export const postsResolver = {
         });
       }
 
+      // A freed slot removes the field instead of setting it to null (#964). The posts
+      // collection has a unique, sparse index on featuredSlot from legacy: sparse skips
+      // posts without the field, but a stored null counts as a value, so a second post
+      // set to null fails with a duplicate key error.
+      const clearSlot = { unset: true } as const;
+
       if (slot !== null) {
         // Application-enforced exclusivity (Prisma has no unique on featuredSlot).
         await context.prisma.post.updateMany({
           where: { featuredSlot: slot },
-          data: { featuredSlot: null },
+          data: { featuredSlot: clearSlot },
         });
       }
 
       await context.prisma.post.update({
         where: { id: args.postId },
-        data: { featuredSlot: slot },
+        data: { featuredSlot: slot === null ? clearSlot : slot },
         select: { id: true },
       });
 

@@ -4,6 +4,7 @@
 import {
   SITEMAP_PAGE_SIZE,
   getPostForMetadata,
+  getPostForPage,
   getSitemapPosts,
   getUserForMetadata,
 } from "@/lib/seo/serverData";
@@ -34,6 +35,31 @@ describe("seo server data", () => {
     expect(init.method).toBe("POST");
     expect(body.query).toContain("post(postId: $postId)");
     expect(body.variables).toEqual({ postId: "p1" });
+  });
+
+  describe("the post page's own query (#87)", () => {
+    it("asks for GET_POST with __typenames, so Apollo's cache can store the result", async () => {
+      const result = { post: { __typename: "Post", _id: "p1", title: "Hello" } };
+      respond({ data: result });
+
+      await expect(getPostForPage("p1")).resolves.toEqual(result);
+
+      const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const body = JSON.parse(String(init.body)) as { query: string; variables: unknown };
+      expect(body.query).toContain("post(postId: $postId)");
+      expect(body.query).toContain("comments {");
+      expect(body.query).toContain("__typename");
+      expect(body.variables).toEqual({ postId: "p1" });
+    });
+
+    it.each([
+      ["the post doesn't exist", () => respond({ data: { post: null } })],
+      ["the API fails", () => respond({}, 500)],
+      ["the request throws", () => fetchMock.mockRejectedValueOnce(new Error("network down"))],
+    ])("resolves to undefined when %s, so the browser loads it", async (_label, arrange) => {
+      arrange();
+      await expect(getPostForPage("p1")).resolves.toBeUndefined();
+    });
   });
 
   describe("not found resolves to null", () => {

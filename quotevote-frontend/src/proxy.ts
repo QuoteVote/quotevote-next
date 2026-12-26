@@ -18,7 +18,7 @@ import type { RefreshOutcome } from '@/types/login';
 const AUTH_ROUTES = ['/auths/login', '/auths/signup', '/auths/request-access', '/auths/forgot-password'];
 
 // Auth sub-routes that remain accessible even when logged in
-const AUTH_ALWAYS_ACCESSIBLE = ['/auths/error-page', '/auths/investor-thanks', '/auths/password-reset'];
+const AUTH_ALWAYS_ACCESSIBLE = ['/auths/error-page', '/auths/password-reset'];
 
 // The landing page's own route (#87). Visitors without a session get it at `/`, so it can be
 // static and rendered on the server; it isn't an address of its own.

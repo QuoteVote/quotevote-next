@@ -13,9 +13,10 @@ const STATIC_ROUTES: Array<{
   { path: "/", changeFrequency: "weekly", priority: 1 },
   { path: "/post", changeFrequency: "weekly", priority: 0.9 },
   { path: "/about", changeFrequency: "monthly", priority: 0.8 },
-  { path: "/plan", changeFrequency: "monthly", priority: 0.8 },
   { path: "/code-of-conduct", changeFrequency: "monthly", priority: 0.5 },
   { path: "/contributing", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/terms", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/privacy", changeFrequency: "monthly", priority: 0.5 },
   { path: "/auths/login", changeFrequency: "monthly", priority: 0.5 },
   { path: "/auths/request-access", changeFrequency: "monthly", priority: 0.5 },
 ];

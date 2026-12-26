@@ -145,7 +145,7 @@ export function RequestAccessPageContent() {
                         ? "invite-email-error"
                         : "request-access-badge request-access-intro"
                     }
-                    className="qv-auth-input h-[52px]! flex-1"
+                    className="qv-auth-input h-[52px]! min-h-[52px] w-full shrink-0 sm:min-w-0 sm:flex-1 sm:basis-0"
                   />
                   <button
                     data-testid="invite-submit-button"
@@ -181,14 +181,21 @@ export function RequestAccessPageContent() {
                     )}
                   </p>
                 )}
+                <p className="qv-auth-muted m-0 text-sm leading-normal!">
+                  Our{" "}
+                  <Link href="/privacy" className="qv-auth-link font-semibold">
+                    Privacy Notice
+                  </Link>{" "}
+                  explains how we handle your email address.
+                </p>
               </form>
             )}
           </div>
           <div
             className="qv-auth-art aspect-[6/5] w-full shrink-0 bg-cover bg-center lg:h-[500px] lg:w-[600px]"
-            style={{ backgroundImage: "url('/assets/redesign/request-access-team.jpg')" }}
+            style={{ backgroundImage: "url('/assets/redesign/request-access-team.webp')" }}
             role="img"
-            aria-label="A team planning together around a shared board"
+            aria-label="A soccer team plans together, with matching illustrated avatars in front."
           />
         </section>
 
