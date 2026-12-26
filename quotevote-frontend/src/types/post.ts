@@ -101,6 +101,12 @@ export interface PostQueryData {
   post: Post
 }
 
+/** Props of the post page's content. */
+export interface PostPageContentProps {
+  /** The post as the server fetched it (#87); the page loads it in the browser when absent. */
+  initialPost?: PostQueryData
+}
+
 /**
  * Post component props
  */

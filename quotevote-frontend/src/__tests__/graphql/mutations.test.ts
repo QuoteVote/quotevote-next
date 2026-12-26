@@ -9,7 +9,6 @@ import {
   SEND_PASSWORD_RESET_EMAIL,
   UPDATE_USER_PASSWORD,
   REQUEST_USER_ACCESS_MUTATION,
-  SEND_INVESTOR_EMAIL,
   VOTE,
   ADD_COMMENT,
   SUBMIT_POST,
@@ -59,18 +58,6 @@ describe('GraphQL Mutations', () => {
     it('has requestUserAccessInput variable', () => {
       const vars = getVarNames(getOperationDef(REQUEST_USER_ACCESS_MUTATION))
       expect(vars).toContain('requestUserAccessInput')
-    })
-  })
-
-  describe('SEND_INVESTOR_EMAIL', () => {
-    it('is a valid DocumentNode', () => {
-      expect(SEND_INVESTOR_EMAIL).toBeDefined()
-      expect(SEND_INVESTOR_EMAIL.kind).toBe('Document')
-    })
-
-    it('has email variable', () => {
-      const vars = getVarNames(getOperationDef(SEND_INVESTOR_EMAIL))
-      expect(vars).toContain('email')
     })
   })
 
