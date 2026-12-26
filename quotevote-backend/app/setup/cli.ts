@@ -10,10 +10,7 @@
  */
 import fs from 'fs';
 import readline from 'readline';
-import mongoose from 'mongoose';
 import { Prisma } from '@prisma/client';
-// Loads the models and resolvers as the server does.
-import '~/data/schema';
 import { prisma } from '~/lib/prisma';
 import { applyIndexPlan, describePlan, planDatabaseIndexes } from '~/data/utils/modelIndexRun';
 import {
@@ -29,44 +26,38 @@ import type { UniqueIndexModel } from '~/types/uniqueIndexes';
 const USAGE =
   'usage: setup indexes [--apply] | setup admin | setup demo <file.json> | setup upgrade [--apply]';
 
+const runCommand = (command: Record<string, unknown>) =>
+  prisma.$runCommandRaw(command as Prisma.InputJsonObject);
+
 async function indexes(apply: boolean): Promise<void> {
-  const uri = process.env.MONGO_URI || process.env.DATABASE_URL;
-  if (!uri) throw new Error('Set MONGO_URI or DATABASE_URL');
-  await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
-  try {
-    const db = mongoose.connection.db;
-    if (!db) throw new Error('No database connection');
-    const plan = await planDatabaseIndexes(db);
-    describePlan(plan).forEach((line) => console.log(line));
-    if (plan.conflicts.length > 0) {
-      throw new Error('Resolve the conflicts above by hand. Nothing was changed.');
-    }
-    // Unique indexes check the records for duplicates before anything is created (#702).
-    const uniques = await ensureUniqueIndexes({
-      run: (command) => prisma.$runCommandRaw(command as Prisma.InputJsonObject),
-      models: Prisma.dmmf.datamodel.models as unknown as UniqueIndexModel[],
-      dryRun: true,
-    });
-    console.log(formatUniqueIndexResults(uniques));
-    if (needsAttention(uniques).length > 0) {
-      throw new Error('Unique indexes need attention (see above). Nothing was changed.');
-    }
-    if (!apply) {
-      console.log('Report only. Run with --apply to build what is missing.');
-      return;
-    }
-    await applyIndexPlan(db, plan, (line) => console.log(line));
-    const created = await ensureUniqueIndexes({
-      run: (command) => prisma.$runCommandRaw(command as Prisma.InputJsonObject),
-      models: Prisma.dmmf.datamodel.models as unknown as UniqueIndexModel[],
-      dryRun: false,
-    });
-    console.log(formatUniqueIndexResults(created));
-    if (needsAttention(created).length > 0) throw new Error('Unique indexes need attention.');
-    console.log('Indexes are in place.');
-  } finally {
-    await mongoose.disconnect();
+  const plan = await planDatabaseIndexes(runCommand);
+  describePlan(plan).forEach((line) => console.log(line));
+  if (plan.conflicts.length > 0) {
+    throw new Error('Resolve the conflicts above by hand. Nothing was changed.');
   }
+  // Unique indexes check the records for duplicates before anything is created (#702).
+  const uniques = await ensureUniqueIndexes({
+    run: runCommand,
+    models: Prisma.dmmf.datamodel.models as unknown as UniqueIndexModel[],
+    dryRun: true,
+  });
+  console.log(formatUniqueIndexResults(uniques));
+  if (needsAttention(uniques).length > 0) {
+    throw new Error('Unique indexes need attention (see above). Nothing was changed.');
+  }
+  if (!apply) {
+    console.log('Report only. Run with --apply to build what is missing.');
+    return;
+  }
+  await applyIndexPlan(runCommand, plan, (line) => console.log(line));
+  const created = await ensureUniqueIndexes({
+    run: runCommand,
+    models: Prisma.dmmf.datamodel.models as unknown as UniqueIndexModel[],
+    dryRun: false,
+  });
+  console.log(formatUniqueIndexResults(created));
+  if (needsAttention(created).length > 0) throw new Error('Unique indexes need attention.');
+  console.log('Indexes are in place.');
 }
 
 /** Reads answers line by line; hidden answers aren't echoed on a terminal. */
@@ -128,7 +119,7 @@ async function demo(file: string | undefined): Promise<void> {
 /** Database upgrade steps (#879); see docs/backend/database-upgrades.md. */
 async function upgrade(apply: boolean): Promise<void> {
   const result = await upgradeDatabase({
-    run: (command) => prisma.$runCommandRaw(command as Prisma.InputJsonObject),
+    run: runCommand,
     steps: UPGRADE_STEPS,
     apply,
     log: (line) => console.log(line),

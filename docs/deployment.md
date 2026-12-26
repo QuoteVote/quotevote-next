@@ -101,8 +101,8 @@ The new backend runs against the database the current (legacy) API has been writ
 
 1. **Data check:** `pnpm data:check`, kept as the baseline. See [data-checks.md](backend/data-checks.md).
 2. **Rooms with an empty member:** `pnpm rooms:audit`.
-3. **Model indexes:** `pnpm db:model-indexes`, then `--apply`. See [model-indexes.md](backend/model-indexes.md).
-4. **Unique indexes:** `pnpm db:unique-indexes`, then `--apply`.
+3. **Unique indexes:** `pnpm db:unique-indexes`, then `--apply`.
+4. **Model indexes:** `pnpm db:model-indexes`, then `--apply`. See [model-indexes.md](backend/model-indexes.md).
 5. **Buddies and blocks:** `pnpm roster:audit` for the expected counts, `pnpm roster:backfill` as a dry run, then `--apply`. Run `--apply` once more: it changes nothing and ends with `PASS`. See [rollback.md](backend/rollback.md#before-the-switch).
 
 Then:

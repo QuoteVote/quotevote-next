@@ -20,7 +20,7 @@ Separately, `typings.expiresAt_1` exists without its TTL, because the model decl
 
 - Unless `NODE_ENV` is `development` or `test`, the backend connects with `autoIndex: false` and `autoCreate: false`, so starting it never changes indexes. That includes a missing or misspelled value (#747). Development and tests keep Mongoose's defaults, and also build the schema's missing unique indexes once the server is listening.
 - `Typing` declares `expiresAt` once, as the TTL index.
-- `pnpm db:model-indexes` compares the declared indexes of the models behind the collections above (`users`, `votes`, `messagerooms`, `presences`, `messages`, `typings`), plus `posts` and `rosters`, with the database's. `app/data/utils/modelIndexRun.ts` loads them, and a test fails if one drops out (#169). Unique indexes are left to `pnpm db:unique-indexes`, which checks for duplicate records first.
+- `pnpm db:model-indexes` compares a fixed list, `MODEL_INDEXES` in `app/data/utils/prismaOnlyIndexes.ts`, with the database's indexes. It holds the indexes of the collections above, plus `posts` and `rosters`, exactly as the Mongoose models declared them, and a test fails if they differ (#169). That includes their unique indexes, which it builds without checking for duplicate records, so run `pnpm db:unique-indexes` first: it checks, and an index it built counts as already in place here.
 - It also covers the collections only Prisma uses, which have no Mongoose model: `buddyrelationships`, `directmessages`, `terms_acceptances` and `userblocks`. Their `@@index`es are listed in `app/data/utils/prismaOnlyIndexes.ts`, named the way Prisma names them, because Prisma's runtime doesn't expose them and the deployed backend has no schema files. A test fails when the list and `prisma/schema` disagree, so a new `@@index` on such a collection goes in the list in the same PR. Their unique indexes stay with `pnpm db:unique-indexes` (#702). That script names a missing unique index the way Prisma does: the schema's `map:` name, listed in `app/data/utils/uniqueIndexNames.ts` for the same reason and checked by a test, otherwise `<collection>_<stored fields>_key` (#747).
 
 ## The switch step
@@ -32,6 +32,7 @@ pnpm db:model-indexes           # report only, changes nothing
 pnpm db:model-indexes --apply   # build what's missing, one at a time
 ```
 
+- Run `pnpm db:unique-indexes --apply` before it and resolve any duplicates it lists. Otherwise `--apply` stops at the first unique index with duplicates, and the ones after it aren't built.
 - Run it on the staging copy first, then on the live database at a quiet time before the switch.
 - `--apply` builds each missing index with progress, then adds the TTL to `typings.expiresAt_1` with `collMod` (no drop, no rebuild).
 - It's safe to run twice: the second run prints `Nothing to do.`

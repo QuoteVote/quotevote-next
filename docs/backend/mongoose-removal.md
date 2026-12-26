@@ -4,11 +4,9 @@ The list for removing Mongoose from the 2.0 backend (#169, #500, #750). Every re
 
 Each entry says whether it's still **running** (reached by a request or a command), **dead** (nothing reaches it), or **tooling** (only an operator command or a test uses it), and what replaces it.
 
-## Models the index tooling loads
+## Index tooling: done
 
-The GraphQL schema no longer imports any Mongoose model. `app/data/utils/modelIndexRun.ts` loads the four whose indexes `pnpm db:model-indexes` and `setup indexes` build: `Message`, `Post`, `User` and `Roster`. The other 20 model files are imported only by `app/data/models/index.ts` and their own tests.
-
-Until #169 step 3, the index plan is those four models' indexes plus `PRISMA_ONLY_INDEXES`. A test fails if `messages`, `posts`, `users` or `rosters` drops out of it.
+`pnpm db:model-indexes` and `setup indexes` no longer load any Mongoose model or connect through Mongoose (#169 step 3). The plan is `MODEL_INDEXES` (`messages`, `posts`, `users`, `rosters`, `votes`, `messagerooms`, `presences` and `typings`) plus `PRISMA_ONLY_INDEXES`, both in `app/data/utils/prismaOnlyIndexes.ts`, and the commands go through Prisma's `$runCommandRaw`. A test fails if `MODEL_INDEXES` differs from what the eight models declare; it goes with the model files.
 
 ## Data read through Mongoose: none
 
@@ -33,23 +31,21 @@ Existing `solidconnections` records stay in the database. Nothing deletes them, 
 
 ## Tooling
 
-| File                                           | What it does                                             | Replace with                                                               |
-| ---------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `app/data/utils/modelIndexRun.ts`              | loads four models and reads their indexes for the plan   | a static index list, like `PRISMA_ONLY_INDEXES`, covering every collection |
-| `scripts/model-indexes.ts`, `app/setup/cli.ts` | connect through Mongoose to run the index plan and setup | the `mongodb` driver, or Prisma's `$runCommandRaw`                         |
-| `scripts/repair-bot-reports.ts`                | raw driver calls through `mongoose.connection.db`        | the `mongodb` driver                                                       |
-| `scripts/seed-data.ts`                         | seeds through the `User` and `Post` models               | Prisma                                                                     |
-| `scripts/prisma-mongoose-parity.ts`            | compares Mongoose and Prisma reads                       | remove; it has no purpose once Mongoose is gone                            |
+| File                                | What it does                                      | Replace with                                    |
+| ----------------------------------- | ------------------------------------------------- | ----------------------------------------------- |
+| `scripts/repair-bot-reports.ts`     | raw driver calls through `mongoose.connection.db` | the `mongodb` driver                            |
+| `scripts/seed-data.ts`              | seeds through the `User` and `Post` models        | Prisma                                          |
+| `scripts/prisma-mongoose-parity.ts` | compares Mongoose and Prisma reads                | remove; it has no purpose once Mongoose is gone |
 
 ## Indexes
 
 Before a model file goes, its indexes must still be built some other way, or a new instance won't get them:
 
 - **Unique indexes** come from the Prisma schema through `db:unique-indexes`, so they're safe.
-- **Other indexes** come from the four models `modelIndexRun` loads. Before one of them goes, its collection needs an entry in `PRISMA_ONLY_INDEXES` (and its `@@index` in `prisma/schema`).
+- **Other indexes** come from `MODEL_INDEXES` and `PRISMA_ONLY_INDEXES`. `MODEL_INDEXES` differs from the `@@index` entries in `prisma/schema` for the same collections; lining them up is a separate follow-up.
 - **Nothing drops indexes.** The index commands only create missing ones, so an existing database keeps everything it has.
 
-#900 dropped the non-unique `rosters` indexes (`userId`, `buddyId`, `status`) from the plan, because nothing loaded `Roster` any more. Loading it in `modelIndexRun` brings them back.
+#900 dropped the non-unique `rosters` indexes (`userId`, `buddyId`, `status`) from the plan, because nothing loaded `Roster` any more. `MODEL_INDEXES` keeps them until the roster migration has run (#183).
 
 ## Model files and their tests
 
@@ -61,7 +57,7 @@ Before a model file goes, its indexes must still be built some other way, or a n
 
 1. The three field fallbacks: removed, since they never ran, and the index tooling loads its own models.
 2. Remove the Solid runtime code and its model.
-3. Index list: move every collection's indexes into a static list, then switch `modelIndexRun` off `mongoose.modelNames()`.
+3. Index list: done. It's a static list, and the index commands run through Prisma.
 4. Connection, health check, `ObjectId` scalar and request types.
 5. Scripts.
 6. Model files, `app/types/mongoose.ts`, their tests and the `mongoose` dependency.
