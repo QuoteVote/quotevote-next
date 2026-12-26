@@ -16,6 +16,9 @@ export interface UserState {
     email?: string;
     avatar?: string | Record<string, unknown>;
     admin?: boolean;
+    /** Staff roles (#616), from login and kept current by useSyncCurrentUserProfile. */
+    isModerator?: boolean;
+    isInviteApprover?: boolean;
     _followingId?: string[];
     [key: string]: unknown;
   };

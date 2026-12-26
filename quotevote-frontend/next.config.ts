@@ -66,6 +66,13 @@ const createNextConfig = (phase: string): NextConfig => {
           destination: "/",
           permanent: false,
         },
+        // The plans page from the first version is gone. Search engines and old links
+        // still ask for it, so send them to the home page.
+        {
+          source: "/plan",
+          destination: "/",
+          permanent: true,
+        },
       ];
     },
 

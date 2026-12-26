@@ -21,6 +21,13 @@ jest.mock('~/data/utils/logger', () => ({
   },
 }));
 
+// By default every post, vote, comment and quote an activity points at exists
+// and isn't deleted, so nothing is hidden unless a test says so.
+const liveRows = () =>
+  jest.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+    where.id.in.map((id) => ({ id, deleted: false }))
+  );
+
 const actorId = '60d5ec49ad414d7a8d5464a0';
 const profileId = '60d5ec49ad414d7a8d5464a1';
 
@@ -41,6 +48,10 @@ function mockContext(overrides: Partial<NonNullable<GraphQLContext['user']>> = {
         count: jest.fn().mockResolvedValue(0),
         findMany: jest.fn().mockResolvedValue([]),
       },
+      post: { findMany: liveRows() },
+      vote: { findMany: liveRows() },
+      comment: { findMany: liveRows() },
+      quote: { findMany: liveRows() },
     } as unknown as GraphQLContext['prisma'],
     req: {} as GraphQLContext['req'],
     res: {} as GraphQLContext['res'],
@@ -263,6 +274,73 @@ describe('activityResolver', () => {
       expect(mockHydrateActivities).toHaveBeenCalledWith(ctx.prisma, [
         expect.objectContaining({ _id: activityId }),
       ]);
+    });
+
+    describe('activities whose post, vote, comment or quote is gone', () => {
+      const ids = {
+        live: '60d5ec49ad414d7a8d5464c0',
+        onDeletedPost: '60d5ec49ad414d7a8d5464c1',
+        onMissingPost: '60d5ec49ad414d7a8d5464c2',
+        deletedComment: '60d5ec49ad414d7a8d5464c3',
+        undoneVote: '60d5ec49ad414d7a8d5464c4',
+      };
+      const posts = {
+        live: '60d5ec49ad414d7a8d5464d0',
+        deleted: '60d5ec49ad414d7a8d5464d1',
+        missing: '60d5ec49ad414d7a8d5464d2',
+      };
+      const refs = [
+        { id: ids.live, postId: posts.live, voteId: null, commentId: null, quoteId: null },
+        { id: ids.onDeletedPost, postId: posts.deleted, voteId: null, commentId: null, quoteId: null },
+        { id: ids.onMissingPost, postId: posts.missing, voteId: null, commentId: null, quoteId: null },
+        { id: ids.deletedComment, postId: posts.live, voteId: null, commentId: 'c1', quoteId: null },
+        { id: ids.undoneVote, postId: posts.live, voteId: 'v1', commentId: null, quoteId: null },
+      ];
+
+      function contextWithGoneRecords(): GraphQLContext {
+        const ctx = mockContext();
+        (ctx.prisma.activity.findMany as jest.Mock).mockImplementation(
+          async (query: { select: object }) => (query.select === ACTIVITY_SELECT ? [] : refs)
+        );
+        (ctx.prisma.post.findMany as jest.Mock).mockResolvedValue([
+          // A legacy post with no deleted flag counts as live.
+          { id: posts.live },
+          { id: posts.deleted, deleted: true },
+        ]);
+        (ctx.prisma.comment.findMany as jest.Mock).mockResolvedValue([{ id: 'c1', deleted: true }]);
+        (ctx.prisma.vote.findMany as jest.Mock).mockResolvedValue([{ id: 'v1', deleted: true }]);
+        return ctx;
+      }
+
+      it('leaves them out of the total and the page', async () => {
+        const ctx = contextWithGoneRecords();
+
+        await activityResolver.Query.activities(null, args(), ctx);
+
+        const shownWhere = {
+          userId: profileId,
+          id: {
+            notIn: [ids.onDeletedPost, ids.onMissingPost, ids.deletedComment, ids.undoneVote],
+          },
+        };
+        expect(ctx.prisma.activity.count).toHaveBeenCalledWith({ where: shownWhere });
+        expect(ctx.prisma.activity.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({ where: shownWhere, select: ACTIVITY_SELECT })
+        );
+      });
+
+      it('checks them within the same filters as the list', async () => {
+        const ctx = contextWithGoneRecords();
+
+        await activityResolver.Query.activities(null, args({ activityEvent: ['POSTED'] }), ctx);
+
+        expect(ctx.prisma.activity.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { activityType: { in: ['POSTED'] }, userId: profileId },
+            select: expect.not.objectContaining({ content: true }),
+          })
+        );
+      });
     });
 
     it('defaults limit to 10 and offset to 0 for missing or invalid values', async () => {
