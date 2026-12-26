@@ -16,7 +16,7 @@ import {
   setRefreshToken,
   setToken,
 } from "@/lib/auth";
-import type { RefreshApiResponse } from "@/types/login";
+import type { RefreshApiResponse, RefreshOutcome, RefreshRequestOptions } from "@/types/login";
 import type { DecodedToken } from "@/types/store";
 
 /** Renew this long before the access token expires. */
@@ -42,23 +42,40 @@ export function needsRenewal(token: string | null, now = Date.now()): boolean {
   return expiresAt === null || expiresAt - now <= RENEW_BEFORE_EXPIRY_MS;
 }
 
-/** Asks the backend for a new access token. Resolves to null when it refuses. */
-export async function postRefresh(
+/**
+ * Asks the backend for a new access token, and says whether it refused the refresh token
+ * (401) or couldn't be reached (an error, a timeout or any other status), so a caller can
+ * keep the token through a brief outage.
+ */
+export async function requestRefresh(
   serverUrl: string,
-  refreshToken: string
-): Promise<RefreshApiResponse | null> {
+  refreshToken: string,
+  { timeoutMs }: RefreshRequestOptions = {}
+): Promise<RefreshOutcome> {
   try {
     const response = await fetch(`${serverUrl.replace(/\/$/, "")}/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refreshToken }),
+      ...(timeoutMs === undefined ? {} : { signal: AbortSignal.timeout(timeoutMs) }),
     });
-    if (!response.ok) return null;
+    if (response.status === 401) return { status: "refused" };
+    if (!response.ok) return { status: "unavailable" };
     const data = (await response.json()) as RefreshApiResponse;
-    return data.accessToken ? data : null;
+    return data.accessToken ? { status: "renewed", data } : { status: "unavailable" };
   } catch {
-    return null;
+    return { status: "unavailable" };
   }
+}
+
+/** Asks the backend for a new access token. Resolves to null when it refuses or can't answer. */
+export async function postRefresh(
+  serverUrl: string,
+  refreshToken: string,
+  options?: RefreshRequestOptions
+): Promise<RefreshApiResponse | null> {
+  const outcome = await requestRefresh(serverUrl, refreshToken, options);
+  return outcome.status === "renewed" ? outcome.data : null;
 }
 
 let inFlight: Promise<string | null> | null = null;
