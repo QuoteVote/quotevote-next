@@ -42,7 +42,7 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
         style={{ background: `linear-gradient(to top, ${accent}, transparent)` }}
       />
       {topic && (
-        <span className="qv-home-chip mb-1 max-w-[55%] self-end truncate rounded-full bg-[var(--shell-green-soft)] px-2.5 text-[15px] leading-6 font-medium text-[var(--shell-green)]">
+        <span className="qv-home-chip mb-1 max-w-[55%] self-start truncate rounded-full bg-[var(--shell-green-soft)] px-2.5 text-[15px] leading-6 font-medium text-[var(--shell-green)]">
           #{topic}
         </span>
       )}
