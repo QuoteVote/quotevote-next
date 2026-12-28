@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@apollo/client/react";
 import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
+import { useFeaturedDismissed } from "@/hooks/useFeaturedDismissed";
 import { useHomeFilters } from "@/hooks/useHomeFilters";
 import { createGraphQLVariables, extractPaginationData } from "@/lib/utils/pagination";
 import { safePostPath } from "@/lib/utils/homeDiscussions";
@@ -48,18 +49,21 @@ export function isHomeFeedFiltered(
   return Boolean(filters.q || filters.from || filters.to || filters.following || filters.tagId);
 }
 
-/** The featured posts with a safe link. Not shown while a search or filter is active. */
-function useFeaturedList(filtered: boolean): { posts: HomeFeaturedPost[]; loading: boolean } {
+/**
+ * The featured posts with a safe link. Not shown while a search or filter is active, or after
+ * the reader closed them this session (#996).
+ */
+function useFeaturedList(hidden: boolean): { posts: HomeFeaturedPost[]; loading: boolean } {
   const { data, loading } = useQuery<HomeFeaturedData>(GET_FEATURED_POSTS, {
     variables: { limit: 3, offset: 0 },
     fetchPolicy: "cache-first",
     errorPolicy: "all",
-    skip: filtered,
+    skip: hidden,
   });
-  const posts = filtered
+  const posts = hidden
     ? []
     : (data?.featuredPosts?.entities ?? []).filter((p) => safePostPath(p.url));
-  return { posts, loading: !filtered && loading };
+  return { posts, loading: !hidden && loading };
 }
 
 /** The home page number, kept in the URL as `?page=`; filters reset it. */
@@ -88,7 +92,9 @@ export function useHomePage(): { page: number; setPage: (page: number) => void }
 export function useHomePosts(): HomePostsResult {
   const filters = useHomeFilters();
   const { page } = useHomePage();
-  const featured = useFeaturedList(isHomeFeedFiltered(filters));
+  const { dismissed } = useFeaturedDismissed();
+  // Closed featured posts count as none, so page 1 holds nine and later pages follow on from it.
+  const featured = useFeaturedList(isHomeFeedFiltered(filters) || dismissed);
   const firstPageSize = featured.posts.length > 0 ? HOME_FIRST_PAGE_WITH_FEATURED : HOME_PAGE_SIZE;
   const { limit, offset } = homePageWindow(page, firstPageSize);
   const { data, loading, error } = useQuery<PaginatedPostsListData>(GET_TOP_POSTS, {
@@ -128,7 +134,10 @@ export function useHomePosts(): HomePostsResult {
   };
 }
 
-/** The featured posts, shown on the first page unless a search or filter is active. */
+/**
+ * The featured posts, shown on the first page unless a search or filter is active or the reader
+ * closed them this session.
+ */
 export function useHomeFeatured(): {
   posts: HomeFeaturedPost[];
   loading: boolean;
@@ -136,9 +145,10 @@ export function useHomeFeatured(): {
 } {
   const filters = useHomeFilters();
   const { page } = useHomePage();
-  const filtered = isHomeFeedFiltered(filters);
-  const visible = page === 1 && !filtered;
-  const { posts, loading } = useFeaturedList(filtered);
+  const { dismissed } = useFeaturedDismissed();
+  const hidden = isHomeFeedFiltered(filters) || dismissed;
+  const visible = page === 1 && !hidden;
+  const { posts, loading } = useFeaturedList(hidden);
   return { posts: visible ? posts : [], loading, visible };
 }
 

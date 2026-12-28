@@ -8,6 +8,7 @@ import { HomePostCard } from "@/components/Home/HomePostCard";
 import { HomePostGrid, postDate } from "@/components/Home/HomePostGrid";
 import { GET_FEATURED_POSTS, GET_TOP_POSTS, TAGS_QUERY } from "@/graphql/queries";
 import { STANDARD_POST_CARD_THEME } from "@/lib/constants/postCardTheme";
+import { FEATURED_DISMISSED_KEY, resetFeaturedDismissed } from "@/lib/utils/featuredDismissal";
 import { quickRangeDates, QUICK_RANGES } from "@/lib/utils/homeDates";
 import type { HomeFeaturedPost } from "@/types/home";
 
@@ -51,8 +52,26 @@ let posts: HomeFeaturedPost[] = [];
 let featured: HomeFeaturedPost[] = [];
 let total = 0;
 
+// The shared setup mocks sessionStorage with no-op functions; the dismissal needs a working one.
+const sessionStore = new Map<string, string>();
+
 beforeEach(() => {
   jest.clearAllMocks();
+  sessionStore.clear();
+  Object.defineProperty(window, "sessionStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => sessionStore.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        sessionStore.set(key, value);
+      },
+      removeItem: (key: string) => {
+        sessionStore.delete(key);
+      },
+      clear: () => sessionStore.clear(),
+    },
+  });
+  resetFeaturedDismissed();
   mockSearch = "";
   posts = [1, 2, 3].map((n) => post(n));
   featured = [post(10, { title: "Featured one" })];
@@ -376,6 +395,97 @@ describe("FeaturedBand", () => {
     mockSearch = "interactions=true";
     render(<FeaturedBand />);
     expect(screen.getByTestId("home-featured")).toBeInTheDocument();
+  });
+
+  it("shows nothing, not even its heading, until a featured post has loaded (#996)", () => {
+    (useQuery as unknown as jest.Mock).mockImplementation((doc) =>
+      doc === GET_FEATURED_POSTS
+        ? { data: undefined, loading: true }
+        : { data: undefined, loading: false }
+    );
+    render(<FeaturedBand />);
+    expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Featured posts" })).not.toBeInTheDocument();
+  });
+
+  it("is left out when the only featured posts have no usable link (#996)", () => {
+    featured = [post(10, { url: "javascript:alert(1)" })];
+    render(<FeaturedBand />);
+    expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+  });
+
+  it("closes for the session from its dismiss button (#996)", () => {
+    render(<FeaturedBand />);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss featured posts" }), { detail: 1 });
+    expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem(FEATURED_DISMISSED_KEY)).toBe("1");
+  });
+
+  it("stays closed after a refresh, and stops asking for featured posts (#996)", () => {
+    window.sessionStorage.setItem(FEATURED_DISMISSED_KEY, "1");
+    render(<FeaturedBand />);
+    expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+    expect(
+      (useQuery as unknown as jest.Mock).mock.calls.find(([doc]) => doc === GET_FEATURED_POSTS)?.[1]
+    ).toMatchObject({ skip: true });
+  });
+
+  it("stays closed when filters change and are cleared (#996)", () => {
+    render(<FeaturedBand />);
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss featured posts" }), { detail: 1 });
+    mockSearch = "q=parking";
+    const { unmount } = render(<FeaturedBand />);
+    unmount();
+    mockSearch = "";
+    render(<FeaturedBand />);
+    expect(screen.queryByTestId("home-featured")).not.toBeInTheDocument();
+  });
+
+  it("moves keyboard focus to the feed when closed from the keyboard (#996)", () => {
+    render(
+      <>
+        <FeaturedBand />
+        <HomePostGrid />
+      </>
+    );
+    const button = screen.getByRole("button", { name: "Dismiss featured posts" });
+    button.focus();
+    // Enter or Space fires a click with no pointer detail.
+    fireEvent.click(button, { detail: 0 });
+    expect(document.activeElement).toBe(document.getElementById("home-feed"));
+  });
+
+  it("leaves focus alone when closed with a pointer (#996)", () => {
+    render(
+      <>
+        <FeaturedBand />
+        <HomePostGrid />
+      </>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss featured posts" }), { detail: 1 });
+    expect(document.activeElement).not.toBe(document.getElementById("home-feed"));
+  });
+
+  it("gives the feed a full first page once closed, and pages follow on from it (#996)", () => {
+    render(
+      <>
+        <FeaturedBand />
+        <HomePostGrid />
+      </>
+    );
+    expect(topPostsVariables()).toMatchObject({ limit: 6, offset: 0 });
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss featured posts" }), { detail: 1 });
+    const calls = (useQuery as unknown as jest.Mock).mock.calls.filter(
+      ([doc]) => doc === GET_TOP_POSTS
+    );
+    expect(calls[calls.length - 1][1].variables).toMatchObject({ limit: 9, offset: 0 });
+  });
+
+  it("starts page 2 right after a full first page once closed (#996)", () => {
+    window.sessionStorage.setItem(FEATURED_DISMISSED_KEY, "1");
+    mockSearch = "page=2";
+    render(<HomePostGrid />);
+    expect(topPostsVariables()).toMatchObject({ limit: 9, offset: 9 });
   });
 });
 

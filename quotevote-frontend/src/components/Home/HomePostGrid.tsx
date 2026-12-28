@@ -81,9 +81,11 @@ export function HomePostGrid() {
   return (
     <section
       id="home-feed"
+      // Takes focus when the reader closes Featured posts from the keyboard (#996).
+      tabIndex={-1}
       aria-labelledby={popular ? "home-popular" : undefined}
       aria-label={popular ? undefined : "Latest posts"}
-      className="flex scroll-mt-24 flex-col gap-2.5"
+      className="flex scroll-mt-24 flex-col gap-2.5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--shell-blue)]"
     >
       {popular && (
         <div className="qv-home-band flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[20px] bg-[var(--shell-surface)]/70 px-6 py-1.5">
