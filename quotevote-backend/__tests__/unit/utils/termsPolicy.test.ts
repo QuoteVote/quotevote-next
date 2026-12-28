@@ -6,7 +6,7 @@ import {
 
 describe('termsPolicy', () => {
   it('exposes a stable version and hash', () => {
-    expect(CURRENT_TERMS_VERSION).toBe('2026-10-15');
+    expect(CURRENT_TERMS_VERSION).toBe('2026-12-25');
     expect(CURRENT_TERMS_HASH).toMatch(/^[a-f0-9]{64}$/);
   });
 

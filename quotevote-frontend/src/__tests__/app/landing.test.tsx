@@ -123,6 +123,22 @@ describe("Landing page (guests at /)", () => {
     expect(screen.getByRole("contentinfo", { name: /site footer/i })).toBeInTheDocument();
   });
 
+  it("links the Terms, the Privacy Notice and the Code of Conduct from the footer", () => {
+    render(<LandingPage />, { mocks: mocks() });
+    const policies = within(screen.getByRole("contentinfo", { name: /site footer/i })).getByRole(
+      "navigation",
+      { name: "Policies" }
+    );
+    expect(within(policies).getByRole("link", { name: "Privacy Notice" })).toHaveAttribute(
+      "href",
+      "/privacy"
+    );
+    expect(within(policies).getByRole("link", { name: "Terms of Service" })).toHaveAttribute(
+      "href",
+      "/terms"
+    );
+  });
+
   it("keeps the live posts right under See what people are discussing", () => {
     render(<LandingPage />, { mocks: mocks() });
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);

@@ -3,18 +3,21 @@
  */
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { getPostForMetadata, getUserForMetadata } from "@/lib/seo/serverData";
+import { getPostForMetadata, getPostForPage, getUserForMetadata } from "@/lib/seo/serverData";
 import PostPage from "@/app/(dashboard)/post/[group]/[title]/[postId]/page";
 import ProfilePage from "@/app/(dashboard)/profile/[username]/page";
 
 jest.mock("@/lib/seo/serverData", () => ({
   getPostForMetadata: jest.fn(),
+  getPostForPage: jest.fn(),
   getUserForMetadata: jest.fn(),
   getSitemapPosts: jest.fn(),
 }));
 jest.mock("@/app/(dashboard)/post/[group]/[title]/[postId]/PostPageContent", () => ({
   __esModule: true,
-  default: () => null,
+  default: ({ initialPost }: { initialPost?: { post: { title: string } } }) => (
+    <p data-initial-post={initialPost?.post.title ?? "none"} />
+  ),
 }));
 jest.mock("@/app/(dashboard)/profile/[username]/ProfileUsernamePageContent", () => ({
   ProfileUsernamePage: () => null,
@@ -22,6 +25,7 @@ jest.mock("@/app/(dashboard)/profile/[username]/ProfileUsernamePageContent", () 
 
 const mockedGetPost = getPostForMetadata as jest.MockedFunction<typeof getPostForMetadata>;
 const mockedGetUser = getUserForMetadata as jest.MockedFunction<typeof getUserForMetadata>;
+const mockedGetPostForPage = getPostForPage as jest.MockedFunction<typeof getPostForPage>;
 
 function jsonLdBlocks(element: ReactNode): unknown[] {
   const html = renderToStaticMarkup(<>{element}</>);
@@ -31,6 +35,20 @@ function jsonLdBlocks(element: ReactNode): unknown[] {
 }
 
 const postParams = Promise.resolve({ group: "general", title: "hello", postId: "p1" });
+
+describe("post page server data (#87)", () => {
+  it("hands the post the server fetched to the page content", async () => {
+    mockedGetPost.mockResolvedValueOnce(undefined);
+    mockedGetPostForPage.mockResolvedValueOnce({
+      post: { _id: "p1", title: "Hello" },
+    } as Awaited<ReturnType<typeof getPostForPage>>);
+
+    const html = renderToStaticMarkup(<>{await PostPage({ params: postParams })}</>);
+
+    expect(mockedGetPostForPage).toHaveBeenCalledWith("p1");
+    expect(html).toContain('data-initial-post="Hello"');
+  });
+});
 
 describe("post page JSON-LD", () => {
   it("renders an Article for an existing post", async () => {

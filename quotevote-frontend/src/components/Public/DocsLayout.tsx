@@ -7,15 +7,16 @@ import type { DocsLayoutProps, DocsPageId } from "@/types/access";
 
 const DOCS: { id: DocsPageId; label: string; href: string }[] = [
   { id: "terms", label: "Terms of Service", href: "/terms" },
+  { id: "privacy", label: "Privacy Notice", href: "/privacy" },
   { id: "conduct", label: "Code of Conduct", href: "/code-of-conduct" },
   { id: "contributing", label: "Contributing", href: "/contributing" },
 ];
 
 /**
- * Terms, Code of Conduct and Contributing, from the approved design (Docs): the
+ * Terms, Privacy Notice, Code of Conduct and Contributing, from the approved design (Docs): the
  * document list on the left, a reading column, and a contents list that follows you.
  */
-export function DocsLayout({ current, title, eyebrow, intro, sections }: DocsLayoutProps) {
+export function DocsLayout({ current, title, eyebrow, intro, preface, sections }: DocsLayoutProps) {
   const [active, setActive] = useState(sections[0]?.id ?? "");
 
   useEffect(() => {
@@ -71,6 +72,11 @@ export function DocsLayout({ current, title, eyebrow, intro, sections }: DocsLay
           <p className="m-0 text-lg leading-[1.7]! text-[#2a3530] lg:text-[21px] [.dark_&]:text-[var(--auth-ink-2)]">
             {intro}
           </p>
+          {preface && (
+            <div className="flex flex-col gap-3 text-[17px] leading-[1.7] text-[#2a3530] [.dark_&]:text-[var(--auth-ink-2)]">
+              {preface}
+            </div>
+          )}
           {sections.map((s, i) => (
             <section
               key={s.id}

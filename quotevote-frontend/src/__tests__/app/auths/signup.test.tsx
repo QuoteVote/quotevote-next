@@ -64,6 +64,12 @@ describe('SignupPage invitation-only access (#665)', () => {
 })
 
 describe('SignupPageContent form', () => {
+  it('links the Privacy Notice next to the Terms checkbox', async () => {
+    renderInvite()
+    await waitForInviteForm()
+    expect(screen.getByRole('link', { name: 'Privacy Notice' })).toHaveAttribute('href', '/privacy')
+  })
+
   it('renders all 4 fields', async () => {
     renderInvite()
     await waitForInviteForm()

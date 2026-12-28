@@ -269,20 +269,20 @@ export const addCreatorToUser = async (
     return invalidUserPassword(res);
   }
 
-  // Check if account is disabled
-  if (user.accountStatus === 'disabled') {
-    return res.status(403).json({
-      message:
-        'Your account has been flagged as a bot and temporarily disabled. If you believe this is a mistake, please email admin@quote.vote to appeal.',
-      accountDisabled: true,
-    });
-  }
-
   if (requirePassword) {
     if (!password) return invalidUserPassword(res);
     // Prisma doesn't have instance methods, use bcrypt.compare directly
     const isMatch = await bcrypt.compare(password, user.password || '');
     if (!isMatch) return invalidUserPassword(res);
+  }
+
+  // Checked after the password, so only the account's owner learns it is closed. Accounts are
+  // closed for moderation and on deletion requests, so the message doesn't name a reason.
+  if (user.accountStatus === 'disabled') {
+    return res.status(403).json({
+      message: 'This account is closed. If you think this is a mistake, email admin@quote.vote.',
+      accountDisabled: true,
+    });
   }
 
   const payload: JWTPayload = {
