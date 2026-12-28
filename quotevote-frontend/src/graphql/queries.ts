@@ -493,6 +493,23 @@ export const GET_FRIENDS_POSTS = gql`
 `
 
 /**
+ * Every post holding a featured slot (12 at most), for the control panel. The panel's post list
+ * only holds recent posts, so an older post kept its slot without showing up there (#996).
+ */
+export const GET_FEATURED_SLOTS = gql`
+  query featuredSlots {
+    featuredPosts(limit: 12, offset: 0) {
+      entities {
+        _id
+        title
+        text
+        featuredSlot
+      }
+    }
+  }
+`
+
+/**
  * Get featured posts query
  */
 export const GET_FEATURED_POSTS = gql`

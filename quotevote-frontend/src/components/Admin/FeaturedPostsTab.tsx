@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { GET_TOP_POSTS } from '@/graphql/queries'
+import { GET_FEATURED_SLOTS, GET_TOP_POSTS } from '@/graphql/queries'
 import { UPDATE_FEATURED_SLOT } from '@/graphql/mutations'
 import { replaceGqlError } from '@/lib/utils/replaceGqlError'
 import { cn } from '@/lib/utils'
@@ -43,6 +43,15 @@ export default function FeaturedPostsTab() {
     errorPolicy: 'all',
     fetchPolicy: 'cache-and-network',
   })
+  // Posts holding a slot, wherever they are in the post list, so every slot can be seen and freed.
+  const {
+    data: slotData,
+    loading: slotsLoading,
+    refetch: refetchSlots,
+  } = useQuery<{ featuredPosts: { entities: PostEntity[] } }>(GET_FEATURED_SLOTS, {
+    errorPolicy: 'all',
+    fetchPolicy: 'cache-and-network',
+  })
 
   const [updateSlot, { loading: saving }] = useMutation(UPDATE_FEATURED_SLOT)
   const [selection, setSelection] = useState<Record<string, string>>({})
@@ -60,7 +69,7 @@ export default function FeaturedPostsTab() {
     )
   }
 
-  if (loading || !data) {
+  if (loading || slotsLoading || !data) {
     return (
       <div className="space-y-3">
         {[...Array(4)].map((_, i) => (
@@ -70,7 +79,12 @@ export default function FeaturedPostsTab() {
     )
   }
 
-  const posts: PostEntity[] = data.posts?.entities || []
+  const slotted: PostEntity[] = (slotData?.featuredPosts?.entities || []).filter((p) => p.featuredSlot)
+  const slottedIds = new Set(slotted.map((p) => p._id))
+  const posts: PostEntity[] = [
+    ...[...slotted].sort((a, b) => (a.featuredSlot ?? 0) - (b.featuredSlot ?? 0)),
+    ...(data.posts?.entities || []).filter((p) => !slottedIds.has(p._id)),
+  ]
   const usedSlots: Record<number, string> = {}
   posts.forEach((p) => {
     if (p.featuredSlot) usedSlots[p.featuredSlot] = p._id
@@ -99,6 +113,7 @@ export default function FeaturedPostsTab() {
       toast.success(effectiveSlot && effectiveSlot !== 'none' ? `Post assigned to slot ${effectiveSlot}` : 'Post removed from featured')
       setSelection((s) => { const next = { ...s }; delete next[id]; return next })
       refetch()
+      refetchSlots()
     } catch (err) {
       toast.error(replaceGqlError(err instanceof Error ? err.message : 'Failed to update slot'))
     }
