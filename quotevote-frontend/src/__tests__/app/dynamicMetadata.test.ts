@@ -178,6 +178,7 @@ describe("robots and sitemap", () => {
     expect(urls.some((u) => u.includes("elsewhere.example"))).toBe(false);
     expect(urls).toContain("https://next.quote.vote/terms");
     expect(urls).toContain("https://next.quote.vote/privacy");
+    expect(urls).not.toContain("https://next.quote.vote/plan");
   });
 
   it("never lists a profile whose username holds an @ (#942)", async () => {

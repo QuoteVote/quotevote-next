@@ -32,7 +32,7 @@ Route-level metadata after the `react-helmet-async` → Next.js Metadata API mig
 | Route | Source | Indexed | Notes |
 | --- | --- | --- | --- |
 | `/` | static | ✅ | |
-| `/about`, `/plan`, `/code-of-conduct`, `/contributing` | static | ✅ | |
+| `/about`, `/code-of-conduct`, `/contributing` | static | ✅ | |
 | `/auths/login`, `/auths/request-access`, `/auths/forgot-password` | static | ✅ | |
 | `/post` | static | ✅ | Guest-readable feed |
 | `/post/[group]/[title]/[postId]` | `generateMetadata` | ✅ | Post title, excerpt, `og:type=article`, `article:published_time` |

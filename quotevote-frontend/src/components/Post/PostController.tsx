@@ -25,9 +25,11 @@ export default function PostController({
   const userData = useAppStore((state) => state.user.data)
   const setSelectedPage = useAppStore((state) => state.setSelectedPage)
 
+  // Shows the post already in the cache (the server's copy on a first visit, #87) and
+  // refreshes it from the network, so votes and quotes are current.
   const { loading, error, data, refetch } = useQuery<PostQueryData>(GET_POST, {
     variables: { postId },
-    fetchPolicy: 'network-only',
+    fetchPolicy: 'cache-and-network',
     skip: !postId,
   })
 
