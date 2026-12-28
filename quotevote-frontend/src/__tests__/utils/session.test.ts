@@ -20,7 +20,9 @@ import { SESSION_ENDED_MESSAGE, endSession } from "@/lib/auth/endSession";
 import {
   RENEW_BEFORE_EXPIRY_MS,
   needsRenewal,
+  postRefresh,
   renewSession,
+  requestRefresh,
   resetRenewalForTests,
   startSessionRenewal,
 } from "@/lib/auth/session";
@@ -147,6 +149,41 @@ describe("renewSession", () => {
 
     expect(results).toEqual([renewed, renewed, renewed]);
     expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("requestRefresh", () => {
+  const answer = (status: number, body: Record<string, unknown> = {}) =>
+    jest
+      .fn()
+      .mockResolvedValue({ ok: status >= 200 && status < 300, status, json: async () => body });
+
+  it("is renewed with the backend's tokens", async () => {
+    global.fetch = answer(200, {
+      accessToken: "new",
+      refreshToken: "r",
+    }) as unknown as typeof fetch;
+    await expect(requestRefresh("http://api/", "r")).resolves.toEqual({
+      status: "renewed",
+      data: { accessToken: "new", refreshToken: "r" },
+    });
+  });
+
+  it("is refused only when the backend answers 401", async () => {
+    global.fetch = answer(401, {
+      message: "Invalid or expired refresh token.",
+    }) as unknown as typeof fetch;
+    await expect(requestRefresh("http://api", "r")).resolves.toEqual({ status: "refused" });
+  });
+
+  it.each([
+    ["a 5xx", () => answer(503)],
+    ["a 200 without a token", () => answer(200, {})],
+    ["a network error or timeout", () => jest.fn().mockRejectedValue(new Error("timed out"))],
+  ])("is unavailable for %s", async (_label, makeFetch) => {
+    global.fetch = makeFetch() as unknown as typeof fetch;
+    await expect(requestRefresh("http://api", "r")).resolves.toEqual({ status: "unavailable" });
+    await expect(postRefresh("http://api", "r")).resolves.toBeNull();
   });
 });
 

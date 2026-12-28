@@ -23,6 +23,11 @@ jest.mock('next/server', () => {
       type: 'next',
       cookies: { set: jest.fn() },
     })),
+    rewrite: jest.fn((url: { toString: () => string }) => ({
+      type: 'rewrite',
+      url: url.toString(),
+      cookies: { set: jest.fn() },
+    })),
   }) }
 })
 
@@ -150,6 +155,26 @@ describe('resolveJwtSession', () => {
 /** The backend's answer to the old-link lookup (#927). */
 function lookupAnswer(link: unknown) {
   return { ok: true, json: async () => ({ data: { legacyPostLink: link } }) } as Response
+}
+
+/**
+ * A backend that never answers `/auth/refresh`: the fetch only settles when its signal aborts.
+ * `AbortSignal.timeout` hands back a signal the test aborts, standing in for the timer.
+ */
+function hangingRefresh() {
+  const controller = new AbortController()
+  const timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+  global.fetch = jest.fn(
+    (_url: string, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        const signal = init?.signal
+        if (!signal) return // no timeout: this would hang for good
+        if (signal.aborted) reject(signal.reason)
+        signal.addEventListener('abort', () => reject(signal.reason))
+      })
+  ) as unknown as typeof fetch
+  const timeOut = () => controller.abort(new DOMException('timed out', 'TimeoutError'))
+  return { timeout, timeOut }
 }
 
 describe('Middleware', () => {
@@ -311,9 +336,10 @@ describe('Middleware', () => {
       global.fetch = originalFetch
     })
 
-    const mockRefresh = (ok: boolean, accessToken?: string) => {
+    const mockRefresh = (ok: boolean, accessToken?: string, status = ok ? 200 : 401) => {
       global.fetch = jest.fn().mockResolvedValue({
         ok,
+        status,
         json: async () => (ok ? { accessToken, refreshToken: 'refresh-1' } : { message: 'no' }),
       }) as unknown as typeof fetch
     }
@@ -369,6 +395,154 @@ describe('Middleware', () => {
       await proxy(createMockRequest('/settings', expired()))
 
       expect(global.fetch).not.toHaveBeenCalled()
+    })
+
+    it('gives up on a renewal the backend never answers and sends the member to sign-in', async () => {
+      const { timeout, timeOut } = hangingRefresh()
+      try {
+        const pending = proxy(createMockRequest('/settings', expired(), 'refresh-1'))
+        timeOut()
+        await pending
+
+        expect(timeout).toHaveBeenCalledWith(3000)
+        expect(NextResponse.redirect).toHaveBeenCalled()
+        expect(NextResponse.next).not.toHaveBeenCalled()
+      } finally {
+        timeout.mockRestore()
+      }
+    })
+  })
+
+  describe('Home page: the feed for members, the landing page for visitors (#87)', () => {
+    const expired = () => unsignedToken({ exp: Math.floor(Date.now() / 1000) - 10 })
+    const fresh = () => unsignedToken({ exp: Math.floor(Date.now() / 1000) + 900 })
+    const mockRefresh = (ok: boolean, accessToken?: string, status = ok ? 200 : 401) => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok,
+        status,
+        json: async () => (ok ? { accessToken, refreshToken: 'refresh-1' } : { message: 'no' }),
+      }) as unknown as typeof fetch
+    }
+    const rewritten = () =>
+      (NextResponse.rewrite as jest.Mock).mock.results[0].value as {
+        url: string
+        cookies: { set: jest.Mock }
+      }
+    const expectCookiesCleared = (res: { cookies: { set: jest.Mock } }) => {
+      for (const name of ['qv-token', 'qv-refresh']) {
+        expect(res.cookies.set).toHaveBeenCalledWith(name, '', expect.objectContaining({ maxAge: 0 }))
+      }
+    }
+
+    it('serves visitors the static landing route at /, without asking the backend', async () => {
+      global.fetch = jest.fn() as unknown as typeof fetch
+
+      await proxy(createMockRequest('/'))
+
+      expect(rewritten().url).toBe('http://localhost:3000/landing')
+      expect(rewritten().cookies.set).not.toHaveBeenCalled()
+      expect(NextResponse.next).not.toHaveBeenCalled()
+      expect(global.fetch).not.toHaveBeenCalled()
+    })
+
+    it("keeps the visitor's search in the address", async () => {
+      await proxy(createMockRequest('/?q=housing'))
+      expect(rewritten().url).toBe('http://localhost:3000/landing?q=housing')
+    })
+
+    it('leaves / to members with a valid sign-in', async () => {
+      await proxy(createMockRequest('/', fresh()))
+
+      expect(NextResponse.next).toHaveBeenCalled()
+      expect(NextResponse.rewrite).not.toHaveBeenCalled()
+    })
+
+    it('checks the signature when JWT_SECRET is set', async () => {
+      process.env.JWT_SECRET = 'home-secret'
+      const exp = Math.floor(Date.now() / 1000) + 900
+
+      await proxy(createMockRequest('/', signedToken({ exp }, 'home-secret')))
+      expect(NextResponse.next).toHaveBeenCalledTimes(1)
+      expect(NextResponse.rewrite).not.toHaveBeenCalled()
+
+      await proxy(createMockRequest('/', signedToken({ exp }, 'another-secret')))
+      expect(rewritten().url).toBe('http://localhost:3000/landing')
+    })
+
+    it('renews an expired sign-in and gives the member their feed', async () => {
+      const renewed = fresh()
+      mockRefresh(true, renewed)
+
+      await proxy(createMockRequest('/', expired(), 'refresh-1'))
+
+      expect(NextResponse.rewrite).not.toHaveBeenCalled()
+      const res = (NextResponse.next as jest.Mock).mock.results[0].value as {
+        cookies: { set: jest.Mock }
+      }
+      expect(res.cookies.set).toHaveBeenCalledWith(
+        'qv-token',
+        renewed,
+        expect.objectContaining({ path: '/' }),
+      )
+    })
+
+    it('shows the landing page and clears the cookies when renewal is refused', async () => {
+      mockRefresh(false)
+
+      await proxy(createMockRequest('/', expired(), 'refresh-1'))
+
+      expect(rewritten().url).toBe('http://localhost:3000/landing')
+      expectCookiesCleared(rewritten())
+    })
+
+    it('shows the landing page but keeps the cookies when the backend fails', async () => {
+      mockRefresh(false, undefined, 503)
+
+      await proxy(createMockRequest('/', expired(), 'refresh-1'))
+
+      expect(rewritten().url).toBe('http://localhost:3000/landing')
+      expect(rewritten().cookies.set).not.toHaveBeenCalled()
+    })
+
+    it('shows the landing page after 3 seconds when the backend never answers, keeping the cookies', async () => {
+      const { timeout, timeOut } = hangingRefresh()
+      try {
+        const pending = proxy(createMockRequest('/', expired(), 'refresh-1'))
+        timeOut()
+        await pending
+
+        expect(timeout).toHaveBeenCalledWith(3000)
+        expect(rewritten().url).toBe('http://localhost:3000/landing')
+        expect(rewritten().cookies.set).not.toHaveBeenCalled()
+      } finally {
+        timeout.mockRestore()
+      }
+    })
+
+    it.each([
+      ['an expired token and no refresh cookie', () => createMockRequest('/', expired())],
+      ['a malformed token', () => createMockRequest('/', 'not-a-jwt')],
+    ])('shows the landing page and clears the cookies for %s', async (_label, request) => {
+      global.fetch = jest.fn() as unknown as typeof fetch
+
+      await proxy(request())
+
+      expect(rewritten().url).toBe('http://localhost:3000/landing')
+      expectCookiesCleared(rewritten())
+      expect(global.fetch).not.toHaveBeenCalled()
+    })
+
+    it('sends /landing itself to /, keeping the search', async () => {
+      await proxy(createMockRequest('/landing?q=housing'))
+
+      expect(NextResponse.redirect).toHaveBeenCalledWith(
+        expect.objectContaining({ href: 'http://localhost:3000/?q=housing' })
+      )
+      expect(NextResponse.rewrite).not.toHaveBeenCalled()
+    })
+
+    it('runs for / and /landing', () => {
+      expect(config.matcher).toEqual(expect.arrayContaining(['/', '/landing']))
     })
   })
 
