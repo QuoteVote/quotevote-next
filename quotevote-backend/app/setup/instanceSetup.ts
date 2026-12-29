@@ -12,7 +12,7 @@ import { pubsub } from '~/data/utils/pubsub';
 import { toPublicUser, type PrismaUserRecord } from '~/data/utils/userPrismaMapper';
 import type { GraphQLContext } from '~/types/graphql';
 import type { AdminInput, DemoContent, DemoSeedResult } from '~/types/instanceSetup';
-import { normalizeUsername } from '~/data/utils/usernames';
+import { findUsernameOwner, normalizeUsername } from '~/data/utils/usernames';
 
 /** Same rule as signup (`completeSignup`). */
 const USERNAME_PATTERN = /^[a-zA-Z0-9_]{3,20}$/;
@@ -68,6 +68,42 @@ export async function createFirstAdmin(
     select: { id: true },
   });
   return 'created';
+}
+
+/**
+ * Gives admin access to an account that already exists, by username: for an instance
+ * whose next administrator signed up through the app (the control panel has no role
+ * screen yet). The account must have finished signup and be active. An account that is
+ * already an admin is left as is ('exists').
+ */
+export async function grantAdmin(
+  prisma: PrismaClient,
+  rawUsername: string
+): Promise<'granted' | 'exists'> {
+  const username = normalizeUsername(rawUsername.trim());
+  if (!username) throw new Error('Give the username of the account. Nothing was changed.');
+  // Older accounts can keep capitals in their username, so the lookup ignores them.
+  const owner = await findUsernameOwner(prisma, username);
+  const user = owner
+    ? await prisma.user.findUnique({
+        where: { id: owner.id },
+        select: { id: true, password: true, isAdmin: true, accountStatus: true },
+      })
+    : null;
+  if (!user) throw new Error(`No account with the username "${username}". Nothing was changed.`);
+  if (!user.password) {
+    throw new Error('This account has not finished signup. Nothing was changed.');
+  }
+  if (user.accountStatus && user.accountStatus !== 'active') {
+    throw new Error(`This account is ${user.accountStatus}. Nothing was changed.`);
+  }
+  if (user.isAdmin) return 'exists';
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { isAdmin: true },
+    select: { id: true },
+  });
+  return 'granted';
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
