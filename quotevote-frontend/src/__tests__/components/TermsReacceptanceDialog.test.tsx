@@ -109,7 +109,7 @@ describe("TermsReacceptanceDialog notice at sign-in", () => {
           __typename: "TermsStatus",
           currentVersion: CURRENT_TERMS_VERSION,
           requiredVersion: CURRENT_TERMS_VERSION,
-          effectiveFrom: "2027-01-24T12:00:00.000Z",
+          effectiveFrom: "2027-01-30T12:00:00.000Z",
           ...fields,
         },
       },
@@ -130,7 +130,7 @@ describe("TermsReacceptanceDialog notice at sign-in", () => {
     expect(
       await screen.findByRole("heading", { name: "We’ve updated our Terms and Privacy Notice" })
     ).toBeInTheDocument();
-    expect(screen.getByTestId("terms-notice-dialog")).toHaveTextContent("January 24, 2027");
+    expect(screen.getByTestId("terms-notice-dialog")).toHaveTextContent("January 30, 2027");
     expect(screen.getByRole("link", { name: /Read the Terms of Service/ })).toHaveAttribute(
       "href",
       "/terms"

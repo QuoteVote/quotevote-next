@@ -1,6 +1,6 @@
 /**
  * The one-time email telling members about the Terms of Service and Privacy Notice that
- * take effect for them on January 24, 2027 (#568, #569).
+ * take effect for them on January 30, 2027 (#568, #569).
  *
  * Goes to every finished account that isn't disabled, once per address. Members who
  * joined under the new Terms already accepted them and are left out. Before each email a
@@ -30,7 +30,7 @@ export const POLICY_NOTICE_ID = 'terms-privacy-2026-12-25';
 export const NOTICE_TERMS_VERSION = '2026-12-25';
 
 /** When the new versions apply to accounts created before they were published. */
-export const EXISTING_MEMBER_EFFECTIVE_DATE = 'January 24, 2027';
+export const EXISTING_MEMBER_EFFECTIVE_DATE = 'January 30, 2027';
 
 /** Where members can write back. */
 export const POLICY_CONTACT_EMAIL = 'admin@quote.vote';
