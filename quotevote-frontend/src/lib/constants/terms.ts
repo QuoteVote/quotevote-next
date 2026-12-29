@@ -10,4 +10,4 @@ export const CURRENT_TERMS_VERSION = "2026-12-25";
  * changes the hash: `termsVersion.test.ts` fails until both packages are updated.
  */
 export const CURRENT_TERMS_HASH =
-  "21ebc2833d95c4d9dde16918137cbb258963eb9ed0d8fe9d6ae84c7b3e370b3a";
+  "6df7c91dfece9b0af76b6d3c5f5f64272193c7dee4a667c35d4485ec0e1af669";

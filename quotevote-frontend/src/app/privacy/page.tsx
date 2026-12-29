@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <>
           <p className="m-0">
             {
-              "For accounts created before December 25, 2026, this version takes effect on January 24, 2027. Until then, the previous version continues to apply."
+              "For accounts created before December 25, 2026, this version takes effect on January 30, 2027. Until then, the previous version continues to apply."
             }
           </p>
           <p className="m-0">
