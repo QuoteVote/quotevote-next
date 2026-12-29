@@ -30,15 +30,15 @@ const enforce = (
 ) => enforceTermsAcceptance(prisma as never, id, queries, policy, now);
 
 describe('Terms re-acceptance (#723)', () => {
-  it('asks members to accept the 2026-12-25 Terms from January 24, 2027', () => {
+  it('asks members to accept the 2026-12-25 Terms from January 30, 2027', () => {
     expect(TERMS_REACCEPTANCE).toEqual({
       version: '2026-12-25',
-      effectiveFrom: new Date('2027-01-24T12:00:00Z'),
+      effectiveFrom: new Date('2027-01-30T12:00:00Z'),
     });
     expect(
-      activeTermsReacceptance(TERMS_REACCEPTANCE, new Date('2027-01-24T11:59:59Z'))
+      activeTermsReacceptance(TERMS_REACCEPTANCE, new Date('2027-01-30T11:59:59Z'))
     ).toBeNull();
-    expect(activeTermsReacceptance(TERMS_REACCEPTANCE, new Date('2027-01-24T12:00:00Z'))).toBe(
+    expect(activeTermsReacceptance(TERMS_REACCEPTANCE, new Date('2027-01-30T12:00:00Z'))).toBe(
       TERMS_REACCEPTANCE
     );
   });
@@ -58,7 +58,7 @@ describe('Terms re-acceptance (#723)', () => {
   });
 
   it('from then, asks members who only accepted older Terms, not those on the new ones', async () => {
-    const after = new Date('2027-01-25T00:00:00Z');
+    const after = new Date('2027-01-31T00:00:00Z');
     await expect(
       enforceTermsAcceptance(prismaWith(['2026-10-15']) as never, userId, [FEED], undefined, after)
     ).rejects.toMatchObject({ extensions: { code: TERMS_ACCEPTANCE_REQUIRED } });

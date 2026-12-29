@@ -20,7 +20,7 @@ export const CURRENT_TERMS_VERSION = '2026-12-25';
  * as saved. The frontend's termsVersion.test.ts checks both packages against it.
  */
 export const CURRENT_TERMS_HASH =
-  '21ebc2833d95c4d9dde16918137cbb258963eb9ed0d8fe9d6ae84c7b3e370b3a';
+  '6df7c91dfece9b0af76b6d3c5f5f64272193c7dee4a667c35d4485ec0e1af669';
 
 /**
  * Returns true when the client-submitted version matches the current policy.
@@ -46,9 +46,10 @@ export interface TermsReacceptance {
  */
 export const TERMS_REACCEPTANCE: TermsReacceptance | null = {
   version: '2026-12-25',
-  // The pages say the new Terms apply to existing accounts from January 24, 2027. Noon UTC
-  // is already January 24 in every time zone from UTC-12, so nobody is asked a day early.
-  effectiveFrom: new Date('2027-01-24T12:00:00Z'),
+  // The pages and the notice email say the new Terms apply to existing accounts from
+  // January 30, 2027, at least 30 days after the email. Noon UTC is already January 30 in
+  // every time zone from UTC-12, so nobody is asked a day early.
+  effectiveFrom: new Date('2027-01-30T12:00:00Z'),
 };
 
 /** The re-acceptance in force at `now`, or null when members aren't being asked. */

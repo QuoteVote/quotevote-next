@@ -98,7 +98,7 @@ describe('formatPolicyNotice', () => {
     for (const body of [email.text, email.html]) {
       expect(body).toContain('https://quote.vote/terms');
       expect(body).toContain('https://quote.vote/privacy');
-      expect(body).toContain('January 24, 2027');
+      expect(body).toContain('January 30, 2027');
       expect(body).toContain('we will ask you to review and accept the updated Terms of Service');
       expect(body).toContain('admin@quote.vote');
     }
