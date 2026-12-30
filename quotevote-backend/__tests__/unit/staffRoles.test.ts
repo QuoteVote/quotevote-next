@@ -41,6 +41,7 @@ function buildPrisma() {
       update: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    $runCommandRaw: jest.fn().mockResolvedValue({ n: 1 }),
     userReport: { findMany: jest.fn().mockResolvedValue([]) },
     staffAction: {
       create: jest.fn().mockResolvedValue({ id: 'log' }),

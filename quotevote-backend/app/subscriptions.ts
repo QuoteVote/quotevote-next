@@ -131,7 +131,9 @@ export function createSubscriptionServer(
                   where: { id },
                   select: { accountStatus: true },
                 });
-                return account !== null && (!account.accountStatus || account.accountStatus === 'active');
+                return (
+                  account !== null && (!account.accountStatus || account.accountStatus === 'active')
+                );
               },
             });
           }

@@ -375,7 +375,9 @@ export const userResolver = {
         where: { id: { in: ids } },
         select: FOLLOW_INFO_USER_SELECT,
       });
-      const usersById = new Map(users.filter((u) => !isUnavailableAccount(u)).map((u) => [u.id, u]));
+      const usersById = new Map(
+        users.filter((u) => !isUnavailableAccount(u)).map((u) => [u.id, u])
+      );
       const profileFollowing = new Set(profile.followingIds);
 
       return ids.flatMap((id) => {
@@ -1322,11 +1324,20 @@ export const userResolver = {
 
       // Conditional write: only a non-deletion account can be disabled, and the
       // status check must be part of the write to close the race with deletion.
-      const claimed = await context.prisma.user.updateMany({
-        where: { id: args.userId, accountStatus: { not: 'deletion_in_progress' } },
-        data: { accountStatus: 'disabled' },
-      });
-      if (claimed.count !== 1) {
+      // Prisma's `not` skips records with no accountStatus (older accounts), so use
+      // Mongo's `$ne`, which matches them.
+      const claimed = (await context.prisma.$runCommandRaw({
+        update: 'users',
+        updates: [
+          {
+            q: { _id: { $oid: args.userId }, accountStatus: { $ne: 'deletion_in_progress' } },
+            u: {
+              $set: { accountStatus: 'disabled', updatedAt: { $date: new Date().toISOString() } },
+            },
+          },
+        ],
+      })) as { n?: number };
+      if (claimed.n !== 1) {
         throw new GraphQLError('Cannot disable an account pending deletion', {
           extensions: { code: 'FORBIDDEN' },
         });
@@ -1368,6 +1379,12 @@ export const userResolver = {
       // Conditional write: only a disabled account may be reactivated. The status
       // check is part of the write to close the race with deletion setting
       // deletion_in_progress between read and write.
+      //
+      // Known gap (#819): in 2.0 a member's emailed deletion request is handled by staff
+      // closing the account with disableUser, so those accounts are `disabled`, not
+      // `deletion_in_progress`, and this write can still reopen them. Nothing in this
+      // codebase sets deletion_in_progress yet; closing this gap is tracked in #819 so
+      // that the guard and the operator runbook change together.
       const claimed = await context.prisma.user.updateMany({
         where: { id: args.userId, accountStatus: 'disabled' },
         data: { accountStatus: 'active' },

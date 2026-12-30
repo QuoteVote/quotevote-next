@@ -1440,6 +1440,7 @@ describe('userResolver', () => {
         .mockResolvedValueOnce({ id: otherId, isAdmin: false, accountStatus: 'disabled' })
         .mockResolvedValueOnce({ id: otherId, username: 'bob', accountStatus: 'active' });
       (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (ctx.prisma.$runCommandRaw as jest.Mock).mockResolvedValue({ n: 1 });
 
       const disabled = await userResolver.Mutation.disableUser(null, { userId: otherId }, ctx);
       expect(disabled.accountStatus).toBe('disabled');
@@ -1463,6 +1464,7 @@ describe('userResolver', () => {
         userResolver.Mutation.disableUser(null, { userId: otherId }, ctx)
       ).rejects.toThrow(/Cannot disable admin accounts/);
       expect(ctx.prisma.user.update).not.toHaveBeenCalled();
+      expect(ctx.prisma.$runCommandRaw).not.toHaveBeenCalled();
     });
 
     it('refuses to disable an account pending deletion (pre-check)', async () => {
@@ -1477,6 +1479,7 @@ describe('userResolver', () => {
         userResolver.Mutation.disableUser(null, { userId: otherId }, ctx)
       ).rejects.toThrow(/Cannot disable an account pending deletion/);
       expect(ctx.prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(ctx.prisma.$runCommandRaw).not.toHaveBeenCalled();
     });
 
     it('refuses to disable when the conditional write claims no row (race)', async () => {
@@ -1486,7 +1489,7 @@ describe('userResolver', () => {
         isAdmin: false,
         accountStatus: 'active',
       });
-      (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+      (ctx.prisma.$runCommandRaw as jest.Mock).mockResolvedValue({ n: 0 });
 
       await expect(
         userResolver.Mutation.disableUser(null, { userId: otherId }, ctx)
@@ -1498,17 +1501,45 @@ describe('userResolver', () => {
       (ctx.prisma.user.findUnique as jest.Mock)
         .mockResolvedValueOnce({ id: otherId, isAdmin: false, accountStatus: 'active' })
         .mockResolvedValueOnce({ id: otherId, username: 'bob', accountStatus: 'disabled' });
-      (ctx.prisma.user.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      (ctx.prisma.$runCommandRaw as jest.Mock).mockResolvedValue({ n: 1 });
 
       await userResolver.Mutation.disableUser(null, { userId: otherId }, ctx);
 
-      expect(ctx.prisma.user.updateMany).toHaveBeenCalledWith(
+      // The guard is Mongo's $ne, which matches records with no accountStatus field at all.
+      expect(ctx.prisma.user.updateMany).not.toHaveBeenCalled();
+      expect(ctx.prisma.$runCommandRaw).toHaveBeenCalledWith({
+        update: 'users',
+        updates: [
+          {
+            q: { _id: { $oid: otherId }, accountStatus: { $ne: 'deletion_in_progress' } },
+            u: {
+              $set: {
+                accountStatus: 'disabled',
+                updatedAt: { $date: expect.any(String) },
+              },
+            },
+          },
+        ],
+      });
+    });
+
+    it('disables a legacy account that has no accountStatus field (#818)', async () => {
+      const ctx = mockContext({ admin: true });
+      (ctx.prisma.user.findUnique as jest.Mock)
+        .mockResolvedValueOnce({ id: otherId, isAdmin: false })
+        .mockResolvedValueOnce({ id: otherId, username: 'bob', accountStatus: 'disabled' });
+      (ctx.prisma.$runCommandRaw as jest.Mock).mockResolvedValue({ n: 1 });
+
+      const disabled = await userResolver.Mutation.disableUser(null, { userId: otherId }, ctx);
+
+      expect(disabled.accountStatus).toBe('disabled');
+      expect(ctx.prisma.$runCommandRaw).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({
-            id: otherId,
-            accountStatus: { not: 'deletion_in_progress' },
-          }),
-          data: { accountStatus: 'disabled' },
+          updates: [
+            expect.objectContaining({
+              q: expect.objectContaining({ accountStatus: { $ne: 'deletion_in_progress' } }),
+            }),
+          ],
         })
       );
     });

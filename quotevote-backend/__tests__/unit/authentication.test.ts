@@ -421,11 +421,66 @@ describe('Authentication Utils', () => {
       expect(json).not.toHaveBeenCalledWith(expect.objectContaining({ accountDisabled: true }));
     });
 
-    it('should return 403 if account is pending deletion', async () => {
-      (prisma.user.findFirst as jest.Mock).mockResolvedValue({ accountStatus: 'deletion_in_progress' });
+    it('should return 403 if account is pending deletion and the password matches', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({
+        id: '123',
+        accountStatus: 'deletion_in_progress',
+        password: 'hash',
+      });
       await auth.login({ body: { username: 'bot', password: 'p' } } as Request, res as Response);
       expect(status).toHaveBeenCalledWith(403);
-      expect(json).toHaveBeenCalledWith(expect.objectContaining({ accountDisabled: true }));
+      expect(json).toHaveBeenCalledWith({
+        message: 'This account is not available for sign-in.',
+        accountDisabled: true,
+      });
+    });
+
+    it('should return 403 if account is suspended and the password matches', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({
+        id: '123',
+        accountStatus: 'suspended',
+        password: 'hash',
+      });
+      await auth.login({ body: { username: 'bot', password: 'p' } } as Request, res as Response);
+      expect(status).toHaveBeenCalledWith(403);
+      expect(json).toHaveBeenCalledWith({
+        message: 'This account is not available for sign-in.',
+        accountDisabled: true,
+      });
+    });
+
+    it.each(['disabled', 'suspended', 'pending', 'deletion_in_progress'])(
+      'should return 401, and nothing about the account, when the password is wrong for %s',
+      async (accountStatus) => {
+        (bcrypt.compare as jest.Mock).mockResolvedValue(false);
+        (prisma.user.findFirst as jest.Mock).mockResolvedValue({
+          id: '123',
+          accountStatus,
+          password: 'hash',
+        });
+        await auth.login(
+          { body: { username: 'bot', password: 'wrong' } } as Request,
+          res as Response
+        );
+        expect(status).toHaveBeenCalledWith(401);
+        expect(json).toHaveBeenCalledWith({ message: 'Invalid username or password.' });
+        expect(json).not.toHaveBeenCalledWith(expect.objectContaining({ accountDisabled: true }));
+      }
+    );
+
+    it('should let a legacy account with no accountStatus sign in', async () => {
+      (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+      (prisma.user.findFirst as jest.Mock).mockResolvedValue({
+        id: '123',
+        username: 'legacy',
+        email: 'legacy@example.com',
+        password: 'hash',
+      });
+      await auth.login({ body: { username: 'legacy', password: 'p' } } as Request, res as Response);
+      expect(status).not.toHaveBeenCalledWith(403);
+      expect(json).toHaveBeenCalledWith(expect.objectContaining({ accessToken: 'token' }));
     });
 
     it('should return 401 for password mismatch', async () => {

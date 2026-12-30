@@ -218,7 +218,7 @@ export default function BotListTab() {
                             Enable
                           </Button>
                         ) : isDeleting ? (
-                          <span className="text-xs text-muted-foreground">—</span>
+                          <span className="text-xs text-muted-foreground">Account pending deletion</span>
                         ) : (
                           <Button
                             size="sm"

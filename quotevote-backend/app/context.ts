@@ -123,8 +123,7 @@ export async function createHttpContext(
   const tokenUser = token ? await loadUserFromToken(token, prisma) : null;
   // Only active accounts keep an ordinary session; disabled, suspended, pending and
   // deletion_in_progress all count as signed out (#748, #818).
-  const user =
-    tokenUser?.accountStatus && tokenUser.accountStatus !== 'active' ? null : tokenUser;
+  const user = tokenUser?.accountStatus && tokenUser.accountStatus !== 'active' ? null : tokenUser;
 
   // Generate requestId from header or crypto
   const requestId = (req.headers['x-request-id'] as string | undefined) ?? crypto.randomUUID();
