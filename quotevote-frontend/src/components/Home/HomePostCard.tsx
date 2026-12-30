@@ -30,7 +30,8 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
       data-testid={featured ? "home-featured-card" : "home-post-card"}
       data-variant={variant}
       className={cn(
-        "qv-home-card @container relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border-[length:var(--shell-border-w)] px-5 pt-[22px] pb-2.5 sm:px-7",
+        "qv-home-card @container relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border-[length:var(--shell-border-w)] px-5 pb-2.5 sm:px-7",
+        topic ? "pt-2" : "pt-[22px]",
         "border-b-[5px] border-[var(--shell-line)] bg-[var(--shell-surface)]"
       )}
       style={{ borderBottomColor: accent }}
@@ -41,13 +42,11 @@ export function HomePostCard({ post, topic, variant }: HomePostCardProps) {
         style={{ background: `linear-gradient(to top, ${accent}, transparent)` }}
       />
       {topic && (
-        <span className="qv-home-chip absolute top-2 right-4 flex h-6 max-w-[55%] items-center truncate rounded-full bg-[var(--shell-green-soft)] px-2.5 text-[15px] font-medium text-[var(--shell-green)]">
+        <span className="qv-home-chip mb-1 max-w-[55%] self-start truncate rounded-full bg-[var(--shell-green-soft)] px-2.5 text-[15px] leading-6 font-medium text-[var(--shell-green)]">
           #{topic}
         </span>
       )}
-      {/* Wide cards keep the design: one line, beside the topic chip. Narrow cards give the
-          title two lines and move it below the chip. */}
-      <h3 className="m-0! mt-4! line-clamp-2 text-[18px]! leading-[23px]! font-black! tracking-[-0.01em]! text-[var(--shell-ink)] @min-[300px]:mt-0! @min-[300px]:line-clamp-1 @min-[300px]:pr-20">
+      <h3 className="m-0! text-[18px]! leading-[23px]! font-black! tracking-[-0.01em]! text-[var(--shell-ink)] [overflow-wrap:anywhere]">
         <Link href={href} title={post.title} className="text-inherit no-underline hover:underline">
           {post.title}
         </Link>
