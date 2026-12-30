@@ -3,7 +3,7 @@
 **Issue:** [#576 Document and Validate a Verified Account Deletion Runbook](https://github.com/QuoteVote/quotevote-next/issues/576)  
 **Branch:** `issue-576-account-deletion-audit` (PR #983 — merge last)  
 **Baseline reconciled against:** `upstream/main` `620de10a` (2026-12-29)  
-**Last Updated:** 2026-12-30
+**Last Updated:** 2026-12-29
 
 **Status:** In Progress — Stage A deliverables are open PRs under review; D7 wording reconciled to the 2026-12-16 amendment and the 2026-12-25 launch scope update; current state reconciled against `main` (2026-12-29)
 
@@ -37,7 +37,7 @@ The PO approved the Stage A direction with refinements. These directives govern 
 1. **Inventory corrections** — the 2026-11-24 verified count was **24 of 27** user-referencing models (the executive summary previously said 22). Every claim must be labeled: ✅ verified runtime behavior (file:line), 📋 schema-based assumption, or ⚠️ legacy/dead model. *(Historical directive. The count was revised at the #817 revalidation on 2026-12-01 and again on `main` `620de10a`; the current figure is **26 of 29** — see "Model count" under Current Progress.)*
 2. **Out-of-policy items removed** — quotation-notification and dedicated removal-request workflows were intentionally excluded from the approved policy; they are removed from the missing-features lists. *(Historical directive. The 2026-12-25 launch scope update makes the manual email request process the v2.0 workflow, tracked in #819.)*
 3. **Retention analyses required** — TermsAcceptance and VoteLog: document what is retained, why it exists, and its actual legal or financial purpose. Retention decisions follow the analysis and legal review.
-4. **Verified investigations** — backup schedules (not answerable from the repo; infra question), legacy DirectMessage and Roster usage, and UserReputation — especially `conductScore`, given concerns about persistent reputation tracking. *(Historical directive. 2026-12-30: the backup tooling is now in the repo — deployed schedule and storage remain infra questions, O7; `getRoster` is removed and the frontend is on the Buddy/UserBlock APIs, so Roster is down to its legacy rows, O4.)*
+4. **Verified investigations** — backup schedules (not answerable from the repo; infra question), legacy DirectMessage and Roster usage, and UserReputation — especially `conductScore`, given concerns about persistent reputation tracking. *(Historical directive. 2026-12-29: the backup tooling is now in the repo — deployed schedule and storage remain infra questions, O7; `getRoster` is removed and the frontend is on the Buddy/UserBlock APIs, so Roster is down to its legacy rows, O4.)*
 5. **Continue with Deliverables 2 and 3** — with explicit design for partial-deletion failure handling and the timing of moderation-retention windows.
 
 ---
@@ -207,7 +207,7 @@ The PO approved the Stage A direction with refinements. These directives govern 
 
 ### Stage A: Documentation and Audit
 
-The parent issue was split into tracked sub-issues (#817–#822, November 2026). Status per sub-issue as of 2026-12-30:
+The parent issue was split into tracked sub-issues (#817–#822, November 2026). Status per sub-issue as of 2026-12-29:
 
 | Sub-issue | Deliverable | PR | Status | What "done" would mean |
 |---|---|---|---|---|
@@ -218,16 +218,16 @@ The parent issue was split into tracked sub-issues (#817–#822, November 2026).
 | **#821** — Develop Synthetic Account Deletion Verification and QA | 5 — `docs/backend/account-deletion-qa.md` + baseline tests | #972 (open) | **In Progress** | Assignee `sandy4242`. The PR was approved on 2026-12-25 and CI is green, but it is **not merged** and #821 is open |
 | **#822** — Assess Privacy Notice Readiness for Account Deletion | 6 — `05-privacy-notice-readiness.md` | #989 (open, draft) | **In Progress** | Assessment not accepted or merged. It is being reframed from publication gates to corrections of the **live** notice (#970 published the Privacy Notice and Terms on 2026-12-24) |
 
-**Model count (reconciled 2026-12-30 against `main` `620de10a`):** the Prisma schema has **29 models** and **26** of them reference users (`PolicyNoticeSend` / `policy_notice_sends` was added by #977). Of the 26, **21 are runtime-active or operator-written and 5 are legacy** with no runtime write path (VoteLog, DirectMessage, Roster, UserReputation, Collection). `Content`, `Creator` and `Domain` have no user reference. The "24 of 27" (2026-11-24) and "25 of 28" (2026-12-01) figures in older text are superseded; `01-data-inventory.md` still carries 25 of 28 until #984 merges.
+**Model count (reconciled 2026-12-29 against `main` `620de10a`):** the Prisma schema has **29 models** and **26** of them reference users (`PolicyNoticeSend` / `policy_notice_sends` was added by #977). Of the 26, **21 are runtime-active or operator-written and 5 are legacy** with no runtime write path (VoteLog, DirectMessage, Roster, UserReputation, Collection). `Content`, `Creator` and `Domain` have no user reference. The "24 of 27" (2026-11-24) and "25 of 28" (2026-12-01) figures in older text are superseded; `01-data-inventory.md` still carries 25 of 28 until #984 merges.
 
-**Current state on `main` (verified 2026-12-30, `620de10a`):**
+**Current state on `main` (verified 2026-12-29, `620de10a`):**
 - **Legal copy is live:** `/privacy` and `/terms` are published (#970, `3a65562b`, 2026-12-24; #566 closed as done). The notice tells members to email `admin@quote.vote` for closure or deletion and promises a reply within 30 days (`quotevote-frontend/src/app/privacy/page.tsx:573-582`, `:585-591`).
 - **Manual closure is the v2.0 workflow:** staff close an account with `disableUser`, which sets `accountStatus: 'disabled'` and writes a `user_disabled` `StaffAction` (`userResolver.ts:1288-1323`); since #978 the sign-in reply "This account is closed…" appears only after the password matches (`authentication.ts:272-286`). Nothing on `main` removes profile fields, posts, votes, social edges or other content for a closed account except the #959 reputation/invitation erasure utility.
 - **Deletion of content is not author-only:** `deletePost` lets admins, and moderators on a post someone else reported whose author is not staff, remove a post and logs a `content_removed` `StaffAction` (`postsResolver.ts:56-70,594-617`); `deleteComment`, `deleteQuote` and `deleteVote` allow admins (`commentResolver.ts:182`, `quoteResolver.ts:157`, `voteResolver.ts:496`). `deleteMessage` remains author-only (`chatResolver.ts:441`).
 - **Backups are in the repo:** #870 shipped `scripts/db-backup.ts`, `scripts/db-restore.ts`, `scripts/backup-job.sh`, `Dockerfile.backup` and `app/data/utils/databaseBackup.ts`; encrypted archives are pruned after `BACKUP_KEEP_DAYS` (14 by default, `databaseBackup.ts:58-72`). The deployed schedule, effective keep period, archive storage location and restore tests are ops facts the repo cannot answer (O7).
 - **Security/privacy findings from the audit — #851 to #855 are all closed:** #851 `getRoster` email exposure (`getRoster` removed by #900), #852 public post-chat read receipts (#876 made them private, #943 stopped recording them; older `readBy` rows stay until `pnpm chat:clear-public-reads` is run), #853 presence/Invisible (#871, commit `046ceafe`, hides an Invisible member's activity times from others), #854 recipient addresses in logs (#858), #855 bookmark visibility (#872, viewer-only). Open issues: **#616** (moderator and invite-approver roles; the `StaffAction` audit log) and **#944** (wire reputation/invitation erasure into account deletion; the utility itself shipped in #959).
 
-**Process rule (added 2026-12-04, from the #817 review):** every deliverable branch merges current `main` **before** verification — findings must describe the tree the review will check against, not the tree the branch started from. *(2026-12-30: none of the seven PRs #983–#989 carries current `main`; #983 is based on `620de10a` (2026-12-29) and was verified against it, but the deliverable PRs still pin older baselines — 2026-12-01 for #984, `0ae2d2df` for #985, `f2264343` for #987–#989 — and owe a rebase. The accounts in this section were checked against `620de10a` in this worktree; they are source statements, not proof of what is deployed.)*
+**Process rule (added 2026-12-04, from the #817 review):** every deliverable branch merges current `main` **before** verification — findings must describe the tree the review will check against, not the tree the branch started from. *(2026-12-29: all seven PRs #983–#989 were rebased onto `main` `620de10a` and each document re-verified against it, so every deliverable now describes the tree this review will check against rather than the tree its branch started from. The accounts in this section were checked against `620de10a`; they are source statements, not proof of what is deployed.)*
 
 ### Stage B: Implementation
 - [ ] Phase 1: Database Schema Changes
@@ -261,23 +261,23 @@ The parent issue was split into tracked sub-issues (#817–#822, November 2026).
 
 | Document | Purpose | PR | Status |
 |----------|---------|-----|--------|
-| [00-executive-summary.md](00-executive-summary.md) | PO-facing summary | #983 (this PR) | ⏳ Draft — reconciled 2026-12-30 to the 2026-12-25 launch scope update and `main` `620de10a`; under review |
+| [00-executive-summary.md](00-executive-summary.md) | PO-facing summary | #983 (this PR) | ⏳ Draft — reconciled 2026-12-29 to the 2026-12-25 launch scope update and `main` `620de10a`; under review |
 | `01-data-inventory.md` — [read in PR #984](https://github.com/QuoteVote/quotevote-next/pull/984) ([path after merge](01-data-inventory.md)) | Deliverable 1 — technical deep-dive | #984 (open, draft) | ⏳ **In Progress** — reconciled inventory, not merged; #817 closed 2026-12-02 against the earlier text |
 | `02-authorization-security-assessment.md` — [read in PR #985](https://github.com/QuoteVote/quotevote-next/pull/985) ([path after merge](02-authorization-security-assessment.md)) | Deliverable 2 — D2 security assessment | #985 (open, draft) | ⏳ **In Progress** — under review; #818 not accepted or implemented |
 | `03-deletion-state-machine.md` — [read in PR #987](https://github.com/QuoteVote/quotevote-next/pull/987) ([path after merge](03-deletion-state-machine.md)) | Deliverable 3 — deletion state machine/runbook | #987 (open, draft) | ⏳ **In Progress** — under review; #819 not accepted or implemented |
 | `04-data-retention-privacy-compliance.md` — [read in PR #988](https://github.com/QuoteVote/quotevote-next/pull/988) ([path after merge](04-data-retention-privacy-compliance.md)) | Deliverable 4 — retention and GDPR analysis | #988 (open, draft) | ⏳ **In Progress** — under review; #820 not accepted or implemented; quarantine out of scope |
 | `05-privacy-notice-readiness.md` — [read in PR #989](https://github.com/QuoteVote/quotevote-next/pull/989) ([path after merge](05-privacy-notice-readiness.md)) | Deliverable 6 — Privacy Notice readiness assessment | #989 (open, draft) | ⏳ **In Progress** — under review; #822 not accepted or implemented; assessed against the live notice |
 | `docs/backend/account-deletion-qa.md` — [read in PR #972](https://github.com/QuoteVote/quotevote-next/pull/972) | Deliverable 5 — synthetic fixtures and QA plan (#821) | #972 (open, approved) | ⏳ **In Progress** — approved 2026-12-25, not merged; lives outside this folder |
-| [founder-decision-requests.md](founder-decision-requests.md) | Consolidated O1–O7 decision packet for founder/legal/infra | #983 (this PR) | ⏳ Updated 2026-12-30 — O6 policy anchor resolved by the 2026-12-16 amendment and narrowed by the 2026-12-25 launch scope update; O1–O5 and O7 open |
+| [founder-decision-requests.md](founder-decision-requests.md) | Consolidated O1–O7 decision packet for founder/legal/infra | #983 (this PR) | ⏳ Updated 2026-12-29 — O6 policy anchor resolved by the 2026-12-16 amendment and narrowed by the 2026-12-25 launch scope update; O1–O5 and O7 open |
 | [stage-a-roadmap.md](stage-a-roadmap.md) | Stage A checklist | #983 (this PR) | ⏳ Tracking — Deliverables 1–4 and 6 in open PRs; 5 approved but unmerged |
 | [stage-b-roadmap.md](stage-b-roadmap.md) | Stage B checklist | #983 (this PR) | ⏳ Not started — D7 criteria aligned to the 2026-12-25 launch scope update; quarantine out of scope |
 | [stage-c-roadmap.md](stage-c-roadmap.md) | Stage C checklist | #983 (this PR) | ⏳ Not started — D7 test criteria aligned to the 2026-12-25 launch scope update; quarantine out of scope |
 | [stage-d-roadmap.md](stage-d-roadmap.md) | Stage D checklist | #983 (this PR) | ⏳ Not started — D7 operations criteria aligned to the 2026-12-25 launch scope update; quarantine out of scope |
-| [README.md](README.md) | This document | #983 (this PR) | ✅ Working roadmap — statuses, counts and scope reconciled 2026-12-30 |
+| [README.md](README.md) | This document | #983 (this PR) | ✅ Working roadmap — statuses, counts and scope reconciled 2026-12-29 |
 
 **Merge order:** #983 **merges last**. The folder paths for `01`–`05` resolve on `main` only once #984, #985, #987, #988 and #989 have merged. Until then the primary links above point at each PR, and the "path after merge" links are the targets inside the repository (the same rule applies to the paths listed in `00-executive-summary.md`).
 
-**Branch layout (split on 2026-12-24; verified 2026-12-30 by listing `docs/issue-576-account-deletion/` on each branch):** this umbrella branch carries only the shared/umbrella docs in the table above. Deliverables 1–4 and 6 live one file each on their own per-issue branch of the fork, based on `upstream/main`, so reviewers should read each document through its PR (or check out the corresponding branch):
+**Branch layout (split on 2026-12-24; verified 2026-12-29 by listing `docs/issue-576-account-deletion/` on each branch):** this umbrella branch carries only the shared/umbrella docs in the table above. Deliverables 1–4 and 6 live one file each on their own per-issue branch of the fork, based on `upstream/main`, so reviewers should read each document through its PR (or check out the corresponding branch):
 
 | Deliverable | File | Issue branch | Pull request |
 |---|---|---|---|

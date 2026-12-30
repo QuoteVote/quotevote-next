@@ -3,7 +3,7 @@
 **Issue:** [#576 Document and Validate a Verified Account Deletion Runbook](https://github.com/QuoteVote/quotevote-next/issues/576)
 **Branch:** `issue-576-account-deletion-audit` (PR #983)
 **Issued:** 2026-11-24
-**Updated:** 2026-12-30 — reconciled against the 2026-12-25 launch scope update on #576 and against `upstream/main` `620de10a` (2026-12-29): O4 reduced to the legacy `rosters` rows, O7 reduced to deployed backup facts, O6 wording aligned to the launch scope update, follow-up candidates started from the D8 ledger. (Previous update 2026-12-24: 2026-12-16 D7 amendment recorded.)
+**Updated:** 2026-12-29 — reconciled against the 2026-12-25 launch scope update on #576 and against `upstream/main` `620de10a` (2026-12-29): O4 reduced to the legacy `rosters` rows, O7 reduced to deployed backup facts, O6 wording aligned to the launch scope update, follow-up candidates started from the D8 ledger. (Previous update 2026-12-24: 2026-12-16 D7 amendment recorded.)
 **Purpose:** Consolidated decision packet for the founder (and, where marked, legal review). These decisions feed review of Stage A Deliverables 4–6 and finalization of the state machine. Each request lists what was **verified in the repository** (with evidence), the options, our recommendation, and what the answer unblocks.
 
 **Scope reminder (per PO, 2026-11-24):** #576 stays documentation, architectural audit, and verification plan. Nothing here authorizes production mutation or implementation; answers feed the document set and the follow-up issues filed after Stage A review. Because this repository is public, answers that involve production facts (who operates, where things are stored, what is deployed) are tracked privately and only the outcome is recorded here.
@@ -21,10 +21,10 @@ Reply per decision ID (O1–O7), or tick the option inline — **O1, O2, O3, O4,
 | O1 | TermsAcceptance retention basis | Legal | Ledger row 18; receipt copy; Deliverable 4 |
 | O2 | VoteLog retention basis | Legal | Ledger row 19 |
 | O3 | User record: tombstone vs. hard delete | Founder + Stage B schema design | Ledger rows 2, 7–10, 24 |
-| O4 | Legacy `rosters` rows: drop or keep — **reduced 2026-12-30; the UI, `getRoster` and the #582 questions are settled on `main`** | Founder (+ infra for a one-time row count) | Ledger row 5 |
+| O4 | Legacy `rosters` rows: drop or keep — **reduced 2026-12-29; the UI, `getRoster` and the #582 questions are settled on `main`** | Founder (+ infra for a one-time row count) | Ledger row 5 |
 | O5 | UserReputation / `conductScore` | Founder | Ledger row 17; D3 tombstone content; Stage B scope |
 | O6 | D7 windows — **no founder input needed**: policy anchor resolved by the 2026-12-16 amendment, scope narrowed by the 2026-12-25 launch scope update (recorded below) | — | No policy question remains; the limits are design criteria until enforceable and verified, and Stage B implementation/legal gates remain open (see O6) |
-| O7 | Deployed backup facts — **reduced 2026-12-30: the tooling shipped in #870; the schedule, keep period, storage location and restore tests are facts only the founder/infra can supply** (deletion-replay principle approved by the essay) | Founder/infra | Receipt copy; Deliverable 4; restored-backup replay requirement |
+| O7 | Deployed backup facts — **reduced 2026-12-29: the tooling shipped in #870; the schedule, keep period, storage location and restore tests are facts only the founder/infra can supply** (deletion-replay principle approved by the essay) | Founder/infra | Receipt copy; Deliverable 4; restored-backup replay requirement |
 
 **Essay cross-check (2026-11-25) and D7 supersession (2026-12-16):** this packet was validated paragraph-by-paragraph against the founder's approved essay (*What the Room Remembers*, first draft with Otavio review, 11/03/26). Anything the essay settles is recorded, not re-asked. O6 is the notable case: an earlier draft asked the founder to choose D7 anchors and recommended options that contradicted the approved policy, so that ask was withdrawn. The founder then **amended D7 on 2026-12-16** and added a **launch scope update on 2026-12-25** (top of #576): the amendment's timing is controlling but its reach is narrowed by the update — v2.0 uses the manual email process, the 14/30-day limits cover only credible reports of serious misconduct or safety issues and are design criteria until enforceable and verified, and member-deleted-content quarantine is out of release and current implementation scope. The amendment supersedes the earlier O6 timing, timezone/holiday and completion-anchor wording recorded in older versions of this packet (kept only as labelled historical context in O6 below); the update supersedes the packet's earlier "any unresolved report" trigger and its "conditionally approved" quarantine wording. The essay's broader principles remain context, but #576 including its amendments and updates is canonical.
 
@@ -50,7 +50,7 @@ Reply per decision ID (O1–O7), or tick the option inline — **O1, O2, O3, O4,
 
 ## O2 — VoteLog Retention (Legal Review)
 
-**Verified (⚠️ legacy, repo-wide check 2026-11-24; re-checked on `main` `620de10a` 2026-12-30):** `votelogs` is **never written by the current backend** — no resolver, service, GraphQL type, or frontend usage reads or writes it; the Mongoose model is referenced only by CRUD test scripts. All existing rows are pre-migration legacy data from the old token economy (per-vote audit log with token costs). Whether production still holds any rows is an infra fact the repo cannot show.
+**Verified (⚠️ legacy, repo-wide check 2026-11-24; re-checked on `main` `620de10a` 2026-12-29):** `votelogs` is **never written by the current backend** — no resolver, service, GraphQL type, or frontend usage reads or writes it; the Mongoose model is referenced only by CRUD test scripts. All existing rows are pre-migration legacy data from the old token economy (per-vote audit log with token costs). Whether production still holds any rows is an infra fact the repo cannot show.
 
 **Actual legal/financial purpose:** **weak.** The token economy is not a real currency; no current financial system touches these records; no terms or policy references them as financial records. Calling VoteLog a "financial record" is not supportable today.
 
@@ -80,9 +80,9 @@ Reply per decision ID (O1–O7), or tick the option inline — **O1, O2, O3, O4,
 
 ---
 
-## O4 — Legacy `rosters` Rows: Drop or Keep (Founder) — reduced 2026-12-30
+## O4 — Legacy `rosters` Rows: Drop or Keep (Founder) — reduced 2026-12-29
 
-**Verified on `main` `620de10a` (2026-12-30):** the retirement this request was written to sequence has already happened.
+**Verified on `main` `620de10a` (2026-12-29):** the retirement this request was written to sequence has already happened.
 
 - ✅ **The frontend no longer reads or writes rosters.** PR [#582](https://github.com/QuoteVote/quotevote-next/pull/582) merged on 2026-11-09; the frontend uses the Buddy and UserBlock APIs (`GET_BUDDY_LIST`, `declineBuddy`, `removeBuddy`, block mutations in `quotevote-frontend/src/graphql/`). The "broken buddy-mutation contract" no longer exists.
 - ✅ **`getRoster` was removed** by [#900](https://github.com/QuoteVote/quotevote-next/pull/900) (`cc0e2b66`, #851 closed). No roster query remains in the frontend or in the GraphQL API, and no resolver reads the collection at runtime. The earlier note that `User.rosters` and `Tag.rosters` were dropped at schema build (#842) still holds; only the `Roster` and `DeletedRoster` type definitions and a `RosterInput` input are still declared in the schema types, unused.
@@ -101,7 +101,7 @@ Reply per decision ID (O1–O7), or tick the option inline — **O1, O2, O3, O4,
 
 ## O5 — UserReputation / `conductScore` (Founder)
 
-**Verified (2026-11-24; re-checked on `main` `620de10a` 2026-12-30):** `UserReputation` is **never written by the current backend** (writes exist only in tests/scripts). Stored legacy rows are read raw (`app/data/resolvers/utils/reputation.ts:422-434`); when no row exists, a score is **computed on the fly and not saved** (`reputation.ts:435`), then exposed publicly on profiles via the `User.reputation` field resolver (`userResolver.ts:1357-1366`). `conductScore` is a 0–500 behavioral score (neutral 300; up to +100 for vote ratio, +50 posts, +50 comments; `reputation.ts:223-240`), weighted at **40% of `overallScore`** (invite network 40%, activity 20%; `reputation.ts:92,111-115`) — derived entirely from public activity, not reports. The `getUserReputation` query is a dead declaration (SDL only, no resolver). **New since this request was written:** #959 (from #944, merged 2026-12-21) added an operator utility, `pnpm users:erase-reputation <accountId>`, that erases one closed account's stored reputation, embedded `User.reputation` and its invitation links (`scripts/erase-account-reputation.ts`, `app/data/utils/reputationErasure.ts`; dry run unless `--write`). It removes stored data only; the on-the-fly score on profiles is unaffected, and wiring the utility into an account-deletion job is still open (#944).
+**Verified (2026-11-24; re-checked on `main` `620de10a` 2026-12-29):** `UserReputation` is **never written by the current backend** (writes exist only in tests/scripts). Stored legacy rows are read raw (`app/data/resolvers/utils/reputation.ts:422-434`); when no row exists, a score is **computed on the fly and not saved** (`reputation.ts:435`), then exposed publicly on profiles via the `User.reputation` field resolver (`userResolver.ts:1357-1366`). `conductScore` is a 0–500 behavioral score (neutral 300; up to +100 for vote ratio, +50 posts, +50 comments; `reputation.ts:223-240`), weighted at **40% of `overallScore`** (invite network 40%, activity 20%; `reputation.ts:92,111-115`) — derived entirely from public activity, not reports. The `getUserReputation` query is a dead declaration (SDL only, no resolver). **New since this request was written:** #959 (from #944, merged 2026-12-21) added an operator utility, `pnpm users:erase-reputation <accountId>`, that erases one closed account's stored reputation, embedded `User.reputation` and its invitation links (`scripts/erase-account-reputation.ts`, `app/data/utils/reputationErasure.ts`; dry run unless `--write`). It removes stored data only; the on-the-fly score on profiles is unaffected, and wiring the utility into an account-deletion job is still open (#944).
 
 **The persistent-reputation concern (per PO, 2026-11-24):** removing stored rows alone does **not** stop reputation scoring — the on-the-fly path keeps the concept alive for every account, deleted or not. This is per-user profiling reduced to a number and publicly displayed.
 
@@ -135,9 +135,9 @@ Under the 2026-12-16 amendment, as narrowed on 2026-12-25:
 
 ---
 
-## O7 — Deployed Backup Facts and Deletion-Replay Policy (Founder/Infra) — reduced 2026-12-30
+## O7 — Deployed Backup Facts and Deletion-Replay Policy (Founder/Infra) — reduced 2026-12-29
 
-**Verified on `main` `620de10a` (2026-12-30) — the tooling is in the repository:**
+**Verified on `main` `620de10a` (2026-12-29) — the tooling is in the repository:**
 
 - ✅ **#870 shipped backup and restore.** `pnpm db:backup` (`scripts/db-backup.ts`) takes a full-database `mongodump --archive --gzip` dump, optionally encrypts it with AES-256-GCM when `BACKUP_PASSPHRASE` is set, writes a checksum and a count/index report, and prunes this database's older backups after `--keep-days`. `pnpm db:restore` (`scripts/db-restore.ts`) restores into a separate, empty database only — it refuses the live database, the source database's own name and a non-empty target — then compares collections, counts and indexes with the report taken at backup time. The shared helpers are in `app/data/utils/databaseBackup.ts` (pruning at lines 58-72).
 - ✅ **A scheduled job exists in the repo:** `scripts/backup-job.sh` is the command of `Dockerfile.backup`, a separate one-run image meant to be started by the platform's scheduler. It **requires** `BACKUP_PASSPHRASE` (a scheduled run never writes an unencrypted copy, `backup-job.sh:6-22`), writes to `BACKUP_DIR` (default `/backups`, expected to be storage that outlives the container) and **removes archives older than `BACKUP_KEEP_DAYS`, 14 by default** (`backup-job.sh:10,21`; `Dockerfile.backup:42-43`). Failed runs can email the maintainers in `BACKUP_ALERT_EMAILS` (#954). `docs/deployment.md` ("Backups and restore", "Scheduled backups") documents the commands and recommends a restore test with `--drop-after` "on a regular schedule". No cron expression or other scheduler definition is committed.
