@@ -425,13 +425,18 @@ export const refresh = async (req: Request, res: Response): Promise<Response | v
     return res.status(400).json({ message: 'Refresh token is required.' });
   }
 
+  let decoded: RefreshTokenPayload;
   try {
-    const decoded = jwt.verify(refreshToken, safeSecret) as RefreshTokenPayload;
+    decoded = jwt.verify(refreshToken, safeSecret) as RefreshTokenPayload;
+  } catch {
+    return res.status(401).json({ message: 'Invalid or expired refresh token.' });
+  }
 
-    if (decoded.type !== REFRESH_TOKEN_TYPE) {
-      return res.status(401).json({ message: 'Invalid refresh token type.' });
-    }
+  if (decoded.type !== REFRESH_TOKEN_TYPE) {
+    return res.status(401).json({ message: 'Invalid refresh token type.' });
+  }
 
+  try {
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
       select: {
@@ -465,9 +470,10 @@ export const refresh = async (req: Request, res: Response): Promise<Response | v
       accessToken,
       refreshToken, // Sending same or could rotate
     });
-  } catch {
-    // Log error if needed, or just suppress
-    return res.status(401).json({ message: 'Invalid or expired refresh token.' });
+  } catch (err: unknown) {
+    const error = err as Error;
+    logger.error('Refresh token lookup failed', { error: error?.message ?? String(err) });
+    return res.status(503).json({ message: 'Service temporarily unavailable.' });
   }
 };
 

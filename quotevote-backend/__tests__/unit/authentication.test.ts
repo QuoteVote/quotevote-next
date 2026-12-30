@@ -6,6 +6,7 @@ import * as jwt from 'jsonwebtoken';
 import * as bcrypt from 'bcryptjs';
 import * as auth from '~/data/utils/authentication';
 import { prisma } from '~/lib/prisma';
+import { logger } from '~/data/utils/logger';
 import { CURRENT_TERMS_VERSION } from '~/data/utils/termsPolicy';
 
 // Mock dependencies
@@ -596,6 +597,48 @@ describe('Authentication Utils', () => {
       });
       await auth.refresh(req as Request, res as Response);
       expect(status).toHaveBeenCalledWith(401);
+    });
+
+    it('should return 401 when refresh token is expired', async () => {
+      req.body = { refreshToken: 'expired' };
+      const err = new Error('jwt expired');
+      err.name = 'TokenExpiredError';
+      (jwt.verify as jest.Mock).mockImplementation(() => {
+        throw err;
+      });
+      await auth.refresh(req as Request, res as Response);
+      expect(status).toHaveBeenCalledWith(401);
+    });
+
+    it('should return 401 when refresh token is malformed', async () => {
+      req.body = { refreshToken: 'malformed' };
+      const err = new Error('jwt malformed');
+      err.name = 'JsonWebTokenError';
+      (jwt.verify as jest.Mock).mockImplementation(() => {
+        throw err;
+      });
+      await auth.refresh(req as Request, res as Response);
+      expect(status).toHaveBeenCalledWith(401);
+    });
+
+    it('should return 503 and log when user lookup fails (#999)', async () => {
+      req.body = { refreshToken: 'valid_refresh' };
+      (jwt.verify as jest.Mock).mockReturnValue({
+        userId: '123',
+        type: 'refresh',
+        pwd: auth.passwordFingerprint('stored-hash'),
+      });
+      (prisma.user.findUnique as jest.Mock).mockRejectedValue(
+        new Error('Database connection refused')
+      );
+
+      await auth.refresh(req as Request, res as Response);
+
+      expect(status).toHaveBeenCalledWith(503);
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining('Refresh'),
+        expect.objectContaining({ error: 'Database connection refused' })
+      );
     });
   });
 
