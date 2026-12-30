@@ -5,7 +5,7 @@
 **Entry Gate:** Stage B complete, feature implemented  
 **Exit Gate:** All tests passing, security/privacy validated, ready for production deployment
 
-**Status (2026-12-24):** Not started — Stage B not started; D7 criteria below follow the 2026-12-16 amendment. Author-deleted public-text quarantine remains **conditionally approved direction only, blocked/DO NOT IMPLEMENT**; no test or implementation may enable quarantine storage before separate gates.
+**Status (2026-12-30):** Not started — Stage B not started; D7 criteria below follow the 2026-12-16 amendment as narrowed by the **2026-12-25 launch scope update** at the top of #576: the 14-day screening window and 30-day ordinary maximum apply, in future incident-evidence design, **only to credible reports of serious misconduct or safety issues**, retaining only the specific reported item and necessary context, with restricted access and removal when review ends, and are **design criteria until they are enforceable and verified**. Any separate quarantine for member-deleted content is **out of release and current implementation scope** (the earlier conditional proposal is historical context only); no test or implementation may create quarantine storage or claim quarantine retention. The other Stage A deliverables are **In Progress** in open PRs (1 #984, 2 #985, 3 #987, 4 #988, 6 #989; none merged). Deliverable 5 (#821) is **In Progress** in PR #972 — approved 2026-12-25, CI green, **not merged** — and its baseline tests already cover several of the items below on `main` (the disabled-account refusal, the #978 sign-in reply and the #959 erasure utility), so "Distinguish executed tests from proposed tests" starts from that suite rather than from nothing. While v2.0 runs the manual email process (2026-12-25 launch scope update), the checks that can be exercised today are those of the manual path documented in #819, not of the self-service flow below.
 
 ---
 
@@ -41,19 +41,22 @@
 - [ ] Test email template rendering (completion receipt)
 - [ ] Test email delivery failure handling
 
-### 1.3 Moderation Evidence Tests (D7, 2026-12-16 amendment)
+### 1.3 Moderation Evidence Tests (D7, 2026-12-16 amendment as narrowed by the 2026-12-25 launch scope update)
+
+> **Scope (2026-12-25 launch scope update, top of #576):** the 14-day screening window and 30-day ordinary maximum apply **only to credible reports of serious misconduct or safety issues** and are **design criteria until they are enforceable and verified**. Member-deleted-content quarantine is **out of release and current implementation scope**, so it has no tests.
 
 - [ ] Test trusted server UTC `authorizedAt` capture at valid deletion authorization
+- [ ] Test that the limits apply only to credible reports of serious misconduct or safety issues (an ordinary unresolved report triggers no hold and no retention)
 - [ ] Test 14-elapsed-day (14 × 24h) preliminary screening calculation from `authorizedAt`
 - [ ] Test 30-elapsed-day (30 × 24h) qualified-evidence maximum from the same `authorizedAt`, inclusive of screening
 - [ ] Test elapsed boundaries day 0/8/14/15/29/30 (no calendar-date/timezone arithmetic)
-- [ ] Test evidence isolation (incident-specific and minimum necessary context only)
-- [ ] Test automatic expiry/purge at the 14-day screening deadline and 30-day qualified deadline, independent of staff action; earlier when purpose ends
+- [ ] Test evidence isolation (specific reported item and necessary context only)
+- [ ] Test restricted access (role-restricted) and its audit trail
+- [ ] Test automatic expiry/purge at the 14-day screening deadline and 30-day qualified deadline, independent of staff action; earlier when review ends
 - [ ] Test reviewer qualification workflow and documented lawful exceptions
 - [ ] Test non-reset on retries, delayed completion, partial failures, late reports, moderator reopening and restore replay
 - [ ] Test late report handling (no revived expired evidence, no renewed automatic screening hold)
-- [ ] Test quarantine fails closed while blocked (no storage/access/claim); no implementation tests may enable quarantine
-- [ ] Conditional future tests (only if quarantine is approved after all gates): item-level 30-elapsed-day limit from trusted content-deletion event, restricted access/audit, overlap using earliest applicable ordinary expiry, restore replay
+- [ ] Test that no member-deleted-content quarantine store, retention, access path or wording exists (out of release and current implementation scope)
 
 ### 1.4 Per-Domain Operation Tests
 
@@ -74,7 +77,8 @@
 - [ ] Test notification cleanup (follow requests, buddy requests)
 - [ ] Test Tag.adminIds/allowedUserIds array cleanup
 - [ ] Test ReservedUsername creation
-- [ ] Test UserReputation deletion
+- [ ] Test UserReputation deletion (stored and embedded score) — the #959 operator utility is the starting point
+- [ ] Test PolicyNoticeSend deletion (the member's `policy_notice_sends` row)
 - [ ] Test Presence deletion
 - [ ] Test Typing deletion
 
@@ -139,6 +143,7 @@
 - [ ] Test confirmAccountDeletion mutation (invalid token)
 - [ ] Test confirmAccountDeletion mutation (replayed token)
 - [ ] Test account deletion queries after completion
+- [ ] Test the manual v2.0 path end to end with a synthetic account and mailbox: request received at `admin@quote.vote` → case logged → ownership confirmed → account closed (`disabled`) → access refused → erasure utility run → reply sent within 30 days stating what was deleted and what remains
 - [ ] Test GraphQL subscriptions blocked for deleted accounts
 
 ### 2.4 Database Integration
@@ -185,6 +190,8 @@
 - [ ] Test no reactivation mechanism exists
 
 ### 3.3 D2 Authorization Tests
+
+*(Baseline already on `main` and covered by PR #972's baseline tests: a `disabled` account is refused at sign-in — with the closed-account reply only after the right password, #978, `authentication.ts:272-286` — on refresh, in the GraphQL context and on subscriptions, #835. The items below concern the self-service flow.)*
 
 - [ ] Test fresh authentication required for deletion request
 - [ ] Test stale session rejected
@@ -260,25 +267,26 @@
 - [ ] Test unwithdrawn aggregate votes unaffected by social edge removal
 - [ ] Test fresh registration never inherits prior relationships
 
-### 3.8 D7 Moderation Tests (2026-12-16 amendment)
+### 3.8 D7 Moderation Tests (D7, 2026-12-16 amendment as narrowed by the 2026-12-25 launch scope update)
 
-- [ ] Test pending reports trigger max 14-elapsed-day preliminary incident-specific screening from valid deletion authorization (`authorizedAt`)
+- [ ] Test that only credible reports of serious misconduct or safety issues enter the preliminary screening and the qualified-evidence limits
+- [ ] Test such pending reports trigger max 14-elapsed-day preliminary incident-specific screening from valid deletion authorization (`authorizedAt`)
 - [ ] Test trusted server UTC `authorizedAt` anchors both D7 clocks (not later verified completion)
 - [ ] Test 14 × 24h elapsed boundary and automatic expiry for unqualified/unreviewed holds
 - [ ] Test qualified evidence max 30 × 24h from the same `authorizedAt`, inclusive of screening
 - [ ] Test ordinary deletion continues in parallel; no account-wide hold
-- [ ] Test evidence isolation (incident-specific only)
+- [ ] Test evidence isolation (specific reported item and necessary context only)
+- [ ] Test access to qualified evidence is restricted and logged
 - [ ] Test unrelated posts/votes/profile excluded
 - [ ] Test reported DM includes message and strictly relevant context
 - [ ] Test qualified holds require authorized review and audit
-- [ ] Test qualified holds expire early when justified purpose ends
+- [ ] Test qualified holds are removed when review ends, subject to any applicable legal requirement
 - [ ] Test qualified holds expire automatically at 30-elapsed-day limit even with moderation backlog
 - [ ] Test retries, delayed completion, partial failures, moderator reopening and backup restore never reset or extend either deadline
 - [ ] Test late report does not restart either clock, revive expired evidence, or authorize a renewed 14-day hold
 - [ ] Test separate documented lawful exception workflow and own expiry/review
 - [ ] Test audit trail for reviewer identity, timestamp, justification
-- [ ] Test quarantine fails closed while blocked (no storage/access/claim/receipt wording)
-- [ ] Conditional future tests only if quarantine approved after gates: item-level 30-elapsed-day TTL from content-deletion event, restricted credible-report-only access, audit log, earliest-expiry overlap, late reports, restoration
+- [ ] Test that no member-deleted-content quarantine exists and no receipt or notice wording claims one (out of release and current implementation scope)
 
 ### 3.9 D8 Fulfillment Tests
 
@@ -296,7 +304,7 @@
 - [ ] Test receipt explains recipient-held DMs
 - [ ] Test receipt explains disassociated aggregate votes
 - [ ] Test receipt explains lawful restricted evidence
-- [ ] Test receipt explains backup/processor limitations
+- [ ] Test receipt explains backup/processor limitations (the live notice already says existing backups may expire on a different schedule from active data)
 - [ ] Test email delivery failure handled independently
 
 ### 3.10 D9 Identifier Tests
@@ -374,13 +382,14 @@
 
 ### 4.4 Data Security
 
-- [ ] Test restricted evidence storage (D7 moderation evidence only; quarantine blocked/not implemented)
+- [ ] Test restricted evidence storage (D7 moderation evidence only; no member-deleted-content quarantine store exists)
 - [ ] Test reviewer access controls and role-restricted qualification
 - [ ] Test audit logging for evidence access/use
-- [ ] Test quarantine attempts fail closed while blocked and no quarantine data exists or is claimed
+- [ ] Test that no member-deleted-content quarantine data exists, is reachable or is claimed anywhere
 - [ ] Test PII exclusion from logs
 - [ ] Test secrets exclusion from logs
 - [ ] Test data export/erasure access paths
+- [ ] Test that the #959 reputation/invitation erasure utility (`pnpm users:erase-reputation`) dry run changes nothing and a write removes only the target account's reputation and invitation links
 - [ ] Test manual identity verification procedures
 - [ ] Test legally authorized representative workflows
 
@@ -441,7 +450,7 @@
 
 ### 5.4 Privacy Notice Accuracy
 
-- [ ] Test Privacy Notice claims match actual behavior
+- [ ] Test that the **published** Privacy Notice at `/privacy` (#970) matches actual behavior — the manual email closure process (email `admin@quote.vote`, verify, close, confirm what was deleted and what remains, reply within 30 days) and its statements on "Deleted member" attribution, direct messages, votes and backups
 - [ ] Test no false promises about anonymization
 - [ ] Test no false promises about universal instantaneous erasure
 - [ ] Test accurate statement of what remains and why
@@ -466,12 +475,13 @@
 ### 6.1 Backup Verification
 
 - [ ] Test backup includes all deletion-related tables
+- [ ] Test that `pnpm db:backup` and `pnpm db:restore` cover the deletion-related collections once they exist (the scripts dump and restore every collection since #870 and #902)
 - [ ] Test backup includes AccountDeletion records
 - [ ] Test backup includes ReservedUsername records
 - [ ] Test backup includes ModerationHold records
 - [ ] Test backup includes audit logs
-- [ ] Document backup retention schedule
-- [ ] Document backup restoration procedures
+- [ ] Document the deployed backup retention schedule (code default `BACKUP_KEEP_DAYS` = 14; deployed value is an infra fact — O7)
+- [ ] Document backup restoration procedures (`pnpm db:restore` exists since #870; whether it has been tested against a production backup is an infra fact — O7)
 
 ### 6.2 Restoration Replay
 
@@ -490,7 +500,7 @@
 - [ ] Test restored 30-elapsed-day qualified limits still enforced from original `authorizedAt` (never reset by restore)
 - [ ] Test restored preliminary screening holds still expire at original 14 × 24h deadline
 - [ ] Test restored records do not revive expired evidence or reset clock on restore
-- [ ] Test quarantine remains blocked/absent after restore (no quarantine store to restore while blocked)
+- [ ] Test that no member-deleted-content quarantine store is created by a restore (out of scope)
 - [ ] Document legal hold handling in backups
 
 **Issue Requirements:**
@@ -566,9 +576,9 @@
 ## 📚 References
 
 - [Issue #576](https://github.com/QuoteVote/quotevote-next/issues/576)
-- Stage A deliverables (data inventory, security assessment, runbook, GDPR analysis, QA plan, privacy readiness)
+- Stage A deliverables, all In Progress in open PRs on 2026-12-30 (1 #984, 2 #985, 3 #987, 4 #988, 5 #972 approved/not merged, 6 #989)
 - Stage B implementation (schema, backend, frontend, infrastructure)
-- Synthetic data fixtures (from Stage A Deliverable 5)
+- Synthetic data fixtures (Stage A Deliverable 5, PR #972 — not merged; its fixtures and baseline tests already run against `main`)
 
 ---
 
@@ -576,6 +586,7 @@
 
 **Dependencies:**
 - Stage B complete
+- For the manual v2.0 process: the #819 launch-day items confirmed by operations (mailbox owner and backup, operator with production access, escalation contact, ownership-verification method, restricted request log), so the published 30-day promise can be exercised and recorded with synthetic accounts
 - Test environment configured
 - Synthetic data fixtures created
 - SendGrid test account configured

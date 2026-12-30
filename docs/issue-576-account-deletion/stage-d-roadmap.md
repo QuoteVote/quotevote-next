@@ -5,7 +5,7 @@
 **Entry Gate:** Stage C complete, all tests passing, security/privacy validated  
 **Exit Gate:** Feature live in production, monitoring active, operations team trained
 
-**Status (2026-12-24):** Not started — Stage A Deliverables 2–4 are drafts under review (#818/#819/#820 not accepted), Deliverable 5 remains with its assignee (#821) and Deliverable 6 (#822) is pending. D7 operations below follow the 2026-12-16 amendment; author-deleted public-text quarantine is **conditionally approved direction only, blocked/DO NOT IMPLEMENT** pending legal/engineering/disclosure/separate production approval.
+**Status (2026-12-30):** Not started — the self-service deployment described below has not begun. Every Stage A deliverable is **In Progress** in an open PR (Deliverable 1 #984, 2 #985, 3 #987, 4 #988, 5 #972 approved but not merged, 6 #989; none merged, none accepted or implemented; #983 merges last). **2026-12-25 launch scope update (top of #576):** v2.0 already handles account closure and eligible deletion requests through the **manual email process** in #566 — the published Privacy Notice at `/privacy` (live since #970 on 2026-12-24) tells members to email `admin@quote.vote` and promises a reply within 30 days — and intake, operator handling and the request log are tracked in #819. That process is running as an operation, not as this Stage D deployment; items in Phase 1.2 on training, escalation and contact information are placeholders for it and are tracked privately. D7 operations below follow the 2026-12-16 amendment as narrowed by that update: the 14-day screening window and 30-day ordinary maximum apply, in future incident-evidence design, **only to credible reports of serious misconduct or safety issues** and are **design criteria until they are enforceable and verified**. Any separate quarantine for member-deleted content is **out of release and current implementation scope**; the earlier conditional proposal is historical context only and does not authorize implementation or changes to live retention. Note also that the Privacy Notice is **already published** (#970) and #566 is closed as done, so "Privacy Notice accurate" items below are about keeping the live copy true, not about publishing it.
 
 ---
 
@@ -16,10 +16,11 @@
 - [ ] Security review complete and approved
 - [ ] Privacy review complete and approved
 - [ ] GDPR compliance verified (or gaps documented and approved by legal)
-- [ ] Privacy Notice accuracy verified (#566 / PR #569)
+- [ ] Privacy Notice accuracy verified against the live page at `/privacy` (#970, published 2026-12-24; #566 closed as done)
 - [ ] Founder/policy approval received for production deployment
 - [ ] Legal approval received (if required)
 - [ ] Responsible operator assigned
+- [ ] Manual v2.0 process operating as described by the published notice (#819): mailbox owner and backup, operator with production access, escalation contact, ownership-verification method, restricted request log, and a reply within 30 days recorded for every request
 - [ ] Operator runbook complete
 - [ ] Troubleshooting guide complete
 - [ ] Escalation procedures documented
@@ -51,13 +52,14 @@
 - [ ] Train operator(s) on legally authorized representative workflows
 - [ ] Train operator(s) on troubleshooting common failures
 - [ ] Train operator(s) on escalation procedures
+- [ ] Confirm the manual v2.0 process roles the published notice depends on (#819): mailbox owner and backup, operator with production access, escalation contact, ownership-verification method, restricted request log location and access
 - [ ] Document operator contact information
 - [ ] Document on-call schedule for deletion-related issues
 
 ### 1.3 Infrastructure Readiness
 
-- [ ] Verify database backups are current
-- [ ] Verify backup restoration procedures tested
+- [ ] Verify database backups are current (backup job tooling exists since #870; deployed schedule, keep period, archive location and restore-test history are infra facts — O7)
+- [ ] Verify backup restoration procedures tested (`pnpm db:restore --drop-after` into a separate empty database exists since #870; whether it has been run against a production backup is an infra fact — O7)
 - [ ] Verify monitoring and alerting configured
 - [ ] Verify logging infrastructure ready
 - [ ] Verify email service (SendGrid) configured for production
@@ -106,8 +108,8 @@
 - [ ] Verify "Deleted member" attribution displays correctly
 - [ ] Verify read-only enforcement works
 - [ ] Verify social graph cleanup works
-- [ ] Verify amended D7 moderation evidence workflow works (14/30 elapsed days from valid deletion authorization; no account-wide hold)
-- [ ] Verify quarantine remains blocked/not implemented unless separately approved after all gates
+- [ ] Verify the D7 moderation evidence workflow works for credible reports of serious misconduct or safety issues (14/30 elapsed days from valid deletion authorization; specific reported item and necessary context; restricted access; removal when review ends; no account-wide hold) and is enforceable and verified
+- [ ] Verify no member-deleted-content quarantine exists (out of release and current implementation scope)
 - [ ] Verify username/email reservation works
 - [ ] Verify monitoring and alerting works
 - [ ] Verify audit logging works
@@ -144,7 +146,7 @@
 - [ ] Verify deployment window confirmed
 - [ ] Verify team notified of deployment
 - [ ] Verify stakeholders notified of deployment
-- [ ] Verify database backup current
+- [ ] Verify database backup current (see Phase 1.3; `pnpm db:backup` and the scheduled job image exist since #870)
 - [ ] Verify rollback plan ready
 - [ ] Verify operator on-call scheduled
 
@@ -267,16 +269,18 @@
 
 ## 📋 Phase 5: Ongoing Operations
 
-### 5.1 Moderation Evidence Management (D7, 2026-12-16 amendment)
+### 5.1 Moderation Evidence Management (D7, 2026-12-16 amendment as narrowed by the 2026-12-25 launch scope update)
 
-- [ ] Review pending moderation evidence/screening holds (daily)
+- [ ] Review pending moderation evidence/screening holds (daily) — only credible reports of serious misconduct or safety issues are in scope
 - [ ] Verify 14-elapsed-day preliminary screening holds expire automatically from trusted `authorizedAt`
 - [ ] Verify qualified holds have authorized review, written justification and audit trail
+- [ ] Verify that only the specific reported item and necessary context is retained
 - [ ] Verify 30-elapsed-day maximum qualified retention inclusive of screening from the same `authorizedAt`
-- [ ] Verify automatic purge at 14/30 limits and earlier when purpose ends
+- [ ] Verify automatic purge at 14/30 limits and earlier removal when review ends
+- [ ] Verify access to qualified evidence is restricted and logged
 - [ ] Verify retries, delayed completion, partial failures, late reports, moderator reopening and restore never reset clocks
 - [ ] Review late reports (no revived expired evidence, no renewed automatic screening hold)
-- [ ] Verify quarantine remains blocked/not implemented and no member-facing or receipt wording claims it
+- [ ] Verify no member-deleted-content quarantine exists and no member-facing or receipt wording claims it (out of release and current implementation scope)
 - [ ] Document moderation evidence management and lawful exceptions
 
 ### 5.2 Username Reservation Management (D9)
@@ -288,15 +292,16 @@
 
 ### 5.3 Backup and Retention Management
 
-- [ ] Verify backups include deletion-related data
-- [ ] Verify backup retention schedule followed
+- [ ] Verify backups include deletion-related data (the scheduled job writes a full-database archive — `mongodump` of every collection — since #870)
+- [ ] Verify a restore has been tested against a production backup (`pnpm db:restore --drop-after`) and record when — infra fact not visible in the repo (O7)
+- [ ] Verify the deployed backup retention schedule is followed (code default `BACKUP_KEEP_DAYS` = 14; deployed value and archive location are infra facts — O7)
 - [ ] Verify restoration replay works
 - [ ] Verify previously completed deletions reapplied after restore
 - [ ] Document backup and retention management
 
 ### 5.4 Privacy and Compliance Management
 
-- [ ] Review Privacy Notice accuracy (quarterly)
+- [ ] Review Privacy Notice accuracy (quarterly) — the notice is published and describes a manual process; each claim in it (email, verify, close, confirm what was deleted and what remains, 30-day reply) must stay true in operation, or the copy must be corrected through founder/counsel approval
 - [ ] Review GDPR compliance (annually or as regulations change)
 - [ ] Review data retention policies (annually)
 - [ ] Review processor obligations (annually)
@@ -314,9 +319,9 @@
 
 **Issue Requirements:**
 - [ ] D7: "Preliminary screening is at most 14 elapsed days (14 × 24h) from valid deletion authorization (`authorizedAt`)"
-- [ ] D7: "Qualified evidence is at most 30 elapsed days (30 × 24h) from the same authorization, inclusive of screening; earlier when purpose ends"
+- [ ] D7: "Qualified evidence is at most 30 elapsed days (30 × 24h) from the same authorization, inclusive of screening; earlier when review ends"
 - [ ] D7: "Automatic expiration is mandatory even when moderation is backlogged; clocks never reset; ordinary deletion continues in parallel"
-- [ ] D7: "Author-deleted public-text quarantine: DO NOT IMPLEMENT while blocked; conditionally approved direction only; if ever approved, item-level max 30 elapsed days from trusted content-deletion event"
+- [ ] D7 (2026-12-25 launch scope update): the 14-day screening window and 30-day ordinary maximum apply only to credible reports of serious misconduct or safety issues; retain only the specific reported item and necessary context, restrict access, remove the evidence when review ends; they are design criteria until enforceable and verified; member-deleted-content quarantine is out of release and current implementation scope
 - [ ] D8: "Separate live-system verified completion from later restricted backup/processor expiration"
 - [ ] D9: "Former usernames are reserved against reuse"
 
@@ -390,8 +395,8 @@
 - [ ] All operators trained
 - [ ] All follow-up issues documented
 - [ ] All approvals received
-- [ ] D7 evidence workflow verified (14/30 elapsed days from valid deletion authorization; no account-wide hold)
-- [ ] Quarantine explicitly blocked/unimplemented unless separately approved after legal/engineering/disclosure/production gates
+- [ ] D7 evidence workflow verified for credible reports of serious misconduct or safety issues (14/30 elapsed days from valid deletion authorization; no account-wide hold; removal when review ends; enforceable and verified)
+- [ ] Member-deleted-content quarantine absent (out of release and current implementation scope)
 - [ ] Issue #576 closed
 - [ ] Feature live in production
 - [ ] Members can delete their accounts
@@ -403,7 +408,7 @@
 - [ ] Troubleshooting guide complete
 - [ ] Escalation procedures documented
 - [ ] Backup and restoration procedures documented
-- [ ] Privacy Notice accurate (#566 / PR #569)
+- [ ] Privacy Notice accurate — the published page at `/privacy` (#970) matches actual behavior
 
 ---
 
@@ -413,8 +418,9 @@
 - [Issue #85: End-to-End Feature Testing](https://github.com/QuoteVote/quotevote-next/issues/85)
 - [Issue #182: Deploy to Staging and Run Smoke Tests](https://github.com/QuoteVote/quotevote-next/issues/182)
 - [Issue #183: Deploy to Production and Monitor Performance](https://github.com/QuoteVote/quotevote-next/issues/183)
-- [Issue #566 / PR #569: Privacy Notice](https://github.com/QuoteVote/quotevote-next/issues/566)
-- Stage A deliverables
+- [Issue #566: Privacy Notice](https://github.com/QuoteVote/quotevote-next/issues/566) — closed as done: published at `/privacy` by PR #970 (merged 2026-12-24); [live page source](https://github.com/QuoteVote/quotevote-next/blob/main/quotevote-frontend/src/app/privacy/page.tsx)
+- [Issue #819: manual intake, operator handling and request log](https://github.com/QuoteVote/quotevote-next/issues/819) — the v2.0 workflow under the 2026-12-25 launch scope update
+- Stage A deliverables (all In Progress in open PRs: 1 #984, 2 #985, 3 #987, 4 #988, 5 #972, 6 #989)
 - Stage B implementation
 - Stage C test results
 
