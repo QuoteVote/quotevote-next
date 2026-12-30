@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useQuery } from "@apollo/client/react";
@@ -13,6 +13,7 @@ import { parseApiDate } from "@/lib/utils/apiDate";
 import { sanitizeUrl } from "@/lib/utils/sanitizeUrl";
 import type { PaginatedPostsListData, Post } from "@/types/post";
 import type {
+  LandingFeedSectionProps,
   LandingPagerProps,
   LandingPopularTagsData,
   LandingPostCardProps,
@@ -289,8 +290,25 @@ function LandingPager({ page, totalPages, total, pageSize, onPage }: LandingPage
 }
 
 /** "Latest quotes": the public posts, newest first, with search, filters, topics and pages. */
+/**
+ * The live public posts on the landing page. A search in the address (`?q=`) is known only in
+ * the browser, so the static page renders the section without one and the browser fills it
+ * in (#87); the heading, search box and placeholders are in the HTML either way.
+ */
 export function LandingFeed() {
+  return (
+    <Suspense fallback={<LandingFeedSection initialSearch="" />}>
+      <LandingFeedFromAddress />
+    </Suspense>
+  );
+}
+
+function LandingFeedFromAddress() {
   const initialSearch = useSearchParams().get("q")?.trim() ?? "";
+  return <LandingFeedSection initialSearch={initialSearch} />;
+}
+
+function LandingFeedSection({ initialSearch }: LandingFeedSectionProps) {
   const [draft, setDraft] = useState(initialSearch);
   const [search, setSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);

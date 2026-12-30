@@ -1,5 +1,11 @@
 import type { DirectorySort } from "@/types/directory";
 
+/** Props of the home page's content (#87). */
+export interface HomeContentProps {
+  /** Served to a visitor without a session (the landing route), so rendered on the server. */
+  visitor: boolean;
+}
+
 /** URL-driven filters of the signed-in home feed. */
 export interface HomeFilters {
   q: string;
