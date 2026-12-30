@@ -3,6 +3,7 @@
  *
  *   setup indexes [--apply]   the indexes the backend needs (report only without --apply)
  *   setup admin               the first administrator; asks, password hidden
+ *   setup grant-admin <name>  admin access for an existing account, by username
  *   setup demo <file.json>    starting tags and posts, posted by the first administrator
  *   setup upgrade [--apply]   database upgrade steps for this release (report only without --apply)
  *
@@ -18,13 +19,18 @@ import {
   formatUniqueIndexResults,
   needsAttention,
 } from '~/data/utils/uniqueIndexes';
-import { createFirstAdmin, parseDemoContent, seedDemoContent } from '~/setup/instanceSetup';
+import {
+  createFirstAdmin,
+  grantAdmin,
+  parseDemoContent,
+  seedDemoContent,
+} from '~/setup/instanceSetup';
 import { formatUpgradeResult, upgradeDatabase } from '~/data/utils/databaseUpgrade';
 import { UPGRADE_STEPS } from '~/data/upgrades/steps';
 import type { UniqueIndexModel } from '~/types/uniqueIndexes';
 
 const USAGE =
-  'usage: setup indexes [--apply] | setup admin | setup demo <file.json> | setup upgrade [--apply]';
+  'usage: setup indexes [--apply] | setup admin | setup grant-admin <username> | setup demo <file.json> | setup upgrade [--apply]';
 
 const runCommand = (command: Record<string, unknown>) =>
   prisma.$runCommandRaw(command as Prisma.InputJsonObject);
@@ -107,6 +113,16 @@ async function admin(): Promise<void> {
   }
 }
 
+async function grantAdminStep(username: string | undefined): Promise<void> {
+  if (!username) throw new Error(USAGE);
+  const result = await grantAdmin(prisma, username);
+  console.log(
+    result === 'granted'
+      ? `Admin access given to "${username.trim().toLowerCase()}". It applies from their next sign-in.`
+      : `"${username.trim().toLowerCase()}" is already an administrator and was left as is.`
+  );
+}
+
 async function demo(file: string | undefined): Promise<void> {
   if (!file) throw new Error(USAGE);
   const content = parseDemoContent(JSON.parse(fs.readFileSync(file, 'utf8')));
@@ -132,6 +148,7 @@ export async function run(argv: string[]): Promise<void> {
   try {
     if (step === 'indexes') await indexes(argv.includes('--apply'));
     else if (step === 'admin') await admin();
+    else if (step === 'grant-admin') await grantAdminStep(arg);
     else if (step === 'demo') await demo(arg);
     else if (step === 'upgrade') await upgrade(argv.includes('--apply'));
     else throw new Error(USAGE);

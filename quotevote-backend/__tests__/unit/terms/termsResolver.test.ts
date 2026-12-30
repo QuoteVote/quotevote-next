@@ -77,7 +77,7 @@ describe('termsStatus (#723)', () => {
       await expect(termsResolver.Query.termsStatus(null, {}, contextWith())).resolves.toEqual({
         currentVersion: CURRENT_TERMS_VERSION,
         requiredVersion: '2026-12-25',
-        effectiveFrom: new Date('2027-01-24T12:00:00Z'),
+        effectiveFrom: new Date('2027-01-30T12:00:00Z'),
         accepted: true,
         noticePending: true,
       });
@@ -112,7 +112,7 @@ describe('termsStatus (#723)', () => {
     const findFirst = (context.prisma.termsAcceptance as unknown as { findFirst: jest.Mock })
       .findFirst;
     findFirst.mockResolvedValue({ id: 'acc' });
-    const policy = { version: CURRENT_TERMS_VERSION, effectiveFrom: new Date('2027-01-24') };
+    const policy = { version: CURRENT_TERMS_VERSION, effectiveFrom: new Date('2027-01-30') };
     await expect(
       termsStatusFor(context, userId, policy, new Date('2026-12-25'))
     ).resolves.toMatchObject({ accepted: true, noticePending: false });
