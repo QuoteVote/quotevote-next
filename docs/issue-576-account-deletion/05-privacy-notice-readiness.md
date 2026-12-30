@@ -3,7 +3,7 @@
 **Issue:** [#822 7.81.6 Assess Privacy Notice Readiness for Account Deletion](https://github.com/QuoteVote/quotevote-next/issues/822)
 **Parent specification:** [#576 Document and Validate a Verified Account Deletion Runbook](https://github.com/QuoteVote/quotevote-next/issues/576) (Stage A deliverable 6)
 **Date:** first pass 2026-12-24; revised 2026-12-29 against `upstream/main` `620de10a`
-**Pinned source baseline:** `[main]` `upstream/main` at `620de10a` (2026-12-29/30). The first pass used `f2264343` (2026-12-23); see Section 3 for what has landed since.
+**Pinned source baseline:** `[main]` `upstream/main` at `620de10a` (2026-12-29). The first pass used `f2264343` (2026-12-23); see Section 3 for what has landed since.
 **Notice assessed:** the **published** Privacy Notice — `quotevote-frontend/src/app/privacy/page.tsx` as it stands on `main` at `620de10a` (898 lines, 19 numbered sections plus an unnumbered preface). It was published by [#970](https://github.com/QuoteVote/quotevote-next/pull/970) (merged 2026-12-24 23:35 UTC as `3a65562b`) with `EFFECTIVE_DATE = "December 25, 2026"` (`:14`).
 **Status:** Stage A analysis of **live legal copy**. The Privacy Notice is already published and linked from the running application. This document changes no code and no legal copy, does not authorize any change to the published text, and makes no claim that the published notice, or the platform, complies with any law. Every wording change it recommends needs founder/counsel approval first.
 
@@ -544,7 +544,7 @@ States below were re-fetched from GitHub on 2026-12-29.
 
 | Evidence | Location / reference | Use in this assessment |
 |---|---|---|
-| Pinned baseline (this revision) | `upstream/main` `620de10a` (2026-12-29/30) | Every `[main]` and `[published]` label |
+| Pinned baseline (this revision) | `upstream/main` `620de10a` (2026-12-29) | Every `[main]` and `[published]` label |
 | Baseline of the first pass | `upstream/main` `f2264343` (2026-12-23); no `privacy/` directory, `terms/page.tsx:8-16` placeholder (`git ls-tree`/`git show f2264343`) | Explains the first pass's framing; superseded |
 | Published Privacy Notice | `quotevote-frontend/src/app/privacy/page.tsx` on `main` `620de10a` (898 lines, 19 numbered sections + unnumbered preface, `EFFECTIVE_DATE` `:14`); published by #970 as `3a65562b` (2026-12-24 23:35 UTC); one wording change since, `:30` by #1000 `6f802c6b`; asserted by `src/__tests__/app/docsAndNotFound.test.tsx:82-108` | All line citations in Sections 5–6 |
 | Published Terms | `quotevote-frontend/src/app/terms/page.tsx` (18 sections; `EFFECTIVE_DATE` `:13`; transition `:29`; eligibility `:71-79`; "Account Closure and Data Requests" `:424-467`; changes/30-day notice `:668-695`) | Parallel live wording that the notice must stay consistent with |
