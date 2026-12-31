@@ -152,6 +152,31 @@ describe('userInviteResolver', () => {
       ).rejects.toThrow(/not approved/);
     });
 
+    it('rejects signup completion for a non-active account', async () => {
+      const ctx = mockContext();
+      const token = signupLink('a@b.com');
+      (ctx.prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: userId,
+        password: null,
+        status: 4,
+        accountStatus: 'deletion_in_progress',
+        email: 'a@b.com',
+      });
+
+      await expect(
+        userInviteResolver.Mutation.completeSignup(
+          null,
+          {
+            token,
+            username: 'newuser',
+            password: 'Password1',
+            acceptedTermsVersion: CURRENT_TERMS_VERSION,
+          },
+          ctx
+        )
+      ).rejects.toThrow(/invalid or the account is unavailable/);
+    });
+
     it('creates user password and TermsAcceptance atomically', async () => {
       const ctx = mockContext();
       const token = signupLink();
@@ -187,7 +212,7 @@ describe('userInviteResolver', () => {
           where: { id: userId },
           data: expect.objectContaining({
             username: 'newuser',
-            accountStatus: 'active',
+            emailVerified: true,
             termsAcceptances: {
               create: expect.objectContaining({
                 termsVersion: CURRENT_TERMS_VERSION,
@@ -196,6 +221,11 @@ describe('userInviteResolver', () => {
             },
           }),
         })
+      );
+      // Completing an already-active/legacy-unset invite must not race deletion by
+      // writing the account back to active.
+      expect((ctx.prisma.user.update as jest.Mock).mock.calls[0][0].data).not.toHaveProperty(
+        'accountStatus'
       );
       expect(result).toMatchObject({ _id: userId, username: 'newuser' });
       // Every link claims its invite once (#704).
