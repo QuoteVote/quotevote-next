@@ -8,6 +8,8 @@ import { GraphQLError } from 'graphql';
 import { userResolver } from '~/data/resolvers/userResolver';
 import { userInviteResolver } from '~/data/resolvers/userInviteResolver';
 import { PUBLIC_USER_SELECT } from '~/data/utils/userPrismaMapper';
+
+const ADMIN_LIST_SELECT = { ...PUBLIC_USER_SELECT, email: true, accountStatus: true };
 import type { GraphQLContext } from '~/types/graphql';
 
 const adminId = '507f1f77bcf86cd799439011';
@@ -45,10 +47,17 @@ describe('legacy user queries (#623)', () => {
       await expectCode(userResolver.Query.users(null, {}, asMember()), 'FORBIDDEN');
     });
 
-    it('returns public fields only, newest first, 50 by default', async () => {
+    it('returns the public fields, email and status, newest first, 50 by default', async () => {
       const ctx = asAdmin();
       (ctx.prisma.user.findMany as jest.Mock).mockResolvedValue([
-        { id: memberId, username: 'bob', name: 'Bob', contributorBadge: true },
+        {
+          id: memberId,
+          username: 'bob',
+          name: 'Bob',
+          email: 'bob@example.test',
+          accountStatus: 'disabled',
+          contributorBadge: true,
+        },
       ]);
 
       const result = await userResolver.Query.users(null, {}, ctx);
@@ -57,12 +66,65 @@ describe('legacy user queries (#623)', () => {
         orderBy: { joined: 'desc' },
         skip: 0,
         take: 50,
-        select: PUBLIC_USER_SELECT,
+        select: ADMIN_LIST_SELECT,
       });
       expect(result[0]).toEqual(
-        expect.objectContaining({ _id: memberId, username: 'bob', contributorBadge: true })
+        expect.objectContaining({
+          _id: memberId,
+          username: 'bob',
+          email: 'bob@example.test',
+          accountStatus: 'disabled',
+          contributorBadge: true,
+        })
       );
       expect(result[0]).not.toHaveProperty('password');
+    });
+
+    it('reads a missing status on a legacy account as active', async () => {
+      const ctx = asAdmin();
+      (ctx.prisma.user.findMany as jest.Mock).mockResolvedValue([
+        { id: memberId, username: 'old', email: 'old@example.test' },
+      ]);
+
+      const [user] = await userResolver.Query.users(null, {}, ctx);
+
+      expect(user.accountStatus).toBe('active');
+    });
+
+    it('searches username, name and email, with the text escaped', async () => {
+      const ctx = asAdmin();
+
+      await userResolver.Query.users(null, { search: '  a.b(  ' }, ctx);
+
+      expect(ctx.prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { username: { contains: 'a\\.b\\(', mode: 'insensitive' } },
+              { name: { contains: 'a\\.b\\(', mode: 'insensitive' } },
+              { email: { contains: 'a\\.b\\(', mode: 'insensitive' } },
+            ],
+          },
+        })
+      );
+    });
+
+    it('lists everyone, closed accounts included, when the search is blank', async () => {
+      const ctx = asAdmin();
+
+      await userResolver.Query.users(null, { search: '   ' }, ctx);
+
+      expect((ctx.prisma.user.findMany as jest.Mock).mock.calls[0][0]).not.toHaveProperty('where');
+    });
+
+    it('refuses a search over 100 characters', async () => {
+      const ctx = asAdmin();
+
+      await expectCode(
+        userResolver.Query.users(null, { search: 'x'.repeat(101) }, ctx),
+        'BAD_USER_INPUT'
+      );
+      expect(ctx.prisma.user.findMany).not.toHaveBeenCalled();
     });
 
     it('caps the page at 100 and ignores negative paging', async () => {

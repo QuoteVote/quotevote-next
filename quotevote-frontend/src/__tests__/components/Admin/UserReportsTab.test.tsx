@@ -17,8 +17,8 @@ const usersMock = {
   result: {
     data: {
       users: [
-        { _id: 'user-1', username: 'gooduser', name: 'Good User', contributorBadge: false },
-        { _id: 'user-2', username: 'baduser', name: 'Bad User', contributorBadge: false },
+        { _id: 'user-1', username: 'gooduser', name: 'Good User', email: 'good@example.test', admin: false, accountStatus: 'active', contributorBadge: false },
+        { _id: 'user-2', username: 'baduser', name: 'Bad User', email: 'bad@example.test', admin: false, accountStatus: 'active', contributorBadge: false },
       ],
     },
   },

@@ -811,11 +811,14 @@ export const GET_MESSAGE_REACTIONS = gql`
  * Used for admin tooltips and user management
  */
 export const GET_USERS = gql`
-  query users($limit: Int, $offset: Int) {
-    users(limit: $limit, offset: $offset) {
+  query users($limit: Int, $offset: Int, $search: String) {
+    users(limit: $limit, offset: $offset, search: $search) {
       _id
       name
       username
+      email
+      admin
+      accountStatus
       contributorBadge
     }
   }
