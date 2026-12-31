@@ -41,8 +41,8 @@ type Query {
   " Posts selected for homepage carousel "
   featuredPosts(offset: Int, limit: Int, searchKey: String, startDateRange: String, endDateRange: String, friendsOnly: Boolean, tagId: String, userId: String, approved: Boolean, deleted: Boolean, interactions: Boolean, sortOrder: String): Posts
 
-  " This will query the list of available users (Admin only) "
-  users(limit: Int, offset: Int): [User]
+  " The list of users, newest first (admin only). search matches part of the username, name or email; closed accounts are included "
+  users(limit: Int, offset: Int, search: String): [User]
 
   " This will query the user "
   user(user_id: String, username: String, creatorId: String): User
