@@ -110,17 +110,24 @@ export function planIndexes(
   return plan;
 }
 
+/** The declared name, or MongoDB's default one: `field_1_other_-1`. */
+export function indexName(index: DeclaredIndex): string {
+  return (
+    index.name ??
+    Object.entries(index.fields)
+      .map(([field, dir]) => `${field}_${dir}`)
+      .join('_')
+  );
+}
+
 /** `collection.field_1_other_-1`, for logs. */
 export function describeIndex(index: DeclaredIndex): string {
-  const key = Object.entries(index.fields)
-    .map(([field, dir]) => `${field}_${dir}`)
-    .join('_');
   const flags = [
     index.unique ? 'unique' : '',
     index.sparse ? 'sparse' : '',
     index.expireAfterSeconds !== undefined ? `ttl ${index.expireAfterSeconds}s` : '',
   ].filter(Boolean);
-  return `${index.collection}.${index.name ?? key}${flags.length ? ` (${flags.join(', ')})` : ''}`;
+  return `${index.collection}.${indexName(index)}${flags.length ? ` (${flags.join(', ')})` : ''}`;
 }
 
 export function describeConflict(conflict: IndexConflict): string {

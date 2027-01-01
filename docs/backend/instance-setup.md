@@ -9,7 +9,7 @@ node dist/app/setup.js <step>      # in the container, from /app
 pnpm setup:instance <step>         # from quotevote-backend, with DATABASE_URL set
 ```
 
-It needs `DATABASE_URL` (and `MONGO_URI` for the index step if it differs), the same ones the backend uses. It prints names and counts only, never passwords or record contents.
+It needs `DATABASE_URL`, the same one the backend uses. It prints names and counts only, never passwords or record contents.
 
 ## 1. Indexes
 

@@ -8,8 +8,8 @@ These run on the staging copy first, then on the live database at a quiet time b
 
 1. **Data check:** `pnpm data:check` (#689), kept as the baseline to compare after a rollback.
 2. **Rooms with an empty member:** `pnpm rooms:audit` (#713). Read-only, counts only.
-3. **Indexes:** `pnpm db:model-indexes` to see what's missing, then `pnpm db:model-indexes --apply` to build it one index at a time and add the typing TTL (#716, #714). It also builds the indexes of the collections only the new backend uses (buddies, blocks, direct messages, Terms acceptances). A second run prints `Nothing to do.`; a conflict stops it before any change. See [model-indexes.md](model-indexes.md).
-4. **Unique indexes:** `pnpm db:unique-indexes`, then `pnpm db:unique-indexes --apply` (#694, #702). It counts records that share a key first and skips that index if there are any, listing them to resolve.
+3. **Unique indexes:** `pnpm db:unique-indexes`, then `pnpm db:unique-indexes --apply` (#694, #702). It counts records that share a key first and skips that index if there are any, listing them to resolve.
+4. **Indexes:** `pnpm db:model-indexes` to see what's missing, then `pnpm db:model-indexes --apply` to build it one index at a time and add the typing TTL (#716, #714). It also builds the indexes of the collections only the new backend uses (buddies, blocks, direct messages, Terms acceptances). A second run prints `Nothing to do.`; a conflict stops it before any change. See [model-indexes.md](model-indexes.md).
 5. **Buddies and blocks:** `pnpm roster:audit` for the expected counts, then `pnpm roster:backfill` as a dry run and `pnpm roster:backfill --apply` (#508). The new backend reads buddies and blocks from `buddyrelationships` and `userblocks`, so without this step existing buddies and blocks don't show after the switch. Run `--apply` once more: it changes nothing and ends with `PASS: every planned row is present`.
 
 ## When to roll back

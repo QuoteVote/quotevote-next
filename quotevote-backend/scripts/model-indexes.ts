@@ -1,8 +1,8 @@
 /// <reference types="node" />
 /**
- * Switch step for #716 and #714: compares the indexes the Mongoose models declare (plus
- * the `@@index`es of the collections only Prisma uses) with the database's, and builds
- * the missing ones on purpose instead of at startup.
+ * Switch step for #716 and #714: compares the indexes listed in
+ * `app/data/utils/prismaOnlyIndexes.ts` with the database's, and builds the missing ones on
+ * purpose instead of at startup.
  *
  *   pnpm db:model-indexes           report only, changes nothing
  *   pnpm db:model-indexes --apply   build missing indexes one at a time, and add the
@@ -12,7 +12,7 @@
  * is reported and stops the run before anything is changed; nothing is ever dropped.
  * Prints collection and index names only, no data.
  */
-import mongoose from 'mongoose';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { applyIndexPlan, describePlan, planDatabaseIndexes } from '~/data/utils/modelIndexRun';
 
 async function main(): Promise<void> {
@@ -20,12 +20,11 @@ async function main(): Promise<void> {
   const uri = process.env.MONGO_URI || process.env.DATABASE_URL;
   if (!uri) throw new Error('Set MONGO_URI or DATABASE_URL');
 
-  // Never let Mongoose build anything on its own while this runs.
-  await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
+  const prisma = new PrismaClient({ datasourceUrl: uri });
+  const run = (command: Record<string, unknown>) =>
+    prisma.$runCommandRaw(command as Prisma.InputJsonObject);
   try {
-    const db = mongoose.connection.db;
-    if (!db) throw new Error('No database connection');
-    const plan = await planDatabaseIndexes(db);
+    const plan = await planDatabaseIndexes(run);
     describePlan(plan).forEach((line) => console.log(line));
 
     if (plan.conflicts.length > 0) {
@@ -41,9 +40,9 @@ async function main(): Promise<void> {
       console.log('Report only. Run with --apply to make these changes.');
       return;
     }
-    await applyIndexPlan(db, plan, (line) => console.log(line));
+    await applyIndexPlan(run, plan, (line) => console.log(line));
   } finally {
-    await mongoose.disconnect();
+    await prisma.$disconnect();
   }
 }
 

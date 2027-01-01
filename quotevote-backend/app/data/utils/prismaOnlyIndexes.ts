@@ -1,9 +1,92 @@
 import type { ModelIndexSource } from '~/types/modelIndexes';
 
 /**
+ * The indexes of the eight collections the live database got from the Mongoose models (#169),
+ * with the same keys, options and order, so an existing database has nothing to build. They
+ * differ from the `@@index` entries in `prisma/schema`. Unnamed ones get MongoDB's default
+ * name, as before. The unique ones have no duplicate check here, so `pnpm db:unique-indexes`
+ * runs first at the switch.
+ */
+export const MODEL_INDEXES: ModelIndexSource[] = [
+  {
+    collection: 'messages',
+    indexes: [
+      [{ messageRoomId: 1, created: -1 }, {}],
+      [{ userId: 1 }, {}],
+    ],
+  },
+  {
+    collection: 'posts',
+    indexes: [
+      [{ title: 'text', text: 'text' }, {}],
+      [{ featuredSlot: 1 }, { unique: true, sparse: true }],
+      [{ featuredSlot: 1, created: -1 }, {}],
+      [{ featuredSlot: 1, pointTimestamp: -1 }, {}],
+      [{ featuredSlot: 1, userId: 1 }, {}],
+      [{ featuredSlot: 1, groupId: 1 }, {}],
+      [{ featuredSlot: 1, deleted: 1 }, {}],
+      [{ featuredSlot: 1, approved: 1 }, {}],
+      [{ userId: 1, featuredSlot: 1 }, {}],
+      [{ groupId: 1, featuredSlot: 1 }, {}],
+    ],
+  },
+  {
+    collection: 'users',
+    indexes: [
+      [{ username: 1 }, { unique: true }],
+      [{ email: 1 }, { unique: true }],
+      [{ accountStatus: 1 }, {}],
+      [{ botReports: -1, lastBotReportDate: -1 }, {}],
+    ],
+  },
+  {
+    // Only the roster migration reads it, but its indexes stay until that has run (#183).
+    collection: 'rosters',
+    indexes: [
+      [{ userId: 1 }, {}],
+      [{ buddyId: 1 }, {}],
+      [{ userId: 1, buddyId: 1 }, { unique: true }],
+      [{ userId: 1, status: 1 }, {}],
+    ],
+  },
+  {
+    collection: 'votes',
+    indexes: [
+      [{ content: 'text' }, {}],
+      [{ postId: 1 }, {}],
+      [{ userId: 1 }, {}],
+      [{ postId: 1, userId: 1 }, {}],
+    ],
+  },
+  {
+    collection: 'messagerooms',
+    indexes: [
+      [{ users: 1, lastActivity: -1 }, {}],
+      [{ postId: 1 }, {}],
+    ],
+  },
+  {
+    collection: 'presences',
+    indexes: [
+      [{ userId: 1 }, { unique: true }],
+      [{ status: 1 }, {}],
+      [{ lastHeartbeat: 1 }, {}],
+    ],
+  },
+  {
+    collection: 'typings',
+    indexes: [
+      [{ messageRoomId: 1 }, {}],
+      [{ messageRoomId: 1, userId: 1 }, { unique: true }],
+      [{ expiresAt: 1 }, { expireAfterSeconds: 0 }],
+    ],
+  },
+];
+
+/**
  * Indexes the Prisma schema declares with `@@index` on collections that have no Mongoose
- * model. `pnpm db:model-indexes` reads the Mongoose models and `pnpm db:unique-indexes`
- * only the unique indexes, so without this list these were never built at the switch.
+ * model. `pnpm db:unique-indexes` builds only the unique indexes, so without this list these
+ * were never built at the switch.
  *
  * Prisma's runtime metadata doesn't include `@@index`, and the deployed backend has no
  * schema files, so they're listed here. `__tests__/unit/utils/prismaOnlyIndexes.test.ts`
@@ -38,12 +121,3 @@ export const PRISMA_ONLY_INDEXES: ModelIndexSource[] = [
     indexes: [[{ blockedUserId: 1 }, { name: 'userblocks_blockedUserId_idx' }]],
   },
 ];
-
-/**
- * The Mongoose models' indexes plus the Prisma-only ones. A collection a Mongoose model
- * already covers keeps only the model's indexes.
- */
-export function withPrismaOnlyIndexes(models: ModelIndexSource[]): ModelIndexSource[] {
-  const covered = new Set(models.map((m) => m.collection));
-  return [...models, ...PRISMA_ONLY_INDEXES.filter((p) => !covered.has(p.collection))];
-}
