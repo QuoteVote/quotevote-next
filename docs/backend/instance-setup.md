@@ -39,7 +39,13 @@ Asks for the email, username, display name and password (hidden, 12 characters o
 - Run again with an admin's username or email, it leaves that admin as is.
 - Any other account with that username or email (a member, an unfinished request) stops it: nothing is overwritten or promoted.
 
-Further administrators and staff roles are given from the app once this one can sign in.
+To make an account that already signed up through the app an administrator too:
+
+```bash
+node dist/app/setup.js grant-admin <username>
+```
+
+The account must have finished signup and be active. Capitals in the username don't matter, an account that is already an admin is left as is, and the access applies from that person's next sign-in. The other staff roles (moderator, invite approver) are given by an admin through the `setUserRoles` mutation.
 
 ## 4. Starting tags and posts (optional)
 
