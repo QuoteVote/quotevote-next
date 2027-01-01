@@ -62,7 +62,7 @@ function makeContext(overrides: {
 
 /**
  * Baseline tests marked "verified gap" (QA-AUTH-01, QA-ID-01, QA-AUTH-07,
- * QA-PUB-02, QA-DM-02) pin today's behavior on `main` (9134452d). Each Stage B
+ * QA-PUB-02, QA-DM-02) pin today's behavior on `main` (26635670). Each Stage B
  * implementation PR that closes one of those gaps is expected to flip the
  * corresponding test rather than treat the failure as a regression. See
  * `docs/backend/account-deletion-qa.md` for the full mapping.
