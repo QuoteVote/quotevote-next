@@ -10,7 +10,7 @@ const PresenceSchema = new Schema<PresenceDocument, PresenceModel>(
     status: {
       type: String,
       enum: STATUS_ENUM,
-      default: 'offline',
+      default: 'invisible',
     },
     statusMessage: { type: String },
     // Survives stale cleanup (which sets status to offline) so refresh can restore
@@ -54,8 +54,8 @@ async function updateHeartbeatImpl(
       {
         $set: { lastHeartbeat: now, lastSeen: now },
         $setOnInsert: {
-          status: 'online',
-          preferredStatus: 'online',
+          status: 'invisible',
+          preferredStatus: 'invisible',
           preferredStatusMessage: '',
         },
       },
@@ -64,12 +64,12 @@ async function updateHeartbeatImpl(
   }
 
   existing.lastHeartbeat = now;
-  existing.lastSeen = now;
+  if (existing.status !== 'invisible' && existing.status !== 'offline') existing.lastSeen = now;
 
   if (existing.status === 'offline') {
     const preferred = existing.preferredStatus;
     const restore =
-      preferred && preferred !== 'offline' ? (preferred as PresenceStatus) : 'online';
+      preferred && preferred !== 'offline' ? (preferred as PresenceStatus) : 'invisible';
     existing.status = restore;
     if (typeof existing.preferredStatusMessage === 'string') {
       existing.statusMessage = existing.preferredStatusMessage;

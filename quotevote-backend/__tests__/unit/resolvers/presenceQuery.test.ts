@@ -113,14 +113,34 @@ describe('heartbeatResolver Query.getPresence', () => {
     expect(ctx.prisma.userBlock.findMany).not.toHaveBeenCalled();
   });
 
-  it('returns offline when the last heartbeat is older than two minutes', async () => {
+  it('keeps the chosen status when the last heartbeat is older than two minutes', async () => {
     const ctx = mockContext({
       presence: presenceRecord({ lastHeartbeat: new Date(now.getTime() - 121_000) }),
     });
 
     await expect(getPresence(ctx)).resolves.toMatchObject({
-      status: 'offline',
-      statusMessage: '',
+      status: 'dnd',
+      statusMessage: 'In a meeting',
+    });
+  });
+
+  it('returns the saved choice after connection cleanup', async () => {
+    const ctx = mockContext({ presence: presenceRecord({
+      status: 'offline', preferredStatus: 'away', preferredStatusMessage: 'Lunch',
+    }) });
+    await expect(getPresence(ctx)).resolves.toMatchObject({ status: 'away', statusMessage: 'Lunch' });
+  });
+
+  it('keeps saved invisible messages private after connection cleanup', async () => {
+    const ctx = mockContext({ presence: presenceRecord({
+      status: 'offline', preferredStatus: 'invisible', preferredStatusMessage: 'Private',
+    }) });
+    await expect(getPresence(ctx)).resolves.toMatchObject({ status: 'offline', statusMessage: '' });
+  });
+
+  it('defaults to invisible for the owner before the first heartbeat', async () => {
+    await expect(getPresence(mockContext({ presence: null }), viewerId)).resolves.toMatchObject({
+      status: 'invisible', statusMessage: '',
     });
   });
 

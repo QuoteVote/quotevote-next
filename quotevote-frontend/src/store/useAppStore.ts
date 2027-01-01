@@ -59,7 +59,7 @@ const initialChatState: ChatState = {
   buddyList: [],
   presenceMap: {},
   typingUsers: {},
-  userStatus: 'online',
+  userStatus: 'invisible',
   userStatusMessage: '',
   statusEditorOpen: false,
 };
@@ -165,6 +165,7 @@ export const useAppStore = create<AppStore>()(
         ...initialUserState,
         loading: false,
       },
+      chat: initialChatState,
       ui: { ...state.ui, pendingQuote: null, notificationsOpen: false },
     })),
 

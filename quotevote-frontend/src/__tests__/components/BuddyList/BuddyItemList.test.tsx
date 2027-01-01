@@ -104,7 +104,7 @@ describe('BuddyItemList', () => {
     });
 
     it.each([
-        [{ status: 'online' }, undefined, 'Online'],
+        [{ status: 'online' }, undefined, 'Available'],
         [{ status: 'away' }, 'Back soon', 'Away · Back soon'],
         [{ status: 'dnd' }, undefined, 'Do Not Disturb'],
         [{ status: 'offline' }, undefined, 'Offline'],

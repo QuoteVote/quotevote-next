@@ -27,6 +27,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
+import { PRESENCE_LABEL, PROFILE_STATUS_DOT, toPresenceStatus } from '@/lib/constants/presence';
 import { cn } from '@/lib/utils';
 import useGuestGuard from '@/hooks/useGuestGuard';
 import { useUserBlock } from '@/hooks/useUserBlock';
@@ -35,19 +36,6 @@ interface ProfileHeaderProps {
   profileUser: ProfileUser;
 }
 
-function getStatusLabel(status: string): string {
-  if (status === 'dnd') return 'Do Not Disturb';
-  if (status === 'invisible') return 'Invisible';
-  if (!status) return 'Online';
-  return status.charAt(0).toUpperCase() + status.slice(1);
-}
-
-const STATUS_DOT: Record<string, string> = {
-  online: '#22c38e',
-  away: '#f6c343',
-  dnd: '#e5484d',
-};
-
 export function ProfileHeader({ profileUser }: ProfileHeaderProps) {
   const router = useRouter();
   const loggedInUser = useAppStore((state) => state.user.data);
@@ -55,8 +43,7 @@ export function ProfileHeader({ profileUser }: ProfileHeaderProps) {
   const loggedInUsername = loggedInUser?.username;
   const setSelectedChatRoom = useAppStore((state) => state.setSelectedChatRoom);
   const setChatOpen = useAppStore((state) => state.setChatOpen);
-  const userStatus = useAppStore((state) => state.chat.userStatus || 'online');
-  const userStatusMessage = useAppStore((state) => state.chat.userStatusMessage || '');
+  const userStatus = useAppStore((state) => state.chat.userStatus || 'invisible');
   const presenceMap = useAppStore((state) => state.chat.presenceMap);
   const loggedInUserIdString = typeof loggedInUserId === 'string' ? loggedInUserId : String(loggedInUserId || '');
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
@@ -172,15 +159,10 @@ export function ProfileHeader({ profileUser }: ProfileHeaderProps) {
   const followersCount = _followersId?.length || 0;
   const followingCount = _followingId?.length || 0;
   // Own status from the status editor; others' from the presence feed.
-  const presence = sameUser
-    ? { status: userStatus, message: userStatusMessage }
-    : (() => {
-        const p = _id ? presenceMap?.[String(_id)] : undefined;
-        return p ? { status: p.status, message: p.statusMessage } : null;
-      })();
-  const showStatus = presence && presence.status && presence.status !== 'invisible' && presence.status !== 'offline';
-  const statusText = presence ? presence.message || getStatusLabel(presence.status) : '';
-  const dot = presence ? STATUS_DOT[presence.status] : undefined;
+  const status = sameUser ? userStatus : presenceMap?.[String(_id)]?.status;
+  const dot = isBlocked ? undefined : PROFILE_STATUS_DOT[toPresenceStatus(status)];
+  const showStatus = Boolean(dot);
+  const statusText = PRESENCE_LABEL[toPresenceStatus(status)];
   const score = profileUser.reputation ? Math.round(profileUser.reputation.overallScore) : null;
 
   const stat =
@@ -208,8 +190,9 @@ export function ProfileHeader({ profileUser }: ProfileHeaderProps) {
             className="size-[78px] lg:size-[98px]"
           />
         </div>
-        {showStatus && dot && (
+        {dot && (
           <span
+            data-testid="profile-availability-dot"
             aria-hidden="true"
             className="absolute right-0.5 bottom-0.5 size-[18px] rounded-full border-[3px] border-[var(--auth-surface)] lg:right-1 lg:bottom-1 lg:size-[22px] lg:border-4"
             style={{ background: dot }}
@@ -280,7 +263,7 @@ export function ProfileHeader({ profileUser }: ProfileHeaderProps) {
             <>
               {' · '}
               <span
-                className={presence?.status === 'online' ? 'text-[#11683d] [.dark_&]:text-[#7fdcb0]' : undefined}
+                className={status === 'online' ? 'text-[#11683d] [.dark_&]:text-[#7fdcb0]' : undefined}
                 title={statusText}
               >
                 {statusText}
