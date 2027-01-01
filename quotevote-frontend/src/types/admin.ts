@@ -121,6 +121,12 @@ export interface AdminUser {
   _id: string
   name?: string
   username: string
+  /** Admin user list only. */
+  email?: string | null
+  /** Admin user list only. */
+  admin?: boolean | null
+  /** Admin user list only. A missing status reads as active. */
+  accountStatus?: 'active' | 'disabled' | 'suspended' | 'pending' | null
   contributorBadge?: boolean
 }
 

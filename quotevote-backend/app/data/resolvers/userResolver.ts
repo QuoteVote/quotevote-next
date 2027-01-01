@@ -131,6 +131,19 @@ const BOT_REPORTED_USERS_MAX_LIMIT = 500;
 /** Admin user list paging, same caps as legacy `getUsers`. */
 const USERS_DEFAULT_LIMIT = 50;
 const USERS_MAX_LIMIT = 100;
+/** Longest search text the admin user list accepts. */
+const USERS_SEARCH_MAX_LENGTH = 100;
+
+/**
+ * What the admin user list returns: the public fields plus the email address and the
+ * account status, so an admin can find the account a request came from and see whether
+ * it is closed. Only admins can read the list.
+ */
+const ADMIN_USER_LIST_SELECT = {
+  ...PUBLIC_USER_SELECT,
+  email: true,
+  accountStatus: true,
+} as const satisfies Prisma.UserSelect;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -479,21 +492,41 @@ export const userResolver = {
 
     users: async (
       _parent: unknown,
-      args: { limit?: number | null; offset?: number | null },
+      args: { limit?: number | null; offset?: number | null; search?: string | null },
       context: GraphQLContext
     ): Promise<Common.User[]> => {
       requireRole(context, 'admin');
 
       const limit = Math.min(Math.max(args.limit ?? USERS_DEFAULT_LIMIT, 1), USERS_MAX_LIMIT);
       const offset = Math.max(args.offset ?? 0, 0);
+      const search = (args.search ?? '').trim();
+      if (search.length > USERS_SEARCH_MAX_LENGTH) {
+        throw new GraphQLError(`Search can be at most ${USERS_SEARCH_MAX_LENGTH} characters`, {
+          extensions: { code: 'BAD_USER_INPUT' },
+        });
+      }
 
-      // Newest first, like legacy. Public fields only, so no password or token
-      // fields leave the server even for admins.
+      // Prisma's `contains` on MongoDB is an unescaped `$regex`, so the text is escaped
+      // first (#880). Closed accounts are included, so they can be found and reopened.
+      const pattern = escapeRegExp(search);
+      const where: Prisma.UserWhereInput | undefined = search
+        ? {
+            OR: [
+              { username: { contains: pattern, mode: 'insensitive' } },
+              { name: { contains: pattern, mode: 'insensitive' } },
+              { email: { contains: pattern, mode: 'insensitive' } },
+            ],
+          }
+        : undefined;
+
+      // Newest first, like legacy. No password or token fields leave the server,
+      // even for admins.
       const users = await context.prisma.user.findMany({
+        ...(where ? { where } : {}),
         orderBy: { joined: 'desc' },
         skip: offset,
         take: limit,
-        select: PUBLIC_USER_SELECT,
+        select: ADMIN_USER_LIST_SELECT,
       });
 
       return users.map((u) => toPublicUser(u as PrismaUserRecord));
