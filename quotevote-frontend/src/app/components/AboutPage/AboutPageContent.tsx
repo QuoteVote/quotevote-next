@@ -376,7 +376,11 @@ export function AboutPageContent() {
             </h2>
             <p className="qv-auth-muted mt-3 mb-0 max-w-[440px] text-base leading-[1.6]! font-semibold">
               Have a question or an idea? Send the Quote.Vote team a message and we’ll reply by
-              email. This won’t sign you up for the newsletter.
+              email. This won’t sign you up for the newsletter. See our{" "}
+              <Link href="/privacy" className="qv-auth-link font-bold">
+                Privacy Notice
+              </Link>
+              .
             </p>
           </div>
           <ContactForm id="about-contact" />

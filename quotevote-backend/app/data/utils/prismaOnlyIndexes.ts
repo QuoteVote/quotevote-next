@@ -128,3 +128,24 @@ export const PRISMA_ONLY_INDEXES: ModelIndexSource[] = [
     indexes: [[{ blockedUserId: 1 }, { name: 'userblocks_blockedUserId_idx' }]],
   },
 ];
+
+/**
+ * Indexes that delete expired records, which `prisma/schema` can't declare. Newsletter
+ * signups nobody confirmed go once their link expires (#945). The filter keeps confirmed
+ * addresses, and unsubscribed ones, which must stay so they are never emailed.
+ */
+export const TTL_INDEXES: ModelIndexSource[] = [
+  {
+    collection: 'newsletter_subscribers',
+    indexes: [
+      [
+        { confirmExpiresAt: 1 },
+        {
+          name: 'newsletter_subscribers_pending_expiry',
+          expireAfterSeconds: 0,
+          partialFilterExpression: { status: 'pending' },
+        },
+      ],
+    ],
+  },
+];

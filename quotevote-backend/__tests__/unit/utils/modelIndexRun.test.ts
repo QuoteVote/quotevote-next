@@ -34,6 +34,30 @@ describe('model index run (#716)', () => {
     expect(plan.conflicts).toEqual([]);
   });
 
+  it('expires only unconfirmed newsletter signups (#945)', async () => {
+    const run = mockRun({});
+    const { missing } = await planDatabaseIndexes(run);
+    const expiring = missing.filter(
+      (i) => i.collection === 'newsletter_subscribers' && i.expireAfterSeconds !== undefined
+    );
+    await applyIndexPlan(
+      run,
+      { missing: expiring, ttl: [], conflicts: [], present: 0, otherText: [] },
+      jest.fn()
+    );
+    expect(run).toHaveBeenLastCalledWith({
+      createIndexes: 'newsletter_subscribers',
+      indexes: [
+        {
+          key: { confirmExpiresAt: 1 },
+          name: 'newsletter_subscribers_pending_expiry',
+          expireAfterSeconds: 0,
+          partialFilterExpression: { status: 'pending' },
+        },
+      ],
+    });
+  });
+
   it('plans against the existing indexes and never lists those of a missing collection', async () => {
     const run = mockRun({
       messages: [

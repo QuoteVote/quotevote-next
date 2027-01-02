@@ -14,6 +14,8 @@ import {
   recordNewsletterOptIn,
   withdrawNewsletterOptIn,
 } from '~/data/utils/newsletter';
+import { applyIndexPlan, planDatabaseIndexes } from '~/data/utils/modelIndexRun';
+import { TTL_INDEXES } from '~/data/utils/prismaOnlyIndexes';
 
 const prisma = new PrismaClient();
 const EMAIL = 'reader@newsletter-945.test';
@@ -114,6 +116,27 @@ it('suppresses a withdrawn address until its owner confirms again', async () => 
   // Unsubscribe links in older emails still work.
   await withdrawNewsletterOptIn(prisma, first.unsubscribeToken);
   expect(await isRecipient()).toBe(false);
+});
+
+it('builds the expiry index once, and it accepts every status', async () => {
+  const name = TTL_INDEXES[0].indexes[0][1].name;
+  const run = (command: Record<string, unknown>) => prisma.$runCommandRaw(command as never);
+  const missing = async () =>
+    (await planDatabaseIndexes(run)).missing.filter((index) => index.name === name);
+  const toBuild = await missing();
+  expect(toBuild).toHaveLength(1);
+  try {
+    await applyIndexPlan(
+      run,
+      { missing: toBuild, ttl: [], conflicts: [], present: 0, otherText: [] },
+      () => undefined
+    );
+    expect(await missing()).toEqual([]);
+    const { conflicts } = await planDatabaseIndexes(run);
+    expect(conflicts.filter((c) => c.declared.name === name)).toEqual([]);
+  } finally {
+    await run({ dropIndexes: 'newsletter_subscribers', index: name });
+  }
 });
 
 it('creates no account or invite', async () => {

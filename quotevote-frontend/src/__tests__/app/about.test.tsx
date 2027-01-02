@@ -1,4 +1,4 @@
-import { render, screen } from "@/__tests__/utils/test-utils";
+import { render, screen, within } from "@/__tests__/utils/test-utils";
 import { AboutPageContent } from "@/app/components/AboutPage/AboutPageContent";
 
 describe("About page", () => {
@@ -57,5 +57,14 @@ describe("About page", () => {
     render(<AboutPageContent />);
     expect(screen.getByRole("form", { name: "Newsletter signup" })).toBeInTheDocument();
     expect(screen.getByRole("form", { name: "Contact us" })).toBeInTheDocument();
+  });
+
+  it("links the Privacy Notice next to the contact form", () => {
+    render(<AboutPageContent />);
+    const contact = screen.getByRole("region", { name: "Contact us" });
+    expect(within(contact).getByRole("link", { name: "Privacy Notice" })).toHaveAttribute(
+      "href",
+      "/privacy"
+    );
   });
 });

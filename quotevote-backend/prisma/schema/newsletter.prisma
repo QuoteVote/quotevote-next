@@ -14,6 +14,7 @@ model NewsletterSubscriber {
   unsubscribedAt   DateTime?
   // SHA-256 of the emailed confirmation token, removed once it is used.
   confirmTokenHash String?
+  // A TTL index on this (TTL_INDEXES, not declared here) deletes `pending` records once it passes.
   confirmExpiresAt DateTime?
   // Random value in unsubscribe links. It never expires, so old emails keep working.
   unsubscribeToken String                       @unique

@@ -123,6 +123,37 @@ describe('subscribeToNewsletter (#945)', () => {
     expect(loggedText()).not.toMatch(/ada@example|token=/);
   });
 
+  it('emails an address once a day and keeps the link it already has', async () => {
+    jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
+    try {
+      const context = createContext();
+      await signUp(context, 'ada@example.com');
+      await expect(signUp(context, 'Ada@example.com')).resolves.toBe(true);
+      jest.advanceTimersByTime(23 * 60 * 60 * 1000);
+      await expect(signUp(context, 'ada@example.com')).resolves.toBe(true);
+      expect(sendMail).toHaveBeenCalledTimes(1);
+      // Recording again would replace the token in the email already sent.
+      expect(context.prisma.newsletterSubscriber.create).toHaveBeenCalledTimes(1);
+
+      jest.advanceTimersByTime(60 * 60 * 1000);
+      await signUp(context, 'ada@example.com');
+      expect(sendMail).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('lets the visitor try again when the email or the record failed', async () => {
+    const context = createContext();
+    sendMail.mockResolvedValueOnce({ success: false, error: 'provider down' });
+    await signUp(context, 'ada@example.com');
+    await new Promise(setImmediate);
+    context.prisma.newsletterSubscriber.findUnique.mockRejectedValueOnce(new Error('down'));
+    await expect(signUp(context, 'ada@example.com')).rejects.toThrow('Something went wrong');
+    await signUp(context, 'ada@example.com');
+    expect(sendMail).toHaveBeenCalledTimes(2);
+  });
+
   it('hides a database error that quotes the address', async () => {
     const context = createContext();
     context.prisma.newsletterSubscriber.findUnique.mockRejectedValue(

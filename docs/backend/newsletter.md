@@ -19,6 +19,8 @@ Records are in `newsletter_subscribers` (`prisma/schema/newsletter.prisma`), wit
 - Signing up answers the same way for every valid address, so it doesn't reveal who is subscribed.
 - An unsubscribed address stays unsubscribed when someone submits it again, until its owner opens a new confirmation link.
 - Confirmation links work once and expire after 7 days. Only a SHA-256 digest of the token is stored.
+- An address gets at most one confirmation email in 24 hours, because anyone can type it in. Signing up again in that time answers the same way but changes nothing, so the link already sent keeps working. That includes someone who unsubscribes and signs up again the same day. A failed send doesn't count.
+- A signup nobody confirms is deleted once its link expires, by a TTL index that `pnpm db:model-indexes --apply` builds (`TTL_INDEXES` in `app/data/utils/prismaOnlyIndexes.ts`). Its unsubscribe link then says it isn't valid, as there is nothing left to unsubscribe. Subscribed and unsubscribed records stay.
 - Opening a link changes nothing. The visitor presses a button, so mail scanners can't confirm or unsubscribe anyone.
 - Tokens come after `#` in links, so they aren't sent in page requests. Open and click tracking is off for these emails.
 
@@ -46,8 +48,8 @@ The form used to call `requestUserAccess`, which stored the address as an access
 
 ## Before deploying
 
-1. The Privacy Notice at `/privacy` (#569) must be live, because the signup form links to it.
-2. Run `pnpm db:unique-indexes --apply` and `pnpm db:model-indexes --apply`. Until the unique index on `email` exists, simultaneous signups can create duplicates.
+1. The Privacy Notice at `/privacy` must describe the newsletter list, because the signup form links to it.
+2. Run `pnpm db:unique-indexes --apply` and `pnpm db:model-indexes --apply`. Until the unique index on `email` exists, simultaneous signups can create duplicates, and until the expiry index exists, unconfirmed signups aren't deleted.
 3. Check that `SENDGRID_SENDER_EMAIL` is a verified sender, and that `CLIENT_URL` is the public site.
 4. Set `TRUST_PROXY`, otherwise only the per-address limits apply.
 
@@ -56,4 +58,5 @@ The form used to call `requestUserAccess`, which stored the address as an access
 - **Provider:** SendGrid receives the subscriber's address, or the contact message and its sender's address. MongoDB stores subscriber records.
 - **Purposes:** sending the newsletters and product updates someone asked for, and answering contact messages.
 - **Independence:** deleting an account doesn't remove a subscription, and unsubscribing doesn't affect an account.
-- **To decide:** how long to keep unconfirmed signups, how long to keep unsubscribed records (they are what stops future sends), and how to handle erasure requests for both. Nothing is deleted automatically today.
+- **Retention:** unconfirmed signups are deleted when their link expires, 7 days after the last confirmation email. Nothing else is deleted automatically.
+- **To decide:** how long to keep unsubscribed records (they are what stops future sends), and how to handle erasure requests.
