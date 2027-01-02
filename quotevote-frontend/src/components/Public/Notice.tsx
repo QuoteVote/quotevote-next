@@ -21,6 +21,12 @@ const CLOCK = (
     <path d="M12 7v5l3 2" />
   </>
 );
+const ENVELOPE = (
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </>
+);
 
 const TONES = {
   yellow: { bg: "var(--pub-tint-yellow)", ink: "#875a0e" },
@@ -136,6 +142,43 @@ const NOTICES: Record<NoticeKind, NoticeDefinition> = {
     tone: "red",
     icon: <path d={LINK_OFF} />,
     actions: [{ label: "Request a new link", href: "/auths/forgot-password" }],
+  },
+  newsletterConfirm: {
+    title: "Confirm your signup",
+    message: "Confirm that you want Quote.Vote newsletters and occasional product updates.",
+    tone: "blue",
+    icon: ENVELOPE,
+    actions: [],
+  },
+  newsletterConfirmed: {
+    title: "You’re subscribed",
+    message: "Thank you! Every email will include a link to unsubscribe.",
+    tone: "green",
+    icon: <path d="m5 12 5 5 9-10" />,
+    strokeWidth: 2.2,
+    actions: [{ label: "Go to Home", href: "/" }],
+  },
+  newsletterUnsubscribe: {
+    title: "Unsubscribe?",
+    message: "You’ll stop receiving Quote.Vote newsletters and product updates.",
+    tone: "yellow",
+    icon: ENVELOPE,
+    actions: [],
+  },
+  newsletterUnsubscribed: {
+    title: "You’re unsubscribed",
+    message: "We won’t send you any more newsletters or product updates.",
+    tone: "green",
+    icon: <path d="m5 12 5 5 9-10" />,
+    strokeWidth: 2.2,
+    actions: [{ label: "Go to Home", href: "/" }],
+  },
+  newsletterLinkIncomplete: {
+    title: "Invalid Link",
+    message: "This link isn’t complete. Open it again from your email.",
+    tone: "red",
+    icon: <path d={LINK_OFF} />,
+    actions: [{ label: "Go to Home", href: "/" }],
   },
 };
 

@@ -63,6 +63,18 @@ export const Mutation = `type Mutation {
   " Send investor email "
   sendInvestorMail(email: String!): JSON
 
+  " Opt in to newsletters and product updates; the address must then confirm by email. True for any valid address. "
+  subscribeToNewsletter(email: String!, consentVersion: String!, source: String!): Boolean!
+
+  " Confirm a newsletter signup with the single-use token from its email "
+  confirmNewsletterSubscription(token: String!): Boolean!
+
+  " Withdraw from newsletters and product updates; no sign-in needed "
+  unsubscribeFromNewsletter(token: String!): Boolean!
+
+  " Email a visitor's message to the Quote.Vote team "
+  sendContactMessage(email: String!, message: String!): Boolean!
+
   " Send password reset link email "
   sendPasswordResetEmail(email: String!): JSON
 

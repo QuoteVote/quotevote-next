@@ -7,7 +7,7 @@ import {
   planIndexes,
   ttlCommand,
 } from '~/data/utils/modelIndexes';
-import { MODEL_INDEXES, PRISMA_ONLY_INDEXES } from '~/data/utils/prismaOnlyIndexes';
+import { MODEL_INDEXES, PRISMA_ONLY_INDEXES, TTL_INDEXES } from '~/data/utils/prismaOnlyIndexes';
 import type { RawCommandRunner } from '~/types/databaseUpgrades';
 import type { ExistingIndex, IndexPlan } from '~/types/modelIndexes';
 
@@ -43,7 +43,7 @@ async function existingIndexes(
 
 /** Compares the declared indexes with the database's. Changes nothing. */
 export async function planDatabaseIndexes(run: RawCommandRunner): Promise<IndexPlan> {
-  const declared = declaredIndexes([...MODEL_INDEXES, ...PRISMA_ONLY_INDEXES]);
+  const declared = declaredIndexes([...MODEL_INDEXES, ...PRISMA_ONLY_INDEXES, ...TTL_INDEXES]);
   const collections = [...new Set(declared.map((d) => d.collection))].sort();
   return planIndexes(declared, await existingIndexes(run, collections));
 }

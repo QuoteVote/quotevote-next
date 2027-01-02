@@ -107,6 +107,13 @@ enum StaffActionKind {
   content_removed
 }
 
+// A newsletter signup (#945). Only `subscribed` may be sent to.
+enum NewsletterSubscriptionStatus {
+  pending
+  subscribed
+  unsubscribed
+}
+
 enum PolicyNoticeSendStatus {
   pending
   sent

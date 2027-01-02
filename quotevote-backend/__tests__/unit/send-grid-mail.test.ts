@@ -60,6 +60,26 @@ describe('send-grid-mail', () => {
     process.env = originalEnv;
   });
 
+  it('sends each body once, in `content` only, and passes Reply-To on (#945)', async () => {
+    (sgMail.send as jest.Mock).mockResolvedValue([{ statusCode: 202 }]);
+    await sendGridEmail({
+      to: 'team@example.com',
+      subject: 'Hello',
+      text: 'plain',
+      html: '<p>html</p>',
+      replyTo: { email: 'visitor@example.com' },
+    });
+    const sent = (sgMail.send as jest.Mock).mock.calls[0][0];
+    expect(sent.content).toEqual([
+      { type: 'text/plain', value: 'plain' },
+      { type: 'text/html', value: '<p>html</p>' },
+    ]);
+    // @sendgrid/mail appends these to `content`, so they must not be set as well.
+    expect(sent).not.toHaveProperty('text');
+    expect(sent).not.toHaveProperty('html');
+    expect(sent.replyTo).toEqual({ email: 'visitor@example.com' });
+  });
+
   describe('SENDGRID_TEMPLATE_IDS', () => {
     it('should export all required template IDs', () => {
       expect(SENDGRID_TEMPLATE_IDS).toHaveProperty('INVITE_REQUEST_RECEIVED_CONFIRMATION');

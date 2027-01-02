@@ -36,7 +36,7 @@ The backend requires `DATABASE_URL`, `MONGO_URI`, and `JWT_SECRET`. Transactiona
 | `CLIENT_URL` | The frontend's address, such as `https://example.org`. CORS allows it, and links in emails (invite approval, password reset) point at it. |
 | `CORS_EXTRA_ORIGINS` | Optional. More site addresses CORS allows, separated by commas, such as `https://beta.example.org`. Use it while the site moves from one address to another; emails still link to `CLIENT_URL`. |
 | `TRUST_PROXY` | Set when the backend runs behind the hosting platform's proxy, usually `1`, so rate limits see each visitor's address instead of the proxy's. |
-| `SENDGRID_API_KEY`, `SENDGRID_SENDER_EMAIL` | Sending email: invites, invite approvals, password resets. |
+| `SENDGRID_API_KEY`, `SENDGRID_SENDER_EMAIL` | Sending email: invites, invite approvals, password resets, newsletter confirmations and the contact form. See [newsletter.md](backend/newsletter.md). |
 | `MONGODB_URI` | Set to the same value as `MONGO_URI` when enabling transactional email. The mail helper validates this alias before sending. |
 | `TO_INVESTOR_EMAIL` | Where the investor contact form is sent. Optional. |
 | `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE` | Error tracking, off unless `SENTRY_DSN` is set. See [error-tracking.md](backend/error-tracking.md). |

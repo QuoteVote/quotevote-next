@@ -34,7 +34,7 @@ import {
   type PrismaUserRecord,
 } from '~/data/utils/userPrismaMapper';
 import { logger } from '~/data/utils/logger';
-import { checkRateLimit } from '~/data/utils/rateLimiter';
+import { badInput, enforceRateLimit, trySend, validEmail } from '~/data/utils/publicForms';
 import { visitorIp } from '~/data/utils/trustProxy';
 import { requireRole } from '~/data/utils/requireRole';
 import { recordStaffAction } from '~/data/utils/staffActions';
@@ -61,9 +61,6 @@ function isObjectId(id: string): boolean {
   return OBJECT_ID_PATTERN.test(id);
 }
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MAX_EMAIL_LENGTH = 254;
-
 /** Invites a member may send per hour. */
 const INVITES_PER_HOUR = 10;
 /** Pending, unexpired invites a member may have at once. */
@@ -78,51 +75,6 @@ const CONTACTS_PER_IP_PER_HOUR = 5;
  */
 const ACCESS_REQUESTS_PER_EMAIL_PER_HOUR = 3;
 const ACCESS_REQUESTS_PER_IP_PER_HOUR = 30;
-const HOUR_MS = 60 * 60 * 1000;
-
-const badInput = (message: string): GraphQLError =>
-  new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
-
-/** Trimmed, lowercased email, or BAD_USER_INPUT when it isn't one. */
-function validEmail(raw: string | null | undefined): string {
-  const email = raw?.trim().toLowerCase() ?? '';
-  if (!email || email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.test(email)) {
-    throw badInput('Please enter a valid email address');
-  }
-  return email;
-}
-
-async function enforceRateLimit(
-  prisma: GraphQLContext['prisma'],
-  key: string,
-  action: string,
-  limit: number
-): Promise<void> {
-  try {
-    await checkRateLimit(prisma, key, action, limit, HOUR_MS);
-  } catch {
-    throw new GraphQLError('Too many requests. Please try again later.', {
-      extensions: { code: 'TOO_MANY_REQUESTS' },
-    });
-  }
-}
-
-/** Sends an email and reports whether it went out. Never throws. */
-async function trySend(
-  label: string,
-  email: Parameters<typeof sendGridEmail>[0]
-): Promise<boolean> {
-  try {
-    const result = await sendGridEmail(email);
-    if (result.success) return true;
-    logger.warn(`${label} email failed`, { error: result.error });
-  } catch (err) {
-    logger.warn(`${label} email error`, {
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
-  return false;
-}
 
 /** Send without failing the mutation when mail is misconfigured in local/dev. */
 async function sendQuietly(

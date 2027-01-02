@@ -8,6 +8,7 @@ import { termsResolver } from './resolvers/termsResolver';
 import { featuredPostsResolver } from './resolvers/featuredPostsResolver';
 import { userResolver } from './resolvers/userResolver';
 import { userInviteResolver } from './resolvers/userInviteResolver';
+import { publicFormsResolver } from './resolvers/publicFormsResolver';
 import { staffResolver } from './resolvers/staffResolver';
 import { tagResolver } from './resolvers/tagResolver';
 import { chatResolver } from './resolvers/chatResolver';
@@ -44,6 +45,7 @@ export const schema = makeExecutableSchema({
     featuredPostsResolver,
     userResolver,
     userInviteResolver,
+    publicFormsResolver,
     staffResolver,
     tagResolver,
     chatResolver,

@@ -1,56 +1,56 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useMutation } from "@apollo/client/react";
-import { REQUEST_USER_ACCESS_MUTATION } from "@/graphql/mutations";
+import { SUBSCRIBE_TO_NEWSLETTER_MUTATION } from "@/graphql/mutations";
+import { NEWSLETTER_CONSENT_VERSION, NEWSLETTER_SOURCE_ABOUT } from "@/lib/constants/publicForms";
+import { publicFormError } from "@/lib/utils/publicFormError";
 import { parseRequestAccessEmail } from "@/lib/validation/requestAccessSchema";
-import {
-  INVITE_ALREADY_SENT_MESSAGE,
-  isInviteAlreadySentError,
-} from "@/lib/utils/inviteAlreadySent";
 import type { NewsletterFormProps } from "@/types/access";
 
 /**
- * "Please be in touch!" email form. There is no separate newsletter list yet, so, as
- * the About page did before, it records the address as an access request.
+ * Newsletter signup (#945). It creates no account or invite. The message after submitting is
+ * the same for every address, so it doesn't reveal who is already subscribed.
  */
 export function NewsletterForm({ id, variant }: NewsletterFormProps) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
-  const [done, setDone] = useState("");
-  const [sending, setSending] = useState(false);
-  const [requestUserAccess] = useMutation(REQUEST_USER_ACCESS_MUTATION);
+  const [done, setDone] = useState(false);
+  const [subscribe, { loading }] = useMutation(SUBSCRIBE_TO_NEWSLETTER_MUTATION);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (loading) return;
     setError("");
-    setDone("");
+    setDone(false);
     const parsed = parseRequestAccessEmail(email);
     if (!parsed.success) {
       setError(parsed.message);
       return;
     }
-    setSending(true);
     try {
-      await requestUserAccess({ variables: { requestUserAccessInput: { email: parsed.email } } });
-      setDone("Thank you — we'll be in touch soon.");
+      await subscribe({
+        variables: {
+          email: parsed.email,
+          consentVersion: NEWSLETTER_CONSENT_VERSION,
+          source: NEWSLETTER_SOURCE_ABOUT,
+        },
+      });
+      setDone(true);
       setEmail("");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "";
-      if (message.includes("Email already exists")) setError("This email is already registered.");
-      else if (isInviteAlreadySentError(err)) setError(INVITE_ALREADY_SENT_MESSAGE);
-      else setError("Failed to submit. Please try again.");
-    } finally {
-      setSending(false);
+      setError(publicFormError(err, "Failed to submit. Please try again."));
     }
   };
 
   const messageId = `${id}-message`;
+  const consentId = `${id}-consent`;
   return (
     <form
       onSubmit={onSubmit}
       noValidate
-      aria-label="Be in touch email form"
+      aria-label="Newsletter signup"
       className="flex flex-col gap-2"
     >
       <div className="flex gap-2">
@@ -65,17 +65,26 @@ export function NewsletterForm({ id, variant }: NewsletterFormProps) {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error || done ? messageId : undefined}
+          aria-describedby={error || done ? `${consentId} ${messageId}` : consentId}
           className="qv-auth-input h-11! min-w-0 flex-1"
         />
         <button
           type="submit"
-          disabled={sending}
+          disabled={loading}
           className={variant === "desktop" ? "qv-auth-btn qv-auth-btn-blue" : "qv-auth-btn"}
         >
           Subscribe
         </button>
       </div>
+      {/* Consent wording: a change needs a new NEWSLETTER_CONSENT_VERSION. */}
+      <p id={consentId} className="qv-auth-muted m-0 text-[12.5px] leading-[1.5]!">
+        By subscribing, you agree to receive future Quote.Vote newsletters and occasional product
+        updates by email. You can unsubscribe at any time. See our{" "}
+        <Link href="/privacy" className="qv-auth-link font-bold">
+          Privacy Notice
+        </Link>
+        .
+      </p>
       {(error || done) && (
         <p
           id={messageId}
@@ -84,7 +93,7 @@ export function NewsletterForm({ id, variant }: NewsletterFormProps) {
             error ? "qv-auth-err m-0" : "m-0 text-[13px] font-semibold text-[var(--pub-green)]"
           }
         >
-          {error || done}
+          {error || "Thank you! Check your inbox for a link to confirm your signup."}
         </p>
       )}
     </form>
