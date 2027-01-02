@@ -17,6 +17,7 @@ import type { UniqueIndexModel } from './types/uniqueIndexes';
 import { buildsIndexesAtStartup, mongooseConnectOptions } from './data/utils/databaseConnection';
 import * as auth from './data/utils/authentication';
 import { parseTrustProxy } from './data/utils/trustProxy';
+import { allowedOrigins } from './data/utils/allowedOrigins';
 import { createSubscriptionServer } from './subscriptions';
 import { flushErrorTracking, reportError, shouldReportHttpError } from '~/lib/errorTracking';
 
@@ -61,7 +62,7 @@ async function startServer() {
 
   app.use(
     cors<cors.CorsRequest>({
-      origin: process.env.CLIENT_URL || 'http://localhost:3000',
+      origin: allowedOrigins(),
       credentials: true,
     })
   );

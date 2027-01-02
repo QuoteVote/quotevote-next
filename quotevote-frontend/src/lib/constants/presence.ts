@@ -1,8 +1,16 @@
 import type { PresenceStatus } from "@/types/chat";
 
+export const PROFILE_STATUS_DOT: Partial<Record<PresenceStatus, string>> = {
+  online: "#22c38e",
+  away: "#f6c343",
+  dnd: "#e5484d",
+};
+
+export const STATUS_MESSAGE_LIMIT = 160;
+
 /** What each presence status is called in the Messages panel. */
 export const PRESENCE_LABEL: Record<PresenceStatus, string> = {
-  online: "Online",
+  online: "Available",
   away: "Away",
   dnd: "Do Not Disturb",
   offline: "Offline",
@@ -11,7 +19,7 @@ export const PRESENCE_LABEL: Record<PresenceStatus, string> = {
 
 /**
  * Presence dot fill and edge (#531). Away is a clear yellow, not the amber that
- * read as a second orange-green next to Online; each dot has a darker edge so
+ * read as a second orange-green next to Available; each dot has a darker edge so
  * it stays visible on white and on the green header.
  */
 export const PRESENCE_DOT_CLASS: Record<PresenceStatus, string> = {
@@ -33,3 +41,6 @@ export const PRESENCE_TEXT_CLASS: Record<PresenceStatus, string> = {
 
 export const toPresenceStatus = (status: string | null | undefined): PresenceStatus =>
   status && status in PRESENCE_LABEL ? (status as PresenceStatus) : "offline";
+
+export const ownStatusLabel = (status: string) =>
+  status === "invisible" ? "Invisible" : PRESENCE_LABEL[toPresenceStatus(status)];

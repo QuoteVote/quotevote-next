@@ -1,5 +1,16 @@
 import { gql } from '@apollo/client'
 
+export const GET_PRESENCE = gql`
+  query GetPresence($userId: String!) {
+    getPresence(userId: $userId) {
+      userId
+      status
+      statusMessage
+      lastSeen
+    }
+  }
+`
+
 /**
  * Get buddy list query
  */
@@ -811,11 +822,14 @@ export const GET_MESSAGE_REACTIONS = gql`
  * Used for admin tooltips and user management
  */
 export const GET_USERS = gql`
-  query users($limit: Int, $offset: Int) {
-    users(limit: $limit, offset: $offset) {
+  query users($limit: Int, $offset: Int, $search: String) {
+    users(limit: $limit, offset: $offset, search: $search) {
       _id
       name
       username
+      email
+      admin
+      accountStatus
       contributorBadge
     }
   }
@@ -1079,6 +1093,19 @@ export const GET_SITEMAP_POSTS = gql`
           username
         }
       }
+    }
+  }
+`
+
+/** Where the signed-in member stands on the Terms (#723), for the notice at sign-in. */
+export const GET_TERMS_STATUS = gql`
+  query termsStatus {
+    termsStatus {
+      currentVersion
+      requiredVersion
+      effectiveFrom
+      accepted
+      noticePending
     }
   }
 `

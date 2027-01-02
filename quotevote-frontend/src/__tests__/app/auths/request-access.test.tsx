@@ -6,7 +6,7 @@ import { renderToString } from "react-dom/server.node";
 import { GraphQLError } from "graphql";
 import { ApolloProvider } from "@apollo/client/react";
 import userEvent from "@testing-library/user-event";
-import { render, screen, waitFor, createMockApolloClient } from "../../utils/test-utils";
+import { render, screen, waitFor, within, createMockApolloClient } from "../../utils/test-utils";
 import { RequestAccessPageContent } from "@/app/auths/request-access/PageContent";
 import { REQUEST_USER_ACCESS_MUTATION } from "@/graphql/mutations";
 import { GET_CHECK_DUPLICATE_EMAIL } from "@/graphql/queries";
@@ -77,6 +77,15 @@ describe("RequestAccessPageContent", () => {
       expect(
         screen.getByRole("img", { name: /soccer team plans together.*avatars/i })
       ).toBeInTheDocument();
+    });
+
+    it("links the Privacy Notice where it asks for an email address", () => {
+      render(<RequestAccessPageContent />);
+      const form = screen.getByTestId("invite-request-form");
+      expect(within(form).getByRole("link", { name: "Privacy Notice" })).toHaveAttribute(
+        "href",
+        "/privacy"
+      );
     });
 
     it("shows the sign-in reason when the visitor was redirected here", () => {

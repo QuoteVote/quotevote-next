@@ -4,8 +4,7 @@ import mongoose from 'mongoose';
 // Registers every Mongoose model, so the test knows which collections they cover.
 import '~/data/models';
 import { createIndexOptions, declaredIndexes, planIndexes } from '~/data/utils/modelIndexes';
-import { PRISMA_ONLY_INDEXES, withPrismaOnlyIndexes } from '~/data/utils/prismaOnlyIndexes';
-import type { ModelIndexSource } from '~/types/modelIndexes';
+import { MODEL_INDEXES, PRISMA_ONLY_INDEXES } from '~/data/utils/prismaOnlyIndexes';
 
 const SCHEMA_DIR = path.resolve(__dirname, '../../../prisma/schema');
 
@@ -57,6 +56,26 @@ const listed = (): { collection: string; name: unknown; fields: string[] }[] =>
 const byId = (a: { collection: string; fields: string[] }, b: typeof a): number =>
   `${a.collection}|${a.fields}`.localeCompare(`${b.collection}|${b.fields}`);
 
+describe('model indexes (#169)', () => {
+  it('lists exactly what the Mongoose models of these collections declare', () => {
+    const fromModels = [
+      'Message',
+      'Post',
+      'User',
+      'Roster',
+      'Vote',
+      'MessageRoom',
+      'Presence',
+      'Typing',
+    ].map((name) => {
+      const model = mongoose.model(name);
+      return { collection: model.collection.collectionName, indexes: model.schema.indexes() };
+    });
+    // Compared as text, since the order of the fields in a key matters.
+    expect(JSON.stringify(MODEL_INDEXES)).toBe(JSON.stringify(fromModels));
+  });
+});
+
 describe('Prisma-only indexes', () => {
   it('lists exactly the @@index entries of collections no Mongoose model covers', () => {
     const covered = mongooseCollections();
@@ -82,23 +101,8 @@ describe('Prisma-only indexes', () => {
     }
   });
 
-  it('adds them only for collections no Mongoose model covers', () => {
-    const models: ModelIndexSource[] = [
-      { collection: 'votes', indexes: [[{ postId: 1 }, {}]] },
-      { collection: 'userblocks', indexes: [[{ blockerId: 1 }, {}]] },
-    ];
-    const merged = withPrismaOnlyIndexes(models);
-
-    expect(merged.slice(0, 2)).toEqual(models);
-    const collections = merged.map((m) => m.collection);
-    expect(collections.filter((c) => c === 'userblocks')).toHaveLength(1);
-    expect(collections).toEqual(
-      expect.arrayContaining(['buddyrelationships', 'directmessages', 'terms_acceptances'])
-    );
-  });
-
   it('plans the missing ones under Prisma names and counts existing ones as present', () => {
-    const declared = declaredIndexes(withPrismaOnlyIndexes([]));
+    const declared = declaredIndexes(PRISMA_ONLY_INDEXES);
     const plan = planIndexes(declared, {
       // Built earlier by `prisma db push` on a dev database: same key, same name.
       userblocks: [

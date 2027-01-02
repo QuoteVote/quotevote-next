@@ -18,7 +18,7 @@ describe('Presence Schema', () => {
 
     it('should set default values', () => {
       const doc = new Presence({ userId: createObjectId() });
-      expect(doc.status).toBe('offline');
+      expect(doc.status).toBe('invisible');
       expect(doc.lastHeartbeat).toBeInstanceOf(Date);
       expect(doc.lastSeen).toBeInstanceOf(Date);
     });
@@ -64,8 +64,8 @@ describe('Presence Schema', () => {
       const findOneSpy = jest.spyOn(Presence, 'findOne').mockResolvedValue(null);
       const upserted = {
         userId,
-        status: 'online',
-        preferredStatus: 'online',
+        status: 'invisible',
+        preferredStatus: 'invisible',
         lastHeartbeat: new Date(),
         lastSeen: new Date(),
       };
@@ -84,8 +84,8 @@ describe('Presence Schema', () => {
             lastSeen: expect.any(Date),
           }),
           $setOnInsert: expect.objectContaining({
-            status: 'online',
-            preferredStatus: 'online',
+            status: 'invisible',
+            preferredStatus: 'invisible',
           }),
         }),
         expect.objectContaining({ upsert: true, new: true, setDefaultsOnInsert: true })

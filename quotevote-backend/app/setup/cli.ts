@@ -3,6 +3,7 @@
  *
  *   setup indexes [--apply]   the indexes the backend needs (report only without --apply)
  *   setup admin               the first administrator; asks, password hidden
+ *   setup grant-admin <name>  admin access for an existing account, by username
  *   setup demo <file.json>    starting tags and posts, posted by the first administrator
  *   setup upgrade [--apply]   database upgrade steps for this release (report only without --apply)
  *
@@ -10,10 +11,7 @@
  */
 import fs from 'fs';
 import readline from 'readline';
-import mongoose from 'mongoose';
 import { Prisma } from '@prisma/client';
-// Loads the models and resolvers as the server does.
-import '~/data/schema';
 import { prisma } from '~/lib/prisma';
 import { applyIndexPlan, describePlan, planDatabaseIndexes } from '~/data/utils/modelIndexRun';
 import {
@@ -21,52 +19,51 @@ import {
   formatUniqueIndexResults,
   needsAttention,
 } from '~/data/utils/uniqueIndexes';
-import { createFirstAdmin, parseDemoContent, seedDemoContent } from '~/setup/instanceSetup';
+import {
+  createFirstAdmin,
+  grantAdmin,
+  parseDemoContent,
+  seedDemoContent,
+} from '~/setup/instanceSetup';
 import { formatUpgradeResult, upgradeDatabase } from '~/data/utils/databaseUpgrade';
 import { UPGRADE_STEPS } from '~/data/upgrades/steps';
 import type { UniqueIndexModel } from '~/types/uniqueIndexes';
 
 const USAGE =
-  'usage: setup indexes [--apply] | setup admin | setup demo <file.json> | setup upgrade [--apply]';
+  'usage: setup indexes [--apply] | setup admin | setup grant-admin <username> | setup demo <file.json> | setup upgrade [--apply]';
+
+const runCommand = (command: Record<string, unknown>) =>
+  prisma.$runCommandRaw(command as Prisma.InputJsonObject);
 
 async function indexes(apply: boolean): Promise<void> {
-  const uri = process.env.MONGO_URI || process.env.DATABASE_URL;
-  if (!uri) throw new Error('Set MONGO_URI or DATABASE_URL');
-  await mongoose.connect(uri, { autoIndex: false, autoCreate: false });
-  try {
-    const db = mongoose.connection.db;
-    if (!db) throw new Error('No database connection');
-    const plan = await planDatabaseIndexes(db);
-    describePlan(plan).forEach((line) => console.log(line));
-    if (plan.conflicts.length > 0) {
-      throw new Error('Resolve the conflicts above by hand. Nothing was changed.');
-    }
-    // Unique indexes check the records for duplicates before anything is created (#702).
-    const uniques = await ensureUniqueIndexes({
-      run: (command) => prisma.$runCommandRaw(command as Prisma.InputJsonObject),
-      models: Prisma.dmmf.datamodel.models as unknown as UniqueIndexModel[],
-      dryRun: true,
-    });
-    console.log(formatUniqueIndexResults(uniques));
-    if (needsAttention(uniques).length > 0) {
-      throw new Error('Unique indexes need attention (see above). Nothing was changed.');
-    }
-    if (!apply) {
-      console.log('Report only. Run with --apply to build what is missing.');
-      return;
-    }
-    await applyIndexPlan(db, plan, (line) => console.log(line));
-    const created = await ensureUniqueIndexes({
-      run: (command) => prisma.$runCommandRaw(command as Prisma.InputJsonObject),
-      models: Prisma.dmmf.datamodel.models as unknown as UniqueIndexModel[],
-      dryRun: false,
-    });
-    console.log(formatUniqueIndexResults(created));
-    if (needsAttention(created).length > 0) throw new Error('Unique indexes need attention.');
-    console.log('Indexes are in place.');
-  } finally {
-    await mongoose.disconnect();
+  const plan = await planDatabaseIndexes(runCommand);
+  describePlan(plan).forEach((line) => console.log(line));
+  if (plan.conflicts.length > 0) {
+    throw new Error('Resolve the conflicts above by hand. Nothing was changed.');
   }
+  // Unique indexes check the records for duplicates before anything is created (#702).
+  const uniques = await ensureUniqueIndexes({
+    run: runCommand,
+    models: Prisma.dmmf.datamodel.models as unknown as UniqueIndexModel[],
+    dryRun: true,
+  });
+  console.log(formatUniqueIndexResults(uniques));
+  if (needsAttention(uniques).length > 0) {
+    throw new Error('Unique indexes need attention (see above). Nothing was changed.');
+  }
+  if (!apply) {
+    console.log('Report only. Run with --apply to build what is missing.');
+    return;
+  }
+  await applyIndexPlan(runCommand, plan, (line) => console.log(line));
+  const created = await ensureUniqueIndexes({
+    run: runCommand,
+    models: Prisma.dmmf.datamodel.models as unknown as UniqueIndexModel[],
+    dryRun: false,
+  });
+  console.log(formatUniqueIndexResults(created));
+  if (needsAttention(created).length > 0) throw new Error('Unique indexes need attention.');
+  console.log('Indexes are in place.');
 }
 
 /** Reads answers line by line; hidden answers aren't echoed on a terminal. */
@@ -116,6 +113,16 @@ async function admin(): Promise<void> {
   }
 }
 
+async function grantAdminStep(username: string | undefined): Promise<void> {
+  if (!username) throw new Error(USAGE);
+  const result = await grantAdmin(prisma, username);
+  console.log(
+    result === 'granted'
+      ? `Admin access given to "${username.trim().toLowerCase()}". It applies from their next sign-in.`
+      : `"${username.trim().toLowerCase()}" is already an administrator and was left as is.`
+  );
+}
+
 async function demo(file: string | undefined): Promise<void> {
   if (!file) throw new Error(USAGE);
   const content = parseDemoContent(JSON.parse(fs.readFileSync(file, 'utf8')));
@@ -128,7 +135,7 @@ async function demo(file: string | undefined): Promise<void> {
 /** Database upgrade steps (#879); see docs/backend/database-upgrades.md. */
 async function upgrade(apply: boolean): Promise<void> {
   const result = await upgradeDatabase({
-    run: (command) => prisma.$runCommandRaw(command as Prisma.InputJsonObject),
+    run: runCommand,
     steps: UPGRADE_STEPS,
     apply,
     log: (line) => console.log(line),
@@ -141,6 +148,7 @@ export async function run(argv: string[]): Promise<void> {
   try {
     if (step === 'indexes') await indexes(argv.includes('--apply'));
     else if (step === 'admin') await admin();
+    else if (step === 'grant-admin') await grantAdminStep(arg);
     else if (step === 'demo') await demo(arg);
     else if (step === 'upgrade') await upgrade(argv.includes('--apply'));
     else throw new Error(USAGE);

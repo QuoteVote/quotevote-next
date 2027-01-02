@@ -269,20 +269,20 @@ export const addCreatorToUser = async (
     return invalidUserPassword(res);
   }
 
-  // Check if account is disabled
-  if (user.accountStatus === 'disabled') {
-    return res.status(403).json({
-      message:
-        'Your account has been flagged as a bot and temporarily disabled. If you believe this is a mistake, please email admin@quote.vote to appeal.',
-      accountDisabled: true,
-    });
-  }
-
   if (requirePassword) {
     if (!password) return invalidUserPassword(res);
     // Prisma doesn't have instance methods, use bcrypt.compare directly
     const isMatch = await bcrypt.compare(password, user.password || '');
     if (!isMatch) return invalidUserPassword(res);
+  }
+
+  // Checked after the password, so only the account's owner learns it is closed. Accounts are
+  // closed for moderation and on deletion requests, so the message doesn't name a reason.
+  if (user.accountStatus === 'disabled') {
+    return res.status(403).json({
+      message: 'This account is closed. If you think this is a mistake, email admin@quote.vote.',
+      accountDisabled: true,
+    });
   }
 
   const payload: JWTPayload = {
@@ -425,13 +425,18 @@ export const refresh = async (req: Request, res: Response): Promise<Response | v
     return res.status(400).json({ message: 'Refresh token is required.' });
   }
 
+  let decoded: RefreshTokenPayload;
   try {
-    const decoded = jwt.verify(refreshToken, safeSecret) as RefreshTokenPayload;
+    decoded = jwt.verify(refreshToken, safeSecret) as RefreshTokenPayload;
+  } catch {
+    return res.status(401).json({ message: 'Invalid or expired refresh token.' });
+  }
 
-    if (decoded.type !== REFRESH_TOKEN_TYPE) {
-      return res.status(401).json({ message: 'Invalid refresh token type.' });
-    }
+  if (decoded.type !== REFRESH_TOKEN_TYPE) {
+    return res.status(401).json({ message: 'Invalid refresh token type.' });
+  }
 
+  try {
     const user = await prisma.user.findUnique({
       where: { id: decoded.userId },
       select: {
@@ -465,9 +470,10 @@ export const refresh = async (req: Request, res: Response): Promise<Response | v
       accessToken,
       refreshToken, // Sending same or could rotate
     });
-  } catch {
-    // Log error if needed, or just suppress
-    return res.status(401).json({ message: 'Invalid or expired refresh token.' });
+  } catch (err: unknown) {
+    const error = err as Error;
+    logger.error('Refresh token lookup failed', { error: error?.message ?? String(err) });
+    return res.status(503).json({ message: 'Service temporarily unavailable.' });
   }
 };
 

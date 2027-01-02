@@ -1,8 +1,15 @@
 import { cache } from "react";
 import { print } from "graphql";
 import type { DocumentNode } from "graphql";
-import { GET_POST_METADATA, GET_SITEMAP_POSTS, GET_USER_METADATA } from "@/graphql/queries";
+import { addTypenameToDocument } from "@apollo/client/utilities";
+import {
+  GET_POST,
+  GET_POST_METADATA,
+  GET_SITEMAP_POSTS,
+  GET_USER_METADATA,
+} from "@/graphql/queries";
 import { env } from "@/config/env";
+import type { PostQueryData } from "@/types/post";
 import type {
   GraphqlResponse,
   PostMetadataData,
@@ -52,6 +59,18 @@ export const getPostForMetadata = cache(
     return data === undefined ? undefined : (data?.post ?? null);
   }
 );
+
+// The post page's own query, with the `__typename`s Apollo's cache needs to store the result
+// the way the browser's request would.
+const POST_PAGE_QUERY = addTypenameToDocument(GET_POST);
+
+// The post as the page's `GET_POST` returns it signed out, for the page to render on the
+// server (#87). `undefined` when the API couldn't be reached or the post doesn't exist: the
+// page then loads it in the browser, as before.
+export const getPostForPage = cache(async (postId: string): Promise<PostQueryData | undefined> => {
+  const data = await queryPublicGraphql<PostQueryData>(POST_PAGE_QUERY, { postId });
+  return data?.post ? data : undefined;
+});
 
 // `null`: the user doesn't exist. `undefined`: the API couldn't be reached.
 export const getUserForMetadata = cache(

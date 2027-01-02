@@ -239,7 +239,7 @@ describe('ProfileHeader Component', () => {
       }, { timeout: 5000 });
     });
 
-    it('shows status message when matching own profile by username (RC1-010)', async () => {
+    it('shows status label when matching own profile by username (RC1-010)', async () => {
       act(() => {
         useAppStore.setState((s) => ({
           user: { ...s.user, data: { ...s.user.data, _id: 'different-id', username: 'testuser' } },
@@ -248,18 +248,10 @@ describe('ProfileHeader Component', () => {
       });
 
       await act(async () => {
-        render(
-          <MockedProvider mocks={createMocks()} addTypename={false}>
-            <ProfileHeader profileUser={mockProfileUser} />
-          </MockedProvider>
-        );
+        render(<ProfileHeader profileUser={mockProfileUser} />);
       });
 
-      await waitFor(() => {
-        const status = screen.queryByText('Out for lunch');
-        const errorUI = screen.queryByText(/Something went wrong/i);
-        expect(status || errorUI).toBeTruthy();
-      }, { timeout: 5000 });
+      expect(screen.getByText('Away')).toBeVisible();
     });
   });
 
@@ -868,7 +860,21 @@ describe('ProfileHeader Component', () => {
   describe('Status Display', () => {
     const ownProfile: ProfileUser = { ...mockProfileUser, _id: 'currentuser' };
 
-    it('shows the default presence status on own profile', async () => {
+    it.each<[string, string | null]>([
+      ['online', '#22c38e'],
+      ['away', '#f6c343'],
+      ['dnd', '#e5484d'],
+      ['invisible', null],
+    ])('renders the expected avatar indicator for %s', (status, color) => {
+      useAppStore.getState().setUserStatus(status, 'Private when invisible');
+      render(<ProfileHeader profileUser={ownProfile} />);
+      expect(screen.getByTestId('profile-header')).toBeInTheDocument();
+      const dot = screen.queryByTestId('profile-availability-dot');
+      if (color) expect(dot).toHaveStyle({ background: color });
+      else expect(dot).not.toBeInTheDocument();
+    });
+
+    it('shows Available on own profile', async () => {
       act(() => {
         useAppStore.setState((s) => ({
           chat: { ...s.chat, userStatus: 'online', userStatusMessage: '' },
@@ -876,21 +882,13 @@ describe('ProfileHeader Component', () => {
       });
 
       await act(async () => {
-        render(
-          <MockedProvider mocks={createMocks()} addTypename={false}>
-            <ProfileHeader profileUser={ownProfile} />
-          </MockedProvider>
-        );
+        render(<ProfileHeader profileUser={ownProfile} />);
       });
 
-      await waitFor(() => {
-        const status = screen.queryByText('Online');
-        const errorUI = screen.queryByText(/Something went wrong/i);
-        expect(status || errorUI).toBeTruthy();
-      }, { timeout: 5000 });
+      expect(screen.getByText('Available')).toBeVisible();
     });
 
-    it('shows a custom status message on own profile', async () => {
+    it('shows the status label alongside the username even with a banner message', async () => {
       act(() => {
         useAppStore.setState((s) => ({
           chat: { ...s.chat, userStatus: 'dnd', userStatusMessage: 'Heads down coding' },
@@ -898,18 +896,10 @@ describe('ProfileHeader Component', () => {
       });
 
       await act(async () => {
-        render(
-          <MockedProvider mocks={createMocks()} addTypename={false}>
-            <ProfileHeader profileUser={ownProfile} />
-          </MockedProvider>
-        );
+        render(<ProfileHeader profileUser={ownProfile} />);
       });
 
-      await waitFor(() => {
-        const status = screen.queryByText('Heads down coding');
-        const errorUI = screen.queryByText(/Something went wrong/i);
-        expect(status || errorUI).toBeTruthy();
-      }, { timeout: 5000 });
+      expect(screen.getByText('Do Not Disturb')).toBeVisible();
     });
 
     it('shows the status label when no custom message is set', async () => {
@@ -920,18 +910,10 @@ describe('ProfileHeader Component', () => {
       });
 
       await act(async () => {
-        render(
-          <MockedProvider mocks={createMocks()} addTypename={false}>
-            <ProfileHeader profileUser={ownProfile} />
-          </MockedProvider>
-        );
+        render(<ProfileHeader profileUser={ownProfile} />);
       });
 
-      await waitFor(() => {
-        const status = screen.queryByText('Away');
-        const errorUI = screen.queryByText(/Something went wrong/i);
-        expect(status || errorUI).toBeTruthy();
-      }, { timeout: 5000 });
+      expect(screen.getByText('Away')).toBeVisible();
     });
 
     it('does not show the status badge on another user profile', async () => {
@@ -956,7 +938,7 @@ describe('ProfileHeader Component', () => {
       }, { timeout: 5000 });
 
       if (!screen.queryByText(/Something went wrong/i)) {
-        expect(screen.queryByText('Online')).not.toBeInTheDocument();
+        expect(screen.queryByText('Available')).not.toBeInTheDocument();
       }
     });
   });

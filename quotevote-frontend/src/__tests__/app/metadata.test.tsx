@@ -11,7 +11,6 @@ import { metadata as forgotPasswordMetadata } from '@/app/auths/(split)/forgot-p
 import { metadata as passwordResetMetadata } from '@/app/auths/(split)/password-reset/page'
 import { metadata as requestAccessMetadata } from '@/app/auths/request-access/page'
 import { metadata as aboutMetadata } from '@/app/about/page'
-import { metadata as planMetadata } from '@/app/plan/page'
 import { metadata as unauthMetadata } from '@/app/unauth/page'
 
 describe('Page Metadata', () => {
@@ -62,11 +61,6 @@ describe('Page Metadata', () => {
       expect(aboutMetadata).toBeDefined()
       expect(aboutMetadata.title).toBeTruthy()
     })
-
-    it('plan page has title', () => {
-      expect(planMetadata).toBeDefined()
-      expect(planMetadata.title).toBeTruthy()
-    })
   })
 
   describe('Metadata structure', () => {
@@ -77,7 +71,6 @@ describe('Page Metadata', () => {
       { name: 'password-reset', meta: passwordResetMetadata },
       { name: 'request-access', meta: requestAccessMetadata },
       { name: 'about', meta: aboutMetadata },
-      { name: 'plan', meta: planMetadata },
     ]
 
     allMetadata.forEach(({ name, meta }) => {
@@ -99,7 +92,6 @@ describe('Page Metadata', () => {
       { name: 'forgot-password', meta: forgotPasswordMetadata, path: '/auths/forgot-password' },
       { name: 'request-access', meta: requestAccessMetadata, path: '/auths/request-access' },
       { name: 'about', meta: aboutMetadata, path: '/about' },
-      { name: 'plan', meta: planMetadata, path: '/plan' },
     ]
 
     indexedPages.forEach(({ name, meta, path }) => {

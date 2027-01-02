@@ -141,6 +141,11 @@ export interface LandingPagerProps {
 
 export type LandingSort = "desc" | "asc" | "popular";
 
+/** The landing page's post list, starting from a search (`?q=`, or none). */
+export interface LandingFeedSectionProps {
+  initialSearch: string;
+}
+
 export interface NewsletterFormProps {
   id: string;
   /** Phones use a plain button, desktop the blue one. */
@@ -211,7 +216,7 @@ export interface NoticeDefinition {
   actions: NoticeAction[];
 }
 
-export type DocsPageId = "terms" | "conduct" | "contributing";
+export type DocsPageId = "terms" | "privacy" | "conduct" | "contributing";
 
 export interface DocsSection {
   id: string;
@@ -227,6 +232,8 @@ export interface DocsLayoutProps {
   /** e.g. "Last updated November 19, 2026". */
   eyebrow?: string;
   intro: string;
+  /** Unnumbered text between the intro and section 1, such as a document's preamble. */
+  preface?: ReactNode;
   sections: DocsSection[];
 }
 

@@ -42,3 +42,18 @@ export interface RefreshApiResponse {
     refreshToken?: string;
     message?: string;
 }
+
+/**
+ * What a renewal came to: a new token, a refusal (the backend answered 401, so the refresh
+ * token is no good), or no answer (an error, a timeout or a 5xx, so the token may still work).
+ */
+export type RefreshOutcome =
+    | { status: "renewed"; data: RefreshApiResponse }
+    | { status: "refused" }
+    | { status: "unavailable" };
+
+/** Options for asking the backend for a new access token. */
+export interface RefreshRequestOptions {
+    /** Give up after this long, as if the backend were unreachable. No limit when unset. */
+    timeoutMs?: number;
+}

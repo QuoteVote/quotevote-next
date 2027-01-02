@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { ChevronDown, LogOut, Settings2, ShieldCheck, User } from "lucide-react";
+import { useAppStore } from "@/store";
+import { PROFILE_STATUS_DOT, toPresenceStatus } from "@/lib/constants/presence";
 import { DisplayAvatar } from "@/components/DisplayAvatar";
 import {
   DropdownMenu,
@@ -18,6 +20,7 @@ const ICON_WRAP = "flex items-center justify-center w-8 h-8 rounded-full";
 /** Desktop account button (avatar and username) with Profile, Settings, Admin and Sign out. */
 export function AccountMenu({ user, onLogout }: { user: ShellUser; onLogout: () => void }) {
   const router = useRouter();
+  const dot = useAppStore((s) => PROFILE_STATUS_DOT[toPresenceStatus(s.chat.userStatus)]);
 
   return (
     <DropdownMenu>
@@ -35,10 +38,13 @@ export function AccountMenu({ user, onLogout }: { user: ShellUser; onLogout: () 
               size={36}
               className="size-9"
             />
-            <span
-              aria-hidden="true"
-              className="absolute -right-px -bottom-px size-3 rounded-full border-[2.5px] border-[var(--shell-surface)] bg-[#22c38e]"
-            />
+            {dot && (
+              <span
+                aria-hidden="true"
+                className="absolute -right-px -bottom-px size-3 rounded-full border-[2.5px] border-[var(--shell-surface)]"
+                style={{ background: dot }}
+              />
+            )}
           </span>
           <span className="max-w-[110px] truncate">{user.avatarSeed || user.username}</span>
           <ChevronDown

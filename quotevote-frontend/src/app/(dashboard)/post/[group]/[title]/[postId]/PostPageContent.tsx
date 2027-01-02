@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import { useQuery, useSubscription } from '@apollo/client/react'
 import { WifiOff } from 'lucide-react'
 import PostController from '@/components/Post/PostController'
+import { SeedQuery } from '@/components/common/SeedQuery'
 import PostUnavailable from '@/components/Post/PostUnavailable'
 import PostActionList from '@/components/PostActions/PostActionList'
 import PostChatSend from '@/components/PostChat/PostChatSend'
@@ -16,7 +17,7 @@ import { toAppPostUrl } from '@/lib/utils/sanitizeUrl'
 import { toLinkedPassage } from '@/lib/utils/discussionSplit'
 import { NEW_MESSAGE_SUBSCRIPTION } from '@/graphql/subscriptions'
 import { useAppStore } from '@/store'
-import type { PostQueryData } from '@/types/post'
+import type { PostPageContentProps, PostQueryData } from '@/types/post'
 import type { PostAction, VoteAction, CommentAction, QuoteAction, MessageAction } from '@/types/postActions'
 
 interface RoomMessagesData {
@@ -49,7 +50,9 @@ interface InteractionSectionProps {
 /** How often a visitor's discussion refreshes, since live updates need a sign-in. */
 const GUEST_DISCUSSION_REFRESH_MS = 30_000
 
-export default function PostDetailPage(): React.ReactNode {
+export default function PostDetailPage({
+  initialPost,
+}: PostPageContentProps = {}): React.ReactNode {
   const params = useParams<{ postId: string }>()
   const postId = params?.postId
 
@@ -57,7 +60,13 @@ export default function PostDetailPage(): React.ReactNode {
     return <PostUnavailable />
   }
 
-  return <PostLayout postId={postId} />
+  // The post as the server fetched it, so it's in the HTML instead of waiting for the
+  // browser's request (#87). The page's own queries still refresh it.
+  return (
+    <SeedQuery query={GET_POST} variables={{ postId }} data={initialPost}>
+      <PostLayout postId={postId} />
+    </SeedQuery>
+  )
 }
 
 function PostLayout({ postId }: { postId: string }) {
